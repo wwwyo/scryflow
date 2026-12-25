@@ -1,10 +1,11 @@
 // フロー1本の画面を、順に右へ並べる。入らなければ次の段へ折り返す。
+import { html, render } from "lit";
 import type { Board, Tile } from "./board.ts";
 import { Camera } from "./camera.ts";
 import { el, find, hitIn, spotOf, within } from "./dom.ts";
 import { scrolled, show } from "./snapshot.ts";
 import type { Hit, Stage } from "./pointing.ts";
-import { tool } from "./ui.ts";
+import { inBar, tool } from "./ui.ts";
 import type { Frame, Path, Spot } from "./types.ts";
 
 interface Card extends Tile { root: HTMLElement; x: number; y: number; /** 中身を出し終えた記録の時刻 */ shown?: number; /** 前の画面の中の、押した所 */ source: DOMRect[] }
@@ -34,11 +35,10 @@ const SVG = "http://www.w3.org/2000/svg";
 export class Overview implements Stage {
   readonly root = el("div", { className: "overview", tabIndex: -1 });
   /** 図の倍率。要素を指している間も押せるよう、図とは別に置く */
-  readonly corner = el("div", { className: "corner bottom float" });
+  readonly corner = el("div");
   readonly #world = el("div", { className: "world" });
   readonly #lines = document.createElementNS(SVG, "svg");
   readonly #rings = document.createElementNS(SVG, "svg");
-  readonly #zoom = el("output", { ariaLabel: "Zoom level" });
   readonly #camera: Camera;
   readonly #act: Actions;
   #cards: Card[] = [];
@@ -54,15 +54,19 @@ export class Overview implements Stage {
     this.#lines.classList.add("lines");
     this.#rings.classList.add("lines");
     this.root.append(this.#lines, this.#world, this.#rings);
-    this.corner.append(
-        tool("less", "Zoom out", () => this.zoom(1 / 1.25), { key: "−" }), this.#zoom, tool("more", "Zoom in", () => this.zoom(1.25), { key: "+" }), tool("whole", "Fit", () => this.whole(), { key: "0" }));
     this.#camera = new Camera(this.root, () => this.#moved());
+    this.#tools();
     this.root.addEventListener("scroll", () => this.root.scrollTo(0, 0));
     this.root.addEventListener("click", (e) => { if (this.#camera.dragged && e.detail) { e.preventDefault(); e.stopPropagation(); } }, true);
     this.root.addEventListener("focusin", (e) => {
       const card = this.#cards.find(({ root }) => e.target instanceof Node && root.contains(e.target));
       if (card && e.target instanceof Element && e.target.matches(":focus-visible")) void this.#camera.glide(this.#centered(card));
     });
+  }
+  #tools() {
+    render(html`<ui-toolbar class="corner bottom float" aria-label="Zoom">
+      ${inBar(tool("less", "Zoom out", () => this.zoom(1 / 1.25), { key: "−" }))}<output aria-label="Zoom level">${Math.round(this.#camera.pose.z * 100)}%</output>
+      ${inBar(tool("more", "Zoom in", () => this.zoom(1.25), { key: "+" }))}${inBar(tool("whole", "Fit", () => this.whole(), { key: "0" }))}</ui-toolbar>`, this.corner);
   }
   draw({ title, tiles, now }: Board) {
     this.#title.textContent = title;
@@ -196,7 +200,7 @@ export class Overview implements Stage {
     const { x, y, z } = this.#camera.pose;
     this.#world.style.transform = `translate(${x}px, ${y}px) scale(${z})`;
     this.#world.style.setProperty("--z", String(z));
-    this.#zoom.textContent = `${Math.round(z * 100)}%`;
+    this.#tools();
     this.#lines.replaceChildren(...this.#cards.flatMap((card, i) => this.#line(card, this.#cards[i - 1])));
     this.#rings.replaceChildren(...this.#cards.flatMap((card, i) => this.#ring(card, this.#cards[i - 1])), ...this.#light());
   }
@@ -294,7 +298,7 @@ export class Overview implements Stage {
     for (const card of cards) {
       const node = this.#has(card, spot);
       const box = node?.getBoundingClientRect();
-      if (box && (box.top < 0 || box.bottom > card.size.h)) node?.scrollIntoView({ block: "center", behavior: "instant" });
+      if (box && (box.top < 0 || box.bottom > card.size.h && box.height < card.size.h)) node?.scrollIntoView({ block: "center", behavior: "instant" });
     }
     this.#aim();
     if (cards[0]) void this.#camera.glide(this.#centered(cards[0]));

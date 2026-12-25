@@ -19,7 +19,7 @@ export default defineConfig({ plugins: [debugMode()] });
 
 ## 要件
 
-テストの隣の `tests/<機能>.md` に、[proto](https://github.com/wwwyo/skills/tree/main/plugins/core/skills/proto) と同じ書き方で書く。`- limit: 文` のように名前を付けた要件は、`expect(要素, "limit")` で指すと、その画面の下に文が出る。
+テストの隣の `tests/<機能>.md` に、[proto](https://github.com/wwwyo/skills/tree/main/plugins/core/skills/proto) と同じ書き方で書く。`- limit: 文` のように名前を付けた要件は、`expect(要素, "limit")` で指すと、その画面の下に文が出る。左の欄では、機能の右の紙の印から読める。
 
 ## フロー
 
@@ -59,3 +59,7 @@ describe("Cloudflare 利用状況", () => {              // 機能
 所を押すと聞き始め、話した言葉がコメントに入る。打ち始めると止まり、マイクを押すと声を使わない設定になる。ブラウザの音声認識を使うので、Chrome は音声を Google に送る。
 
 Vite を使わないサーバーは、`debugServer()` に `/__debug-mode/` の依頼を渡し、HTML を `inject()` に通す（例は `src/dev.ts`）。
+
+## 作り
+
+画面の部品は [UI SDK](https://ui-sdk.dev) と [Lit](https://lit.dev)、icon は [Phosphor](https://phosphoricons.com)。

@@ -5,7 +5,9 @@
   "type": "module",
   "exports": {
     ".": "./src/main.ts",
-    "./test": { "types": "./types/test.d.ts" },
+    "./test": {
+      "types": "./types/test.d.ts"
+    },
     "./server": {
       "types": "./types/server.d.ts",
       "default": "./server.ts"
@@ -16,7 +18,11 @@
     }
   },
   "dependencies": {
+    "@phosphor-icons/core": "2.1.1",
+    "@ui-sdk/core": "0.1.0-beta.25",
+    "@ui-sdk/web": "0.1.0-beta.25",
     "dom-accessibility-api": "0.7.1",
+    "lit": "3.3.3",
     "rrweb-snapshot": "2.4.0"
   },
   "peerDependencies": {

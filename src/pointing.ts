@@ -1,7 +1,10 @@
 // 要素を指して、コメントを書く。本物の画面と俯瞰のどちらでも、同じ口（Stage）で動く。
+import "@ui-sdk/web/popover";
+import "@ui-sdk/web/textarea";
+import { html, nothing, render, type TemplateResult } from "lit";
 import { el, type Look } from "./dom.ts";
 import { marks } from "./store.ts";
-import { button, tool } from "./ui.ts";
+import { tool } from "./ui.ts";
 import { listen } from "./voice.ts";
 import type { Comment, CommentChange, Place, Spot } from "./types.ts";
 
@@ -25,8 +28,6 @@ interface Hooks {
   wheel: (e: WheelEvent) => void;
   /** 要素の無い所にも書けるか */
   blank: () => boolean;
-  /** 欄に隠れない右端 */
-  edge: () => number;
 }
 
 /** これより短いドラッグは、押したとみなす */
@@ -43,7 +44,7 @@ export class Pointing {
   readonly #aimed = el("div");
   readonly #name = el("div", { className: "name", hidden: true });
   readonly #area = el("div", { className: "area", hidden: true });
-  #card?: { root: HTMLElement; at: () => DOMRect | undefined; /** 書いた物を送る。送れなければ false */ leave?: () => Promise<boolean> };
+  #card?: { root: HTMLElement; paint: () => void; /** 書いた物を送る。送れなければ false */ leave?: () => Promise<boolean> };
   /** 聞き取りをやめる */
   #hush?: () => void;
   /** コメントを付ける所 */
@@ -142,47 +143,50 @@ export class Pointing {
       if (pin.textContent !== String(no)) pin.textContent = String(no);
       pin.classList.toggle("done", Boolean(note.done));
       pin.ariaLabel = `Comment ${no}: ${note.text}`;
-      pin.onclick = () => this.read(note);
+      pin.onclick = () => this.read(note, box);
     });
-    const at = this.#card?.at();
-    if (this.#card && at) {
-      const { offsetWidth: w, offsetHeight: h } = this.#card.root;
-      this.#card.root.style.translate = `${Math.max(8, Math.min(this.#hooks.edge() - w - 8, at.right + 14))}px ${Math.max(8, Math.min(innerHeight - h - 8, at.top))}px`;
-    }
   }
-  #open(at: () => DOMRect | undefined, name: string, save: () => void, ...children: (Node | string)[]) {
+  /** at の横に、吹き出しを開く */
+  #open(at: () => DOMRect | undefined, name: string, save: () => void, inside: () => TemplateResult, leave?: () => Promise<boolean>) {
     this.close();
-    const root = el("form", { className: "note-card float", ariaLabel: name }, ...children);
-    root.addEventListener("submit", (e) => { e.preventDefault(); save(); });
-    root.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing && e.target instanceof HTMLTextAreaElement) { e.preventDefault(); save(); } });
+    const root = el("div");
+    const keyed = (e: KeyboardEvent) => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing && e.target instanceof HTMLTextAreaElement) { e.preventDefault(); save(); } };
+    const paint = () => render(html`<ui-popover dismissible="false" modal="false"><ui-popover-content class="note-card float" aria-label=${name} side=${innerWidth > 760 ? "right" : "bottom"} align="start" side-offset="14" collision-padding="10" initial-focus="textarea" final-focus="none">
+      <form @submit=${(e: Event) => { e.preventDefault(); save(); }} @keydown=${keyed}>${inside()}</form></ui-popover-content></ui-popover>`, root);
+    this.#card = { root, paint, ...leave && { leave } };
     this.root.append(root);
-    this.#card = { root, at };
-    root.querySelector("textarea")?.focus({ preventScroll: true });
+    paint();
+    let last = new DOMRect(innerWidth / 2, innerHeight / 3);
+    void root.querySelector("ui-popover")?.api.open({ anchor: { getBoundingClientRect: () => (last = at() ?? last) } });
+    const area = root.querySelector("textarea");
+    if (!area) throw new Error("no textarea");
+    return area;
   }
+  /** 要件の文へのコメント */
+  about(label: string, box: DOMRect) { this.#write([{ page: "", at: [], label, state: null, html: "" }], box); }
   #write(places: Place[], at: DOMRect) {
-    const area = el("textarea", { placeholder: "What should it do?", ariaLabel: "Comment" });
-    const why = el("p", { className: "why" });
-    const talk = el("div", { className: "talk" });
-    const turn = (on: boolean) => {
+    let [on, why] = [false, ""];
+    const turn = (to: boolean) => {
       this.#hush?.();
-      this.#hush = on ? listen?.(area, (said) => { marks.set("voice", false); turn(false); why.textContent = said; }) : undefined;
-      why.textContent = "";
-      area.placeholder = on ? "Listening…" : "What should it do?";
-      if (listen) talk.replaceChildren(tool("talk", on ? "Stop" : "Talk", () => { marks.set("voice", !on); turn(!on); }, { pressed: on }));
+      this.#hush = to ? listen?.(area, (said) => { marks.set("voice", false); turn(false); why = said; this.#card?.paint(); }) : undefined;
+      [on, why] = [to, ""];
+      this.#card?.paint();
     };
     const leave = async () => {
       const text = area.value.trim();
       if (!text) return true;
-      why.textContent = await this.#hooks.send({ id: crypto.randomUUID(), made: new Date().toISOString(), text, places: this.#places, ...this.#hooks.screen(this.#places[0]?.state ?? null) });
-      if (why.textContent) return false;
+      why = await this.#hooks.send({ id: crypto.randomUUID(), made: new Date().toISOString(), text, places: this.#places, ...this.#hooks.screen(this.#places[0]?.state ?? null) }) ?? "";
+      if (why) { this.#card?.paint(); return false; }
       this.close();
       return true;
     };
     // 打ち始めたら、聞いた言葉が混ざらないように止める
-    for (const type of ["input", "compositionstart"]) area.addEventListener(type, () => { if (this.#hush) turn(false); });
-    talk.addEventListener("mousedown", (e) => e.preventDefault());
-    this.#open(() => at, "New comment", () => void leave(), el("small", {}), area, why, el("div", { className: "ends" }, talk, el("button", { className: "strong" }, "Comment")));
-    if (this.#card) this.#card.leave = leave;
+    const typed = () => { if (on) turn(false); };
+    const area = this.#open(() => at, "New comment", () => void leave(), () => html`
+      <small>${names(this.#places)}</small>
+      <ui-textarea auto-resize><textarea aria-label="Comment" placeholder=${on ? "Listening…" : "What should it do?"} @input=${typed} @compositionstart=${typed}></textarea></ui-textarea>
+      ${why ? html`<p class="why">${why}</p>` : nothing}
+      <div class="ends">${listen ? html`<span class="talk" @mousedown=${(e: Event) => e.preventDefault()}>${tool("talk", on ? "Stop" : "Talk", () => { marks.set("voice", !on); turn(!on); }, { pressed: on })}</span>` : nothing}<button class="strong">Comment</button></div>`, leave);
     this.#add(places);
     turn(Boolean(listen) && (marks.get("voice") ?? true));
   }
@@ -192,20 +196,20 @@ export class Pointing {
     const [old, next] = [new Set(this.#places.map(key)), new Set(places.map(key))];
     const left = [...this.#places.filter((x) => !next.has(key(x))), ...places.filter((x) => !old.has(key(x)))];
     if (left.length) this.#places = left;
-    const small = this.#card?.root.querySelector("small");
-    if (small) small.textContent = names(this.#places);
+    this.#card?.paint();
   }
-  read(note: Comment) {
-    const area = el("textarea", { placeholder: "Reply", ariaLabel: "Reply", rows: 1 });
+  /** 付けた所が今の画面に無ければ、beside の横に出す */
+  read(note: Comment, beside: DOMRect) {
     const send = async (change: CommentChange) => { if (await this.#hooks.send(change) === null) this.close(); };
     const [first] = note.places;
-    this.#open(() => (first && this.#hooks.stage().boxes(first, first.state)[0]) ?? new DOMRect(innerWidth / 2, innerHeight / 3), "Comment", () => {
+    const area = this.#open(() => (first && this.#hooks.stage().boxes(first, first.state)[0]) ?? beside, "Comment", () => {
       const reply = area.value.trim();
       if (reply) void send({ id: note.id, reply });
-    },
-      el("small", {}, names(note.places)), el("p", {}, note.text),
-      ...(note.replies ?? []).map(({ by, text }) => el("p", {}, el("small", {}, by === "agent" ? "Agent" : "You"), text)),
-      area, el("div", { className: "ends" }, button("Delete", () => void send({ id: note.id, gone: true })), button(note.done ? "Reopen" : "Resolve", () => void send({ id: note.id, done: !note.done }))));
+    }, () => html`
+      <small>${names(note.places)}</small><p>${note.text}</p>
+      ${(note.replies ?? []).map(({ by, text }) => html`<p><small>${by === "agent" ? "Agent" : "You"}</small>${text}</p>`)}
+      <ui-textarea auto-resize><textarea aria-label="Reply" placeholder="Reply" rows="1"></textarea></ui-textarea>
+      <div class="ends"><button type="button" @click=${() => void send({ id: note.id, gone: true })}>Delete</button><button type="button" @click=${() => void send({ id: note.id, done: !note.done })}>${note.done ? "Reopen" : "Resolve"}</button></div>`);
     this.#places = note.places;
   }
 }

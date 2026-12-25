@@ -1,3 +1,5 @@
+/* UI SDK が後から足す規則より、この file を強くする */
+@layer ui-sdk;
 /* 部品の形は proto（wwwyo/skills）にそろえる。左にフロー、右にコメント、下の真ん中に触り方、右下に倍率を置く */
 :host { all: initial; display: block; position: fixed; inset: 0; z-index: 2147483647; pointer-events: none; color-scheme: light dark;
   --ground: light-dark(#f4f4f4, #151515); --paper: light-dark(#fff, #262626); --ink: light-dark(#191919, #ededed); --quiet: light-dark(#5c5c5c, #ababab); --faint: light-dark(#9b9b9b, #7d7d7d);
@@ -28,30 +30,33 @@ iframe { display: block; border: 0; background: Canvas; }
 @media (prefers-reduced-transparency: reduce) { .float.float { background: var(--paper); } }
 .tool { position: relative; display: grid; flex: none; place-items: center; width: 34px; height: 34px; padding: 0; transition: background .12s, scale .3s var(--spring); }
 .tool:active { scale: .92; transition-duration: 0s; }
-.tool[aria-expanded="true"] { background: var(--fill); }
 .tool[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
-/* 道具の名前 */
-.tool::after { content: attr(data-tip); position: absolute; z-index: 9; bottom: calc(100% + 10px); left: 50%; translate: -50%; padding: 4px 9px; border-radius: 8px; background: var(--ink); color: var(--paper); font-size: 12px; line-height: 1.4; white-space: nowrap; opacity: 0; visibility: hidden; pointer-events: none; transition: opacity .12s; }
-.tool:not([data-tip])::after { display: none; }
-.tool:focus-visible::after { opacity: 1; visibility: visible; }
-@media (hover: hover) { .tool:hover::after { opacity: 1; visibility: visible; transition-delay: .35s; } }
-.corner .tool::after { left: auto; right: 0; translate: none; }
-.side .tool::after { top: calc(100% + 10px); bottom: auto; left: 0; translate: none; }
+/* 道具の名前とキー */
+.hint { padding: 4px 9px; border: 0; border-radius: 8px; background: var(--ink); color: var(--paper); font-size: 12px; line-height: 1.4; white-space: nowrap; pointer-events: none; transition: opacity .12s; }
+.hint:is([data-starting-style], [data-ending-style]) { opacity: 0; }
+kbd { font: inherit; }
+.hint kbd:not(:only-child) { margin-left: 8px; opacity: .6; }
 /* 名前をいつも見せる道具。乗せるとキーだけ出る */
 .tool.named { display: flex; align-items: center; gap: 8px; width: auto; padding: 0 14px 0 12px; font-weight: 550; }
-.switch { display: flex; flex: 1; gap: 2px; margin-left: 4px; padding: 2px; border-radius: 99px; background: var(--fill); }
-.switch button { flex: 1; padding: 4px 10px; font-weight: 550; color: var(--quiet); }
-.switch button[aria-pressed="true"] { background: var(--paper); color: var(--ink); box-shadow: 0 1px 3px rgb(0 0 0 / .12); }
-.body .tool::after { display: none; }
+/* 溝の上を、白い印が滑る */
+.switch { position: relative; display: flex; flex: 1; isolation: isolate; padding: 2px; border-radius: 99px; background: var(--fill); }
+[data-slot="segmented-control-item"] { flex: 1; padding: 5px 10px; border-radius: 99px; color: var(--quiet); font-weight: 550; text-align: center; cursor: pointer; }
+[data-slot="segmented-control-item"]:is(:hover, [data-checked]) { color: var(--ink); }
+[data-slot="segmented-control-indicator"] { position: absolute; z-index: -1; top: var(--segmented-control-indicator-top); left: var(--segmented-control-indicator-left); width: var(--segmented-control-indicator-width); height: var(--segmented-control-indicator-height); border-radius: 99px; background: light-dark(#fff, #5c5c5c); box-shadow: 0 1px 3px rgb(0 0 0 / .14); transition: left .4s var(--spring), width .4s var(--spring); }
+[data-slot="segmented-control-indicator"][data-activation-direction="none"] { transition: none; }
 
 /* ---- 置き場所 */
 .seat { position: absolute; top: 0; left: 0; z-index: -1; pointer-events: none; }
 .modes { position: absolute; z-index: 4; left: 50%; bottom: max(var(--away), env(safe-area-inset-bottom)); translate: -50%; display: flex; align-items: center; gap: 2px; padding: 5px; border-radius: 99px; pointer-events: auto; }
 .side { position: absolute; z-index: 3; top: max(var(--away), env(safe-area-inset-top)); left: var(--away); display: flex; flex-direction: column; max-height: calc(100% - var(--away) * 2); border-radius: 22px; pointer-events: auto; }
+.side:not(.open) { padding: 5px; }
 .side.open { width: var(--side); }
+.side > header { display: flex; flex: none; align-items: center; gap: 4px; padding: 6px 6px 6px 8px; }
+/* 要件の題。押すと一覧へ戻る */
+.up { display: flex; flex: 1; align-items: center; gap: 4px; min-height: 34px; padding: 4px 10px 4px 4px; border-radius: 12px; text-align: start; }
+.up b { overflow: hidden; text-overflow: ellipsis; font-size: 14px; font-weight: 600; }
 /* 右下の倍率に重ねない */
 .side.right { right: var(--away); left: auto; padding-top: 10px; max-height: calc(100% - var(--away) * 3 - 44px); }
-.tools { display: flex; align-items: center; gap: 2px; padding: 5px; }
 .corner { position: absolute; z-index: 4; right: var(--away); display: flex; align-items: center; gap: 2px; padding: 5px; border-radius: 99px; cursor: default; pointer-events: auto; }
 .corner.bottom { bottom: max(var(--away), env(safe-area-inset-bottom)); }
 output { min-width: 40px; font-size: 12px; font-variant-numeric: tabular-nums; text-align: center; }
@@ -89,12 +94,6 @@ output { min-width: 40px; font-size: 12px; font-variant-numeric: tabular-nums; t
 .needs li { padding-left: 9px; border-left: 1.5px solid var(--faint); color: var(--quiet); }
 .needs li:hover { border-color: var(--ink); color: var(--ink); }
 .lit { fill: var(--blue); }
-.doc { display: grid; gap: 8px; padding: 2px 8px 10px; color: var(--quiet); font-size: 12px; line-height: 1.55; overflow-wrap: anywhere; }
-.doc > * { margin: 0; }
-.doc h3 { color: var(--ink); font-size: 12px; font-weight: 600; }
-.doc :is(ul, ol) { display: grid; gap: 4px; padding-left: 14px; }
-.doc table { border-collapse: collapse; }
-.doc :is(th, td) { padding: 3px 6px; border: 1px solid var(--line); text-align: start; }
 .ring { fill: none; stroke: var(--mark); stroke-width: 1.5; }
 
 .why { color: var(--bad); }
@@ -103,38 +102,71 @@ output { min-width: 40px; font-size: 12px; font-variant-numeric: tabular-nums; t
 .ends { display: flex; justify-content: end; gap: 6px; }
 
 /* ---- 左と右の欄 */
-.body { padding: 0 8px 10px; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: none; }
-summary { display: flex; align-items: center; gap: 8px; min-height: 36px; padding: 0 10px 0 8px; border-radius: 12px; list-style: none; cursor: pointer; }
-summary::-webkit-details-marker { display: none; }
-summary b { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; font-weight: 400; }
-details[open] > summary b { font-weight: 600; }
-/* 指すと、開閉の矢印に替わる */
-.mark { display: grid; color: var(--quiet); }
+.body { margin: 0; padding: 4px 8px 16px; overflow: hidden auto; overscroll-behavior: contain; list-style: none; scrollbar-width: none; mask-image: linear-gradient(transparent, #000 6px calc(100% - 16px), transparent); }
+.list { display: grid; gap: 1px; }
+.list :is(ul, ol) { position: relative; margin: 0; padding: 0; list-style: none; }
+.list ul { margin: 2px 0 8px; padding-left: 24px; }
+.list ul::before { content: ""; position: absolute; inset: 0 auto 0 15.5px; width: 1px; background: var(--line); }
+.list li { padding-left: calc(var(--depth, 0) * 14px); }
+.list ol { padding: 2px 0 6px 22px; }
+.row { display: flex; align-items: center; border-radius: 10px; }
+.row.on { background: var(--fill); font-weight: 600; }
+.row small { padding-right: 10px; color: var(--quiet); font-weight: 400; font-variant-numeric: tabular-nums; }
+.row .tool { width: 30px; height: 30px; margin-right: 3px; color: var(--quiet); }
+.mark { display: grid; flex: none; align-self: stretch; place-items: center; padding: 0 7px; border-radius: 10px; color: var(--quiet); }
 .mark > * { grid-area: 1 / 1; transition: opacity .14s, rotate .24s var(--spring); }
-.mark > :last-child { opacity: 0; }
-details[open] > summary .mark > :last-child { rotate: 90deg; }
-summary:focus-visible .mark > :first-child { opacity: 0; }
-summary:focus-visible .mark > :last-child { opacity: 1; }
-@media (hover: hover) { summary:hover { background: var(--hover); } summary:hover .mark > :first-child { opacity: 0; } summary:hover .mark > :last-child { opacity: 1; } }
-.inside { position: relative; margin: 2px 0 10px; padding-left: 24px; }
-.inside::before { content: ""; position: absolute; inset: 0 auto 0 15.5px; width: 1px; background: var(--line); }
-.body small { flex: none; color: var(--quiet); font-size: 12px; font-variant-numeric: tabular-nums; }
-.body ol { margin: 0; padding: 0; list-style: none; }
-.item { display: flex; align-items: baseline; gap: 8px; width: 100%; padding: 6px 8px; border-radius: 10px; text-align: start; white-space: normal; word-break: auto-phrase; }
-.item > span:not(.state) { flex: 1; }
-.item[aria-pressed="true"] { background: var(--fill); font-weight: 600; }
-.flow { padding-left: calc(var(--depth) * 16px); }
-.state { display: grid; flex: none; place-items: center; align-self: start; width: 14px; height: 1.5em; }
-.state .icon { width: 12px; height: 12px; }
+button.mark > :last-child { opacity: 0; }
+.mark[aria-expanded="true"] > :last-child { rotate: 90deg; }
+/* 指すと、開閉の矢印に替わる */
+.mark:focus-visible > :first-child { opacity: 0; }
+.mark:focus-visible > :last-child { opacity: 1; }
+.go { display: flex; flex: 1; align-items: baseline; gap: 8px; width: 100%; padding: 6px 8px 6px 0; border-radius: 10px; text-align: start; white-space: normal; word-break: auto-phrase; overflow-wrap: anywhere; }
+.go:disabled { cursor: default; }
+.go.feature { padding-block: 8px; font-size: 14px; }
+.go.here { font-weight: 600; }
+@media (hover: hover) {
+  .row:hover { background: var(--hover); }
+  .row.on:hover { background: var(--fill); }
+  .row :is(.go, .mark):hover { background: none; }
+  .row:hover button.mark > :first-child { opacity: 0; }
+  .row:hover button.mark > :last-child { opacity: 1; }
+}
+[data-slot="collapsible-panel"] { height: var(--collapsible-panel-height); overflow: hidden; transition: height .4s var(--spring), opacity .2s; }
+[data-slot="collapsible-panel"]:is([data-starting-style], [data-ending-style]) { height: 0; opacity: 0; }
+/* 要件の文章 */
+.prose { padding: 4px 16px 24px; font-size: 13.5px; line-height: 1.75; word-break: auto-phrase; overflow-wrap: anywhere; }
+.turned { animation: turned .4s var(--spring); }
+@keyframes turned { from { opacity: 0; translate: 24px; } }
+.prose > * { margin: 0; }
+.prose > * + * { margin-top: 12px; }
+.prose h3 { font-size: 13.5px; font-weight: 650; line-height: 1.5; }
+.prose > * + h3 { margin-top: 26px; }
+.prose > h3 + * { margin-top: 6px; }
+.prose :is(ul, ol) { padding-left: 1.25em; }
+.prose li + li { margin-top: 8px; }
+.prose ul:has([data-need]) { padding: 0; border-block: 1px solid var(--line); list-style: none; }
+.prose li[data-need] { margin: 0; padding: 9px 0; }
+.prose li[data-need] + li { border-top: 1px solid var(--line); }
+:host([data-pointing]) li[data-need] { cursor: crosshair; }
+@media (hover: hover) { :host([data-pointing]) li[data-need]:hover { background: var(--blue); } }
+.prose a { text-decoration: underline; text-underline-offset: 3px; }
+.prose blockquote { padding-left: 12px; color: var(--quiet); box-shadow: inset 1px 0 var(--line); }
+.prose :is(code, pre) { border-radius: 6px; background: var(--fill); font: 12px/1.6 ui-monospace, Menlo, monospace; }
+.prose code { padding: 1px 5px; }
+.prose pre { padding: 10px 12px; overflow-x: auto; }
+.prose table { width: 100%; border-collapse: collapse; font-size: 12.5px; line-height: 1.6; }
+.prose :is(th, td) { padding: 7px 8px 7px 0; border-bottom: 1px solid var(--line); text-align: start; vertical-align: top; }
+.prose th { font-weight: 600; }
+.state { display: grid; place-items: center; width: 16px; height: 16px; }
+.state .icon { width: 13px; height: 13px; }
 .state.ok { color: var(--good); }
 .state.wrong { color: var(--bad); }
 .state.none::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--faint); }
 .state.running .icon { animation: turn 1s linear infinite; }
 @keyframes turn { to { rotate: 1turn; } }
-.flow ol { padding: 2px 0 10px 14px; }
-.flow .why { padding: 2px 8px 6px 28px; font-size: 12px; }
-.step { display: flex; align-items: baseline; gap: 8px; width: 100%; padding: 4px 8px; border-radius: 9px; text-align: start; white-space: normal; overflow-wrap: anywhere; }
-.step small { min-width: 1.2em; }
+.list .why { padding: 2px 8px 6px 28px; font-size: 12px; }
+.step { padding: 4px 8px; }
+.step small { flex: none; min-width: 1.2em; color: var(--quiet); font-size: 12px; font-variant-numeric: tabular-nums; }
 .step.old { color: var(--quiet); }
 .step[aria-current] { background: var(--ink); color: var(--paper); }
 .step[aria-current] small { color: inherit; }
@@ -145,8 +177,7 @@ textarea { padding: 8px 10px; border: 1px solid var(--line); border-radius: 12px
 textarea { resize: none; overscroll-behavior: contain; }
 .comment { display: flex; align-items: baseline; gap: 10px; width: 100%; padding: 8px; border-radius: 12px; text-align: start; white-space: normal; overflow-wrap: anywhere; }
 .comment span { flex: 1; }
-.comment small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.comment .said { color: var(--ink); }
+.comment small { flex: none; color: var(--quiet); font-size: 12px; display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .comment i { display: grid; flex: none; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: var(--ink); color: var(--paper); font-size: 11px; font-style: normal; font-weight: 650; }
 .comment.done { color: var(--quiet); }
 .comment.done i { background: var(--faint); }
@@ -170,13 +201,15 @@ textarea { resize: none; overscroll-behavior: contain; }
 .pin { position: absolute; top: 0; left: 0; display: grid; place-items: center; width: 22px; height: 22px; padding: 0; background: var(--ink); color: var(--paper); font-size: 11px; font-weight: 650; box-shadow: 0 0 0 2px var(--paper), 0 2px 6px rgb(0 0 0 / .25); pointer-events: auto; }
 .pin:is(:hover, :active) { background: var(--ink); }
 .pin.done { background: var(--faint); }
-.note-card { position: absolute; top: 0; left: 0; display: flex; flex-direction: column; gap: 8px; width: 288px; max-height: calc(100vh - 24px); padding: 14px; overflow: auto; border-radius: 20px; pointer-events: auto; }
+.note-card { width: 288px; max-height: calc(100vh - 24px); margin: 0; padding: 14px; overflow: auto; border: 0; border-radius: 20px; color: inherit; pointer-events: auto; transform-origin: var(--transform-origin); transition: opacity .16s, scale .32s var(--spring); }
+.note-card:is([data-starting-style], [data-ending-style]) { opacity: 0; scale: .94; }
+.note-card form { display: flex; flex-direction: column; gap: 8px; }
 .note-card p { white-space: pre-wrap; overflow-wrap: anywhere; }
 .note-card small { display: block; color: var(--quiet); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .talk { margin-inline-end: auto; }
 .talk [aria-pressed=true] { background: var(--bad); color: var(--paper); animation: listen 1.6s ease-in-out infinite; }
 @keyframes listen { 50% { box-shadow: 0 0 0 5px color-mix(in srgb, var(--bad) 22%, transparent); } }
-.note-card textarea { flex: none; min-height: 64px; font: inherit; }
+.note-card textarea { display: block; width: 100%; min-height: 64px; max-height: 40vh; font: inherit; }
 .note-card textarea[rows="1"] { min-height: 38px; }
 
 @media (prefers-reduced-motion: reduce) { .state.running .icon, .talk [aria-pressed=true] { animation: none; } }

@@ -1,81 +1,116 @@
-// 左の欄。機能ごとのユーザーフローと、その画面の一覧。Tests の間だけ、流した結果を付ける。
+// 左の欄。機能の一覧と、その要件。見せ方は proto（wwwyo/skills）にそろえる。Tests の間だけ、流した結果を付ける。
+import "@ui-sdk/web/collapsible";
+import "@ui-sdk/web/segmented-control";
+import { html, nothing, type TemplateResult } from "lit";
+import { unsafeHTML } from "lit/directives/unsafe-html.js";
 import type { Files } from "./design.ts";
-import { el } from "./dom.ts";
 import { wayTo, type Scene } from "./flows.ts";
 import { markdown } from "./markdown.ts";
-import { icon, type IconName } from "./ui.ts";
+import { icon, tool, type IconName } from "./ui.ts";
 import type { Feature, Flow, Mode, Verdict } from "./types.ts";
 
 export interface Hooks {
   files: Files;
   mode: () => Mode;
+  turn: (to: Mode) => void;
+  fold: () => void;
   verdict: (id: string) => Verdict | undefined;
   /** 流しているフロー */
   running: () => string | null;
   /** 今開いている画面 */
   now: () => string | null;
+  /** 選んだフローが替わった */
   chose: () => void;
   /** その画面を見せる */
   show: (id: string) => void;
+  /** 要件の文を押した。コメントを書く間だけ働く */
+  need: (text: string, box: DOMRect) => void;
+  /** 描き直す */
+  draw: () => void;
 }
 
 const MARKS: Record<"ok" | "wrong" | "none" | "running", [IconName | null, string]> = { ok: ["check", "Passed"], wrong: ["close", "Failed"], none: [null, "Not run yet"], running: ["again", "Running"] };
 const stateOf = (verdict: Verdict | undefined) => !verdict ? "none" : Object.keys(verdict.wrong).length ? "wrong" : "ok";
 
 export class Panel {
-  readonly root = el("div", { className: "body" });
   /** 選んでいるフローの id */
   chosen: string | null = null;
+  /** 要件を開いている機能 */
+  #spec: string | null = null;
+  /** 一覧で下を開いた行 */
+  readonly #opened = new Set<string>();
   readonly #hooks: Hooks;
-  readonly #folds = new Map<string, boolean>();
 
   constructor(hooks: Hooks) { this.#hooks = hooks; }
   choose(id: string) {
+    // 画面の一覧は、選んだフローの物だけ開く
+    if (this.chosen !== id) this.#opened.delete(this.chosen ?? "");
     this.chosen = id;
     const feature = this.#hooks.files.features.find(({ flows }) => flows.some((x) => x.id === id));
-    if (feature) this.#folds.set(feature.id, true);
-    this.draw();
+    if (feature) this.#opened.add(feature.id);
+    this.#opened.add(id);
+    // 要件を開いている間は、見ているフローの機能の要件にする
+    if (this.#spec) this.#spec = feature?.id ?? null;
+    this.#hooks.draw();
     this.#hooks.chose();
-    this.root.querySelector("[aria-pressed=true]")?.scrollIntoView({ block: "nearest" });
   }
-  draw() {
-    const { wrong } = this.#hooks.files;
-    const features = shown(this.#hooks.files.features, this.#hooks.mode());
-    this.root.replaceChildren(
-      ...wrong ? [el("p", { className: "why broken" }, wrong)] : [],
-      ...features.length || wrong ? features.map((feature) => this.#feature(feature)) : [el("p", { className: "quiet" }, "No flows yet. Write one in tests/*.e2e.ts.")]);
+  #turnTo(spec: string | null) { this.#spec = spec; this.#hooks.draw(); }
+
+  draw(): TemplateResult {
+    const { files, mode, turn, fold } = this.#hooks;
+    const features = shown(files.features, mode());
+    const spec = mode() === "requirements" ? features.find(({ id }) => id === this.#spec && files.docs[id]) : undefined;
+    const hide = tool("panel", "Hide", fold, { key: "⌥R", expanded: true, side: "right" });
+    if (spec) return html`<header><button type="button" class="up" aria-label="Back to features" @click=${() => this.#turnTo(null)}>${icon("back")}<b>${spec.title}</b></button>${hide}</header>
+      <div class="body prose turned" @click=${this.#asked}>${markdown(files.docs[spec.id] ?? "").map((part) => unsafeHTML(part))}</div>`;
+    return html`<header>
+        <ui-segmented-control class="switch" aria-label="Mode" .value=${mode()} @valuechange=${(e: CustomEvent<{ value: unknown }>) => turn(e.detail.value === "tests" ? "tests" : "requirements")}>
+          <ui-segmented-control-indicator></ui-segmented-control-indicator>
+          <ui-segmented-control-item value="requirements">Requirements</ui-segmented-control-item>
+          <ui-segmented-control-item value="tests">Tests</ui-segmented-control-item>
+        </ui-segmented-control>${hide}</header>
+      <div class="body">
+        ${files.wrong ? html`<p class="why broken">${files.wrong}</p>` : nothing}
+        ${features.length || files.wrong ? html`<nav class="list" aria-label="Features">${features.map((feature) => this.#feature(feature))}</nav>` : html`<p class="quiet">No flows yet. Write one in tests/*.e2e.ts.</p>`}
+      </div>`;
   }
-  #feature({ id, title, flows }: Feature): HTMLElement {
-    const good = flows.filter((flow) => stateOf(this.#hooks.verdict(flow.id)) === "ok").length;
-    const tests = this.#hooks.mode() === "tests";
-    const text = tests ? undefined : this.#hooks.files.docs[id];
-    const doc = el("div", { className: "doc" });
-    // markdown() が、要る物だけを escape して返す
-    if (text) doc.innerHTML = markdown(text).join("");
-    // 要件は長いので、見ているフローの機能だけを開いておく
-    const root = el("details", { open: Boolean(flows.length || text) && (this.#folds.get(id) ?? (tests || flows.some((x) => x.id === this.chosen))) },
-      el("summary", {}, el("span", { className: "mark" }, icon("feature"), icon("next")), el("b", {}, title), el("small", {}, tests ? `${good} / ${flows.length}` : "")),
-      el("div", { className: "inside" }, ...text ? [doc] : [], ...flows.map((flow) => this.#flow(flow))));
-    root.querySelector("summary")?.addEventListener("click", () => { this.#folds.set(id, !root.open); });
-    return root;
+  readonly #asked = (e: Event) => {
+    const need = e.target instanceof Element ? e.target.closest("[data-need]") : null;
+    if (need) this.#hooks.need(need.textContent.trim(), need.getBoundingClientRect());
+  };
+  /** 行と、その下に畳める物。先頭の icon を指すと矢印に替わる */
+  #folds(key: string, name: string, mark: unknown, row: unknown, inside: unknown, on = false) {
+    const line = (first: unknown) => html`<div class="row ${on ? "on" : ""}">${first}${row}</div>`;
+    if (inside === nothing) return line(html`<span class="mark">${mark}</span>`);
+    return html`<ui-collapsible .open=${this.#opened.has(key)} @openchange=${(e: CustomEvent<{ value: boolean }>) => {
+      e.stopPropagation();
+      if (e.detail.value) this.#opened.add(key); else this.#opened.delete(key);
+      this.#hooks.draw();
+    }}>${line(html`<ui-collapsible-trigger><button type="button" class="mark" aria-label=${name}>${mark}${icon("next")}</button></ui-collapsible-trigger>`)}<ui-collapsible-panel>${inside}</ui-collapsible-panel></ui-collapsible>`;
+  }
+  #feature({ id, title, flows }: Feature) {
+    const { files, mode, verdict } = this.#hooks;
+    const tests = mode() === "tests";
+    const [first] = flows;
+    const here = flows.some((x) => x.id === this.chosen);
+    const visit = () => { if (first && !here) this.choose(first.id); };
+    return this.#folds(id, `Flows: ${title}`, icon("feature"), html`
+      <button type="button" class="go feature ${here ? "here" : ""}" ?disabled=${!first} @click=${visit}><span>${title}</span></button>
+      ${tests ? html`<small>${flows.filter((flow) => stateOf(verdict(flow.id)) === "ok").length} / ${flows.length}</small>`
+        : files.docs[id] ? tool("page", "Requirements", () => { this.#spec = id; visit(); this.#hooks.draw(); }, { side: "right" }) : nothing}`,
+    first ? html`<ul aria-label=${title}>${flows.map((flow) => html`<li style="--depth: ${flow.path.length - 1}">${this.#flow(flow)}</li>`)}</ul>` : nothing);
   }
   #flow(flow: Flow) {
     const { verdict, running, mode } = this.#hooks;
-    const chosen = this.chosen === flow.id;
     const state = running() === flow.id ? "running" : stateOf(verdict(flow.id));
     const [mark, name] = MARKS[state];
-    const row = el("button", { type: "button", className: "item", onclick: () => this.choose(flow.id) },
-      ...mode() === "tests" ? [el("span", { className: `state ${state}`, role: "img", ariaLabel: name }, ...mark ? [icon(mark)] : [])] : [], el("span", {}, flow.name));
-    row.ariaPressed = String(chosen);
-    const root = el("div", { className: "flow" }, row, ...chosen ? [el("ol", {}, ...wayTo(flow).map((scene, i) => this.#scene(scene, i, verdict(flow.id))))] : []);
-    root.style.setProperty("--depth", String(flow.path.length - 1));
-    return root;
+    return this.#folds(flow.id, `Screens: ${flow.name}`, mode() === "tests" ? html`<span class="state ${state}" role="img" aria-label=${name}>${mark ? icon(mark) : nothing}</span>` : icon("flow"),
+      html`<button type="button" class="go" aria-current=${this.chosen === flow.id ? "true" : nothing} @click=${() => this.choose(flow.id)}><span>${flow.name}</span></button>`,
+      html`<ol aria-label=${flow.name}>${wayTo(flow).map((scene, i) => this.#scene(scene, i, verdict(flow.id)))}</ol>`, this.chosen === flow.id);
   }
   #scene({ id, k, own, screen }: Scene, i: number, verdict: Verdict | undefined) {
     const why = own && this.#hooks.mode() === "tests" ? verdict?.wrong[k] : undefined;
-    const row = el("button", { type: "button", className: `step${own ? "" : " old"}${screen.body ? "" : " todo"}`, onclick: () => this.#hooks.show(id) }, el("small", {}, String(i + 1)), el("span", {}, screen.title));
-    if (id === this.#hooks.now()) row.ariaCurrent = "true";
-    return el("li", {}, row, ...why ? [el("p", { className: "why" }, why)] : []);
+    return html`<li><button type="button" class="go step ${own ? "" : "old"} ${screen.body ? "" : "todo"}" aria-current=${id === this.#hooks.now() ? "true" : nothing} @click=${() => this.#hooks.show(id)}><small>${i + 1}</small><span>${screen.title}</span></button>${why ? html`<p class="why">${why}</p>` : nothing}</li>`;
   }
 }
 
