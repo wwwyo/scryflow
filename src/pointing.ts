@@ -1,15 +1,15 @@
-// 要素を指す。コメントを書く・要件とつなぐ・つないだ所を囲む。本物の画面と俯瞰のどちらでも、同じ口（Stage）で動く。
-import { el } from "./dom.ts";
+// 要素を指す。コメントを書く・確かめる所を選ぶ・選んだ所を囲む。本物の画面と俯瞰のどちらでも、同じ口（Stage）で動く。
+import { el, type Look } from "./dom.ts";
 import { button } from "./ui.ts";
-import type { Comment, CommentChange, Spot } from "./types.ts";
+import type { Comment, CommentChange, Place, Spot } from "./types.ts";
 
-export interface Hit { spot: Spot; state: string | null; html: string; box: DOMRect }
+export interface Hit { spot: Spot; state: string | null; html: string; text: string; look: Look; /** 画面での位置と、図の倍率 */ box: DOMRect; scale: number }
 export interface Stage {
   pick(x: number, y: number): Hit | null;
+  /** 囲んだ中の要素 */
+  sweep(area: DOMRect): Hit[];
   /** その要素が見えている所。state があれば、その状態の枠だけ */
   boxes(spot: Spot, state?: string | null): DOMRect[];
-  /** その要素のある画面の数。スクロールしないと見えない所も数える */
-  count(spot: Spot): number;
   /** コメントを付けた所までの操作 */
   steps(state: string | null): string[];
 }
@@ -21,43 +21,92 @@ interface Hooks {
   turned: () => void;
   wheel: (e: WheelEvent) => void;
 }
-type Mode = { kind: "comment" } | { kind: "link"; took: (spot: Spot) => void };
+type Mode = { kind: "comment" } | { kind: "check"; took: (hit: Hit) => void };
+
+/** これより短いドラッグは、押したとみなす */
+const SLOP = 5;
 
 export class Pointing {
   readonly root = el("div", { className: "pointing" });
   mode: Mode | null = null;
-  /** 囲んで見せる要素 */
-  lit: Spot[] = [];
+  /** 塗って見せる要素 */
+  lit: { spot: Spot; state: string }[] = [];
   readonly #hooks: Hooks;
   readonly #rings = el("div");
   readonly #pins = el("div");
   readonly #layer = el("div", { className: "aim", hidden: true });
-  readonly #aimed = el("div", { className: "box", hidden: true });
+  readonly #aimed = el("div");
+  readonly #name = el("div", { className: "name", hidden: true });
+  readonly #area = el("div", { className: "area", hidden: true });
   #card?: { root: HTMLElement; at: () => DOMRect | undefined };
+  /** コメントを付ける所 */
+  #places: Place[] = [];
 
   constructor(hooks: Hooks) {
     this.#hooks = hooks;
-    this.root.append(this.#rings, this.#layer, this.#aimed, this.#pins);
+    this.root.append(this.#rings, this.#layer, this.#aimed, this.#name, this.#area, this.#pins);
+    let from: DOMPoint | null = null;
+    const swept = (e: PointerEvent) => {
+      if (!from || this.mode?.kind !== "comment" || Math.hypot(e.clientX - from.x, e.clientY - from.y) < SLOP) return null;
+      return new DOMRect(Math.min(from.x, e.clientX), Math.min(from.y, e.clientY), Math.abs(e.clientX - from.x), Math.abs(e.clientY - from.y));
+    };
+    this.#layer.addEventListener("pointerdown", (e) => {
+      if (e.button) return;
+      from = new DOMPoint(e.clientX, e.clientY);
+      this.#layer.setPointerCapture(e.pointerId);
+    });
     this.#layer.addEventListener("pointermove", (e) => {
-      const box = hooks.stage().pick(e.clientX, e.clientY)?.box;
-      this.#aimed.hidden = !box;
-      if (box) place(this.#aimed, box);
+      const area = swept(e);
+      this.#area.hidden = !area;
+      if (area) place(this.#area, area);
+      const hit = area ? null : hooks.stage().pick(e.clientX, e.clientY);
+      this.#show(area ? hooks.stage().sweep(area) : hit ? [hit] : []);
+    });
+    this.#layer.addEventListener("pointercancel", () => { from = null; this.#area.hidden = true; });
+    this.#layer.addEventListener("pointerup", (e) => {
+      const area = swept(e);
+      const pressed = Boolean(from);
+      from = null;
+      this.#area.hidden = true;
+      const { mode } = this;
+      if (!mode || !pressed) return;
+      const one = area ? null : hooks.stage().pick(e.clientX, e.clientY);
+      const hits = area ? hooks.stage().sweep(area) : one ? [one] : [];
+      if (!hits.length) return;
+      this.#show([]);
+      if (mode.kind === "check") { if (one) mode.took(one); return; }
+      const places = hits.map(({ spot, state, html }) => ({ ...spot, state, html }));
+      if (e.shiftKey && this.#card) this.#add(places); else this.#write(places, new DOMRect(e.clientX, e.clientY));
     });
     this.#layer.addEventListener("wheel", (e) => { e.preventDefault(); hooks.wheel(e); }, { passive: false });
-    this.#layer.addEventListener("click", (e) => {
-      const hit = hooks.stage().pick(e.clientX, e.clientY);
-      const { mode } = this;
-      if (!hit || !mode) return;
-      if (mode.kind === "link") { this.turn(null); mode.took(hit.spot); } else this.#write(hit, new DOMRect(e.clientX, e.clientY));
-    });
     const tick = () => { this.#draw(); requestAnimationFrame(tick); };
     tick();
+  }
+
+  /** 指している要素を、開発者ツールと同じ色で塗る。青は中身、緑は内側の余白、橙は外側の余白 */
+  #show(hits: Hit[]) {
+    fill(this.#aimed, hits, () => el("div", { className: "margin" }, el("div", { className: "padding" }, el("div", { className: "content" }))), (node, { box, scale, look }) => {
+      const wide = (sides: readonly number[]) => sides.map((x) => `${x * scale}px`).join(" ");
+      const [top, right, bottom, left] = look.margin.map((x) => x * scale) as [number, number, number, number];
+      place(node, new DOMRect(box.x - left, box.y - top, box.width + left + right, box.height + top + bottom));
+      node.style.borderWidth = wide(look.margin);
+      const padding = node.firstElementChild;
+      if (padding instanceof HTMLElement) padding.style.borderWidth = wide(look.padding);
+    });
+    const [hit, ...more] = hits;
+    this.#name.hidden = !hit;
+    if (!hit) return;
+    this.#name.replaceChildren(...more.length ? [el("b", {}, `${hits.length} か所`)] : [el("b", {}, hit.look.name), el("span", {}, hit.look.size)]);
+    const top = Math.min(...hits.map(({ box }) => box.top));
+    const under = top < 44;
+    this.#name.classList.toggle("under", under);
+    this.#name.style.translate = `${Math.max(6, Math.min(innerWidth - this.#name.offsetWidth - 6, Math.min(...hits.map(({ box }) => box.left))))}px ${under ? Math.max(...hits.map(({ box }) => box.bottom)) + 8 : top - this.#name.offsetHeight - 8}px`;
   }
 
   turn(mode: Mode | null) {
     this.mode = mode;
     this.#layer.hidden = !mode;
-    this.#aimed.hidden = true;
+    this.#show([]);
     this.close();
     this.#hooks.turned();
   }
@@ -70,12 +119,14 @@ export class Pointing {
   close() {
     this.#card?.root.remove();
     this.#card = undefined;
+    this.#places = [];
   }
 
   #draw() {
     const stage = this.#hooks.stage();
-    fill(this.#rings, this.lit.flatMap((spot) => stage.boxes(spot)), () => el("div", { className: "box" }), place);
-    const pins = this.#hooks.comments().flatMap((note, i) => { const [box] = stage.boxes(note.spot, note.state); return box ? [{ note, box, no: i + 1 }] : []; });
+    const lit = [...this.lit, ...this.#places.map((x) => ({ spot: x, state: x.state }))];
+    fill(this.#rings, lit.flatMap(({ spot, state }) => stage.boxes(spot, state)), () => el("div", { className: "box" }), place);
+    const pins = this.#hooks.comments().flatMap((note, i) => { const [first] = note.places; const [box] = first ? stage.boxes(first, first.state) : []; return box ? [{ note, box, no: i + 1 }] : []; });
     fill(this.#pins, pins, () => el("button", { type: "button", className: "pin" }), (pin, { note, box, no }) => {
       pin.style.translate = `${Math.min(innerWidth - 24, box.right - 10)}px ${Math.max(2, box.top - 10)}px`;
       if (pin.textContent !== String(no)) pin.textContent = String(no);
@@ -98,33 +149,46 @@ export class Pointing {
     this.#card = { root, at };
     root.querySelector("textarea")?.focus({ preventScroll: true });
   }
-  #write({ spot, state, html }: Hit, at: DOMRect) {
+  #write(places: Place[], at: DOMRect) {
     const area = el("textarea", { placeholder: "コメント", ariaLabel: "コメント" });
     const why = el("p", { className: "why" });
     this.#open(() => at, "コメントを書く", async () => {
       const text = area.value.trim();
       if (!text) return;
-      const sent = await this.#hooks.send({ id: crypto.randomUUID(), made: new Date().toISOString(), text, state, spot, html, steps: this.#hooks.stage().steps(state) });
+      const sent = await this.#hooks.send({ id: crypto.randomUUID(), made: new Date().toISOString(), text, places: this.#places, steps: this.#hooks.stage().steps(this.#places[0]?.state ?? null) });
       if (sent) this.turn(null); else why.textContent = "保存できませんでした。dev server が動いているか確かめてください";
-    }, el("small", {}, spot.label), area, why, el("div", { className: "ends" }, button("やめる", () => this.close()), el("button", { className: "strong" }, "残す")));
+    }, el("small", {}), area, why, el("div", { className: "ends" }, button("やめる", () => this.close()), el("button", { className: "strong" }, "残す")));
+    this.#add(places);
+  }
+  /** 同じコメントに付ける所を足す。もう一度選んだ所は外す */
+  #add(places: Place[]) {
+    const key = ({ state, at }: Place) => `${state} ${at.join()}`;
+    const [old, next] = [new Set(this.#places.map(key)), new Set(places.map(key))];
+    const left = [...this.#places.filter((x) => !next.has(key(x))), ...places.filter((x) => !old.has(key(x)))];
+    if (left.length) this.#places = left;
+    const small = this.#card?.root.querySelector("small");
+    if (small) small.textContent = names(this.#places);
   }
   read(note: Comment) {
     const area = el("textarea", { placeholder: "返信", ariaLabel: "返信", rows: 1 });
     const send = async (change: CommentChange) => { if (await this.#hooks.send(change)) this.close(); };
-    this.#open(() => this.#hooks.stage().boxes(note.spot, note.state)[0] ?? new DOMRect(innerWidth / 2, innerHeight / 3), "コメント", () => {
+    const [first] = note.places;
+    this.#open(() => (first && this.#hooks.stage().boxes(first, first.state)[0]) ?? new DOMRect(innerWidth / 2, innerHeight / 3), "コメント", () => {
       const reply = area.value.trim();
       if (reply) void send({ id: note.id, reply });
     },
-      el("small", {}, note.spot.label), el("p", {}, note.text),
+      el("small", {}, names(note.places)), el("p", {}, note.text),
       ...(note.replies ?? []).map(({ by, text }) => el("p", { className: by }, el("small", {}, by === "agent" ? "agent" : "返信"), text)),
       area, el("div", { className: "ends" }, button("消す", () => void send({ id: note.id, gone: true })), button(note.done ? "まだ終わっていない" : "対応済み", () => void send({ id: note.id, done: !note.done })), el("button", { className: "strong" }, "返信")));
+    this.#places = note.places;
   }
 }
 
+const names = (places: Place[]) => places.length > 1 ? `${places.length} か所: ${places.map(({ label }) => label).join("、")}` : places[0]?.label ?? "";
 const place = (node: HTMLElement, { x, y, width, height }: DOMRect) => {
-  node.style.translate = `${x - 3}px ${y - 3}px`;
-  node.style.width = `${width + 6}px`;
-  node.style.height = `${height + 6}px`;
+  node.style.translate = `${x}px ${y}px`;
+  node.style.width = `${width}px`;
+  node.style.height = `${height}px`;
 };
 /** 要る数だけ要素をそろえて、1つずつ直す */
 function fill<T>(root: HTMLElement, items: T[], make: () => HTMLElement, set: (node: HTMLElement, item: T) => void) {

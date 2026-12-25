@@ -1,16 +1,18 @@
 import { PATH } from "./path.ts";
 import { realFetch } from "./page.ts";
-import type { CommentChange, Design, Spot } from "./types.ts";
+import type { CommentChange, Design, Feature } from "./types.ts";
 
 const NONE: Design = { features: [], comments: [] };
 
-/** 要件とコメントを server とそろえる。agent がファイルを直した時も、少し待てば出る */
+/** フローとコメントを server とそろえる。agent がファイルを直した時も、少し待てば出る */
 export class Files {
   now = NONE;
   readonly #changed: () => void;
+  /** 始めの1回を読み終えた */
+  readonly ready: Promise<unknown>;
   constructor(changed: () => void) {
     this.#changed = changed;
-    void this.#ask();
+    this.ready = this.#ask();
     setInterval(() => { if (!document.hidden) void this.#ask(); }, 4000);
   }
   async #ask(to = "design", body?: unknown) {
@@ -23,14 +25,13 @@ export class Files {
     return true;
   }
   comment(change: CommentChange) { return this.#ask("comment", change); }
-  link(feature: string, item: string, spots: Spot[]) { return this.#ask("link", { feature, item, spots }); }
+  save(feature: Feature) { return this.#ask("feature", feature); }
 }
 
 /** agent に貼って渡す形 */
-export const letter = ({ comments }: Design) => ["# コメント", "", ...comments.filter(({ done }) => !done).flatMap(({ text, spot, html, steps, replies }) => [
+export const letter = ({ comments }: Design) => ["# コメント", "", ...comments.filter(({ done }) => !done).flatMap(({ text, places, steps, replies }) => [
   `- ${text.replace(/\n/g, "\n  ")}`,
-  `  - 要素: ${spot.page} \`${spot.at.join(" >>> ")}\`（${spot.label}）`,
+  ...places.map(({ page, at, label, html }) => `  - 要素: ${page} \`${at.join(" >>> ")}\`（${label}） \`${html.replace(/\s+/g, " ").replace(/`/g, "'")}\``),
   ...steps.length ? [`  - そこまでの操作: ${steps.join(" → ")}`] : [],
-  `  - HTML: \`${html.replace(/\s+/g, " ").replace(/`/g, "'")}\``,
   ...(replies ?? []).map(({ by, text: said }) => `  - ${by === "agent" ? "agent" : "本人"}: ${said}`),
 ])].join("\n");

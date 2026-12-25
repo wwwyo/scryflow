@@ -8,7 +8,7 @@ function serve(use: Connect.Server["use"], root: string, options: Options) {
   const answer = debugServer(root, options);
   use((req: IncomingMessage, res: ServerResponse, next: Connect.NextFunction) => {
     if (req.url?.startsWith(`${PATH}/`)) { reply(req, res, answer).catch(next); return; }
-    if (req.headers["sec-fetch-dest"] === "document") rewrite(res);
+    if (["document", "iframe"].includes(String(req.headers["sec-fetch-dest"]))) rewrite(res);
     next();
   });
 }

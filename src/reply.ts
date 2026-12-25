@@ -1,6 +1,7 @@
-import type { Exchange, Reply } from "./types.ts";
+import type { Exchange, Reply, Swap } from "./types.ts";
 
-export interface Edit { target: Exchange; label: string; reply: { kind: "waiting" } | { kind: "text"; status: number; text: string } }
+/** make は、ひな形のまま替えた時の種類 */
+export interface Edit { target: Exchange; label: string; make: Swap["make"] | null; reply: { kind: "waiting" } | { kind: "text"; status: number; text: string } }
 
 const hollow = (value: unknown): unknown => Array.isArray(value) ? []
   : value && typeof value === "object" ? Object.fromEntries(Object.entries(value).map(([k, v]) => [k, hollow(v)])) : value;
@@ -15,4 +16,14 @@ export function edited(exchanges: Exchange[], { target, reply }: Edit): Exchange
     headers: target.reply.kind === "response" ? target.reply.headers : [["content-type", "application/json"]],
   };
   return exchanges.map((x) => x.method === target.method && x.url === target.url && x.body === target.body ? { ...x, reply: next } : x);
+}
+
+export const MADE: Record<Swap["make"], string> = { empty: "返事が空", error: "返事がエラー", none: "返事が届かない" };
+const json = (status: number, text: string): Reply => ({ kind: "response", status, statusText: "", headers: [["content-type", "application/json"]], body: new Blob([text]) });
+/** 流す時に、本物の返事から替えた返事を作る */
+export async function swapped({ make }: Swap, real: () => Promise<Response>): Promise<Reply> {
+  if (make === "none") return { kind: "waiting" };
+  if (make === "error") return json(500, failing());
+  const response = await real();
+  return json(response.status, empty(await response.text()));
 }

@@ -1,4 +1,4 @@
-import type { Path, Spot } from "./types.ts";
+import type { Path, Spot, Step } from "./types.ts";
 
 export const TAG = "debug-mode";
 
@@ -35,8 +35,9 @@ export function find(path: Path, doc: Document = document): Element | null {
   return found;
 }
 
+const CONTROLS = "a, button, summary, label, [role=button], [role=tab], [role=menuitem], input, select, textarea";
 /** 押すと何かが起きるはずの要素 */
-export const controlOf = (target: Element) => target.closest<HTMLElement>("a, button, summary, label, [role=button], [role=tab], [role=menuitem], input, select, textarea");
+export const controlOf = (target: Element) => target.closest<HTMLElement>(CONTROLS);
 
 /** 押した物の名前。見えている字を優先する */
 export function labelOf(target: Element) {
@@ -47,6 +48,24 @@ export function labelOf(target: Element) {
   const text = (shown as Partial<HTMLElement>).innerText ?? shown.textContent;
   const label = text?.trim().split("\n")[0] || named.getAttribute("aria-label") || named.getAttribute("title") || named.getAttribute("placeholder") || named.localName;
   return label.length > 28 ? `${label.slice(0, 27)}…` : label;
+}
+
+/** 数だけの違いと、長くて切った終わりは、同じ名前とみなす */
+const alike = (a: string, b: string) => {
+  const [x, y] = [a, b].map((text) => text.replace(/\d+/g, "0").replace(/…$/, "")) as [string, string];
+  return x === y || x.length > 9 && y.length > 9 && (x.startsWith(y) || y.startsWith(x));
+};
+/** 画面の外なら、見える所まで動かす */
+export const reveal = (node: Element | null | undefined) => {
+  const box = node?.getBoundingClientRect();
+  if (box && (box.top < 0 || box.top > innerHeight - 40 || box.bottom > innerHeight && box.height < innerHeight)) node?.scrollIntoView({ block: "center", behavior: "instant" });
+};
+/** 操作する要素。並びが変わって別の要素になっていたら、同じ名前の物を探す */
+export function seek({ at, label }: Step): Element | null {
+  const node = find(at);
+  if (node && (alike(labelOf(node), label) || /^#[^ >]+$/.test(at.at(-1) ?? ""))) return node;
+  const named = [...roots(document)].flatMap((root) => [...root.querySelectorAll(CONTROLS)]).filter((x) => x.checkVisibility() && alike(labelOf(x), label));
+  return named.length === 1 ? named[0] ?? null : null;
 }
 
 /** 画面の document と全部の shadow root。debug mode 自身は除く */
@@ -61,7 +80,32 @@ export function hitIn(doc: Document, x: number, y: number): Element | null {
   for (let inner = hit?.shadowRoot?.elementFromPoint(x, y); hit && inner && inner !== hit; inner = hit.shadowRoot?.elementFromPoint(x, y)) hit = inner;
   return hit;
 }
-export const spotOf = (node: Element, page: string): { spot: Spot; html: string } => ({ spot: { page, at: pathOf(node), label: labelOf(node) }, html: node.outerHTML.slice(0, 300) });
+export const words = (text: string) => text.replace(/\s+/g, " ").trim();
+export const textOf = (node: Element) => words((node as Partial<HTMLElement>).innerText ?? node.textContent ?? "");
+type Sides = readonly [top: number, right: number, bottom: number, left: number];
+/** 指した要素の見せ方に要る物 */
+export interface Look { name: string; size: string; margin: Sides; padding: Sides }
+export function lookOf(node: Element): Look {
+  const style = node.ownerDocument.defaultView?.getComputedStyle(node);
+  const { width, height } = node.getBoundingClientRect();
+  const sides = (name: "margin" | "padding", more = "") => (["Top", "Right", "Bottom", "Left"] as const).map((side) => Math.max(0, Number.parseFloat(style?.[`${name}${side}`] ?? "") || 0) + (more && Number.parseFloat(style?.[`border${side}Width`] ?? "") || 0)) as unknown as Sides;
+  const kind = [...node.classList].slice(0, 2).map((x) => `.${x}`).join("");
+  return { name: `${node.localName}${node.id ? `#${node.id}` : kind}`, size: `${Math.round(width)} × ${Math.round(height)}`, margin: sides("margin"), padding: sides("padding", "border") };
+}
+export const spotOf = (node: Element, page: string): { spot: Spot; html: string; text: string; look: Look } => ({ spot: { page, at: pathOf(node), label: labelOf(node) }, html: node.outerHTML.slice(0, 300), text: textOf(node), look: lookOf(node) });
+
+/** 囲んだ中に丸ごと入る要素。入れ子なら外側だけ */
+export function within(doc: Document, area: DOMRect): Element[] {
+  const found: Element[] = [];
+  const walk = (node: Element) => {
+    if (node.localName === TAG || ["script", "style", "template"].includes(node.localName) || !node.checkVisibility()) return;
+    const box = node.getBoundingClientRect();
+    if (box.width && box.height && box.left >= area.left && box.right <= area.right && box.top >= area.top && box.bottom <= area.bottom) { found.push(node); return; }
+    for (const child of (node.shadowRoot ?? node).children) walk(child);
+  };
+  if (doc.body) for (const child of doc.body.children) walk(child);
+  return found;
+}
 
 /** 開き直す。ブラウザが入力欄を元の字で埋め直さないよう、先に空へ戻す */
 export function reopen() {

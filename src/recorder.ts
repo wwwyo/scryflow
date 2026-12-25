@@ -4,7 +4,8 @@ import { differ, gridOf, type Grid } from "./grid.ts";
 import type { Page } from "./page.ts";
 import { shoot } from "./snapshot.ts";
 import { marks, put, states } from "./store.ts";
-import type { State, Step } from "./types.ts";
+import { isFlow, onward } from "./flows.ts";
+import type { Feature, State, Step } from "./types.ts";
 
 /** これより小さい違い（時刻の字など）は、同じ画面とみなす */
 const SAME = 0.003;
@@ -13,19 +14,20 @@ const TYPING = 500;
 
 export class Recorder {
   readonly #page: Page;
-  readonly #told: () => void;
+  readonly #features: () => Promise<Feature[]>;
   #before?: Grid;
   /** 記録を待っている操作。替わったら、前の待ちはやめる */
   #waiting?: Step;
   #saving: Promise<void> = Promise.resolve();
 
-  constructor(page: Page, told: () => void) {
+  constructor(page: Page, features: () => Promise<Feature[]>) {
     this.#page = page;
-    this.#told = told;
+    this.#features = features;
     page.aim = (going) => this.#aim(going);
     page.did = (step) => this.#did(step);
     // 別のページへ移る操作は、移った先の画面で記録する
     addEventListener("beforeunload", () => { this.#waiting = undefined; });
+    window.addEventListener("pageshow", ({ persisted }) => { if (persisted) void this.arrive(); });
   }
 
   /** 操作の直前。前の操作の結果を待っていれば、ここまでの画面で記録する。going は、打っている途中の字や押し続けているキー */
@@ -37,8 +39,8 @@ export class Recorder {
   #did(step: Step) {
     const now = marks.get("now");
     const last = this.#waiting;
-    const more = last?.label === step.label && last.at.join() === step.at.join();
-    if (now) marks.set("now", { ...now, since: [...now.since.slice(0, more ? -1 : undefined), { label: step.label, at: step.at }] });
+    const more = last && last.kind === step.kind && last.label === step.label && last.at.join() === step.at.join();
+    if (now) marks.set("now", { ...now, since: [...now.since.slice(0, more ? -1 : undefined), step] });
     this.#waiting = step;
     void (async () => {
       if (step.kind === "input") await new Promise((done) => setTimeout(done, TYPING));
@@ -66,19 +68,33 @@ export class Recorder {
     if (now) marks.set("now", { ...now, since: [] });
     this.#saving = this.#saving.then(async () => {
       const from = marks.get("now")?.id;
-      // 操作せずに開き直しただけなら、前の記録の続きにする
-      const same = steps.length ? undefined : (await states()).findLast((x) => x.page === taken.page && x.link?.kind !== "reply" && differ(x.grid, grid, taken.size) < SAME);
+      const same = await this.#known(from, steps, taken);
       if (!same) await put({ ...taken, id, link: from && steps.length ? { from, kind: "step", steps } : null });
       // 待っている間にした操作は、次の状態のために残す
-      marks.set("now", { id: same?.id ?? id, since: marks.get("now")?.since ?? [] });
-      this.#told();
+      marks.set("now", { id: same ?? id, since: marks.get("now")?.since ?? [] });
     });
+  }
+  /** もうある枠と同じ所に来たなら、その枠。フローのとおりに触っている間は、記録を増やさない */
+  async #known(from: string | undefined, steps: Step[], { page, grid, size, opened }: Pick<State, "page" | "grid" | "size"> & { opened: string }) {
+    const [features, all] = [await this.#features(), await states()];
+    const making = marks.get("making");
+    if (steps.length) {
+      let at = from;
+      for (const step of steps) at = at && !making ? onward(features, all, at, step) : undefined;
+      return at;
+    }
+    const { pathname, search, hash } = new URL(opened);
+    const starts = features.flatMap(({ id, flows }) => flows.flatMap(({ name, start, swap }) => "open" in start && !swap && start.open === pathname + search + hash ? [{ id, name }] : []));
+    const start = starts.find(({ id, name }) => id === making?.feature && name === making.flow) ?? starts[0];
+    return start ? `${start.id}/${start.name}#0` : all.findLast((x) => !isFlow(x.id) && x.page === page && x.link?.kind !== "reply" && differ(x.grid, grid, size) < SAME)?.id;
   }
   /** ページを開いた所を記録する */
   arrive() {
     const now = marks.get("now");
     const [way] = performance.getEntriesByType("navigation");
-    if (now && !now.since.length && way instanceof PerformanceNavigationTiming && way.type === "back_forward") marks.set("now", { ...now, since: [{ label: "戻る・進む", at: [] }] });
+    const { from, entry } = navigation.activation ?? {};
+    const by = from && entry && from.index >= 0 ? entry.index - from.index : 0;
+    if (now && !now.since.length && by && way instanceof PerformanceNavigationTiming && way.type !== "reload" && navigation.activation?.navigationType === "traverse") marks.set("now", { ...now, since: [{ kind: "history", by, label: by < 0 ? "戻る" : "進む", at: [] }] });
     this.#keep(gridOf());
     return this.#saving;
   }
