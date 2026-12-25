@@ -42,25 +42,13 @@ export interface Verdict {
   of: string;
   /** 画面の番号ごとの、だめだった理由 */
   wrong: Record<number, string>;
-  /** まだ無い画面で止まった */
-  todo: boolean;
 }
+
+/** 何をする所か。requirements は何を作るかを決め、tests はできているかを確かめる */
+export type Mode = "requirements" | "tests";
 
 /** server が返す物。tests は、テストのファイルの中身が変わると替わる */
-export interface Design { tests: string; comments: Comment[] }
-/** 言葉で先に足す物。name があれば新しいフロー、無ければ今のフローの続き */
-export interface Plan {
-  /** テストのファイル。無ければ、feature の名前で作る */
-  file: string | null;
-  feature: string;
-  /** 足す先のフロー。新しく始めるフローなら空 */
-  path: string[];
-  /** 分けるなら、いくつ目の画面の後か */
-  after: number;
-  name: string | null;
-  screen: string;
-}
-
+export interface Design { tests: string; comments: Comment[]; /** 要件の文章。テストのファイルの path から引く */ docs: Record<string, string> }
 export type Reply =
   | { kind: "response"; status: number; statusText: string; headers: [string, string][]; body: Blob }
   | { kind: "failed" }
@@ -95,6 +83,8 @@ export interface Frame extends Take {
   html: Html;
   /** 前の画面で操作した所 */
   pressed: Path[];
+  /** この画面で確かめた要件の名前と、確かめた要素 */
+  meets: { name: string; at: Path }[];
 }
 
 /** 画面の中の要素1つ */
@@ -111,7 +101,7 @@ export interface Comment {
   id: string;
   made: string;
   text: string;
-  /** 1つ以上 */
+  /** 図の余白に書いた時は空 */
   places: Place[];
   /** 付けた画面。機能・フロー・画面の名前 */
   screen?: string[];

@@ -8,12 +8,18 @@ import { debugMode } from "debug-mode/vite";
 export default defineConfig({ plugins: [debugMode()] });
 ```
 
-| 操作 | キー |
+| モード | する事 |
 | --- | --- |
-| 俯瞰と本物の画面の行き来 | Alt+V |
-| コメント（押す・ドラッグで囲む・⇧ で足す） | Alt+C |
-| フローの一覧 | Alt+R |
-| 図の拡大・縮小・全体（俯瞰の間） | + − 0 |
+| Requirements | 何を作るかを決める。要件とフローを読み、画面・要素・要件を指してコメントを書く |
+| Tests | できているかを確かめる。Run で全部のフローを流し、だめな所を赤く出す |
+
+キーは、俯瞰との行き来が Alt+V、コメントが Alt+C、左の欄が Alt+R。画面の文字は英語でそろえる。
+
+俯瞰に出るのは、選んだフロー1本。
+
+## 要件
+
+テストの隣の `tests/<機能>.md` に、[proto](https://github.com/wwwyo/skills/tree/main/plugins/core/skills/proto) と同じ書き方で書く。`- limit: 文` のように名前を付けた要件は、`expect(要素, "limit")` で指すと、その画面の下に文が出る。
 
 ## フロー
 
@@ -22,18 +28,18 @@ export default defineConfig({ plugins: [debugMode()] });
 ```ts
 import { describe, expect, test } from "debug-mode/test";
 
-describe("Cloudflare 利用状況", () => {            // 機能
-  describe("請求の見込みを見る", () => {            // フロー
-    test("月末の請求見込みが出る", async ({ app, screen }) => { // 画面
+describe("Cloudflare usage", () => {                 // 機能
+  describe("Check this month’s bill", () => {         // フロー
+    test("Shows the expected bill", async ({ app, screen }) => { // 画面
       await app.open("/cf-usage");
-      await expect(screen.getByText("月末の請求見込み")).toBeVisible();
+      await expect(screen.getByText("月末の請求見込み"), "bill").toBeVisible(); // 要件 bill を満たす所
     });
-    describe("増えている項目を見分ける", () => {    // すぐ上の画面から分かれたフロー
-      test("KV の推移に替わる", async ({ screen }) => {
+    describe("Spot what keeps growing", () => {       // すぐ上の画面から分かれたフロー
+      test("Switches to KV reads", async ({ screen }) => {
         await screen.getByRole("button", "KV 読み取り").click();
       });
     });
-    test.todo("CSV で持ち帰れる");                  // まだ無い画面
+    test.todo("Saves a CSV");                         // まだ無い画面
   });
 });
 ```
@@ -41,13 +47,15 @@ describe("Cloudflare 利用状況", () => {            // 機能
 - 名前と引数は [e2e](https://e2e.com) の `@e2e-dev/web` にそろえてある。使える物は [types/test.d.ts](types/test.d.ts)
 - e2e と違い、`test` は前の画面の続きから始まる。このため、同じファイルを `e2e run` でそのまま流すことはできない
 - API の返事は `browser.route()` で替える
-- 俯瞰の「ここから分ける」と「新しいフロー」は、言葉だけの `test.todo` をファイルに足す。agent がその中身を書く
-- 保存領域は空の仮の物で、本人の物は変えない。cookie と API は本物なので、書き込みの通信は、流すボタンを押した時だけ送る
+- フローは agent が書く。コメントで頼まれた画面を、まず `test.todo` で足し、できたら中身を書く。`test.todo` は Requirements にだけ点線で出る
+- 保存領域は空の仮の物で、本人の物は変えない。cookie と API は本物なので、書き込みの通信は、Run を押した時だけ送る
 - 写した画面と `fetch` の返事は、そのブラウザの IndexedDB にだけ置く
 - CI で流す口はまだ無い。サーバーで描く画面のデータ、XHR・WebSocket・SSE、時刻と乱数は、画面を開き直した時に再現しない
 
 ## コメント
 
-`.debug-mode/comments.json`（commit しない）。agent はこれを読み、返信を `replies` に `{ "by": "agent", "text": "…" }` で足し、直したら `"done": true` にする。画面には数秒で出る。
+`.debug-mode/comments.json`（commit しない）。`screen` と `file` が、どのフローのどの画面かを指す。`places` が空なら、フロー全体への要望。agent はこれを読み、返信を `replies` に `{ "by": "agent", "text": "…" }` で足し、直したら `"done": true` にする。画面には数秒で出る。
+
+マイクを押すと、話した言葉がコメントに入る。次からは、指した所を押すだけで聞き始める。ブラウザの音声認識を使うので、端末の中で聞き取れる言語でなければ、Chrome は音声を Google に送る。
 
 Vite を使わないサーバーは、`debugServer()` に `/__debug-mode/` の依頼を渡し、HTML を `inject()` に通す（例は `src/dev.ts`）。

@@ -83,6 +83,7 @@ export declare const test: {
   todo(title: string): void;
 };
 export declare const expect: {
-  (target: Locator): LocatorExpectation;
+  /** need は、隣の `<機能>.md` に `- 名前: 文` で書いた要件の名前。画面の下に、その文が出る */
+  (target: Locator, need?: string): LocatorExpectation;
   (target: Browser): BrowserExpectation;
 };

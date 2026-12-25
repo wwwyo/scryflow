@@ -1,5 +1,5 @@
 // 流して写した画面は IndexedDB に、ページをまたいで要る印は sessionStorage に置く。どちらもこのブラウザの外へは出ない。
-import type { Frame, Storages, Verdict } from "./types.ts";
+import type { Frame, Mode, Storages, Verdict } from "./types.ts";
 
 const PREFIX = "debug-mode:";
 
@@ -40,9 +40,11 @@ interface Marks {
   now: string;
   /** この URL を開いたら、この画面に戻す */
   restore: { id: string; url: string; storages: Storages };
-  /** 左のフローの一覧と、右のコメントの一覧を開いているか */
+  /** 左の欄を開いているか */
   board: boolean;
-  notes: boolean;
+  mode: Mode;
+  /** コメントを声で書くか */
+  voice: boolean;
 }
 const session = window.sessionStorage;
 export const marks = {

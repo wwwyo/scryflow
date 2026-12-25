@@ -7,7 +7,7 @@ import { shoot } from "./snapshot.ts";
 import { pretend } from "./store.ts";
 import type { Frame, Step } from "./types.ts";
 
-export type Shot = Omit<Frame, "id" | "pressed">;
+export type Shot = Omit<Frame, "id" | "pressed" | "meets">;
 /** iframe に付けて、中に渡す物。ページを移っても残る */
 export interface Job extends Rules {
   local: Map<string, string>;
@@ -40,8 +40,8 @@ export function hired(): boolean {
   // なめらかに動くスクロールの途中を写さない
   document.documentElement.append(el("style", {}, "* { scroll-behavior: auto !important; }"));
   let upset: string | null = null;
-  window.addEventListener("error", ({ message }) => { upset ??= `エラーが出ました: ${message}`; });
-  window.addEventListener("unhandledrejection", ({ reason }) => { upset ??= `エラーが出ました: ${reason instanceof Error ? reason.message : String(reason)}`; });
+  window.addEventListener("error", ({ message }) => { upset ??= `Page error: ${message}`; });
+  window.addEventListener("unhandledrejection", ({ reason }) => { upset ??= `Page error: ${reason instanceof Error ? reason.message : String(reason)}`; });
   const page = new Page(null, job);
   const inside: Inside = {
     ready: false,

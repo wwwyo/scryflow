@@ -66,10 +66,10 @@ export function all(query: Query, doc: Document): Element[] {
 
 /** だめだった時に出す、書いたとおりの形 */
 export function written(query: Query): string {
-  const text = (x: TextMatch) => typeof x === "string" ? `「${x}」` : String(x);
+  const text = (x: TextMatch) => typeof x === "string" ? `“${x}”` : String(x);
   const inner = query.in && written(query.in);
-  if (query.by === "nth") return `${inner} の${query.at < 0 ? "最後" : ` ${query.at + 1} つ目`}`;
-  if (query.by === "filter") return `${query.hasText === undefined ? "" : `${text(query.hasText)}を含む `}${inner}`;
+  if (query.by === "nth") return `${query.at < 0 ? "last" : `#${query.at + 1}`} of ${inner}`;
+  if (query.by === "filter") return `${inner}${query.hasText === undefined ? "" : ` with ${text(query.hasText)}`}`;
   const own = query.by === "css" ? query.selector : query.by === "role" ? `${query.role}${query.name === undefined ? "" : ` ${text(query.name)}`}` : text(query.text);
-  return inner ? `${inner} の中の ${own}` : own;
+  return inner ? `${own} in ${inner}` : own;
 }

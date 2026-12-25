@@ -135,8 +135,8 @@ export class Page {
           });
         }
         const asks = ["GET", "HEAD"].includes(method);
-        if (!asks && this.#run && !this.#run.writes) { this.held = true; throw new TypeError("書き込みは送りません"); }
-        if (this.restoring && !asks) throw new TypeError("やり直しの途中なので、残していない書き込みは送りません");
+        if (!asks && this.#run && !this.#run.writes) { this.held = true; throw new TypeError("Write blocked by debug mode"); }
+        if (this.restoring && !asks) throw new TypeError("Write blocked while debug mode restores the screen");
         const response = await real(request).catch((e: unknown) => {
           if (!signal.aborted) exchange.reply = { kind: "failed" };
           throw e;
@@ -189,7 +189,7 @@ function perform(step: Exclude<Step, { kind: "history" }>, target: Element) {
       return;
     default: {
       const never: never = step;
-      throw new Error(`知らない操作: ${JSON.stringify(never)}`);
+      throw new Error(`Unknown step: ${JSON.stringify(never)}`);
     }
   }
 }

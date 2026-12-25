@@ -13,7 +13,7 @@ export function shoot(): Pick<Frame, "title" | "page" | "size" | "html"> {
   const mirror = createMirror();
   const html = snapshot(document, { mirror, recordCanvas: true, blockSelector: TAG });
   for (const style of added) style.remove();
-  if (!html || !("childNodes" in html)) throw new Error("画面を HTML にできませんでした");
+  if (!html || !("childNodes" in html)) throw new Error("Couldn’t capture the screen");
   settle(html, mirror);
   return { title: document.title || location.pathname, page: location.pathname, size: { w: innerWidth, h: innerHeight }, html };
 }

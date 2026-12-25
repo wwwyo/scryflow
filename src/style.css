@@ -1,7 +1,7 @@
 /* 部品の形は proto（wwwyo/skills）にそろえる。左にフロー、右にコメント、下の真ん中に触り方、右下に倍率を置く */
 :host { all: initial; display: block; position: fixed; inset: 0; z-index: 2147483647; pointer-events: none; color-scheme: light dark;
   --ground: light-dark(#f4f4f4, #151515); --paper: light-dark(#fff, #262626); --ink: light-dark(#191919, #ededed); --quiet: light-dark(#5c5c5c, #ababab); --faint: light-dark(#9b9b9b, #7d7d7d);
-  --line: light-dark(rgb(0 0 0 / .13), rgb(255 255 255 / .16)); --hover: light-dark(rgb(0 0 0 / .06), rgb(255 255 255 / .1)); --fill: light-dark(rgb(0 0 0 / .085), rgb(255 255 255 / .15));
+  --mark: light-dark(#d6336c, #ff7aa8); --line: light-dark(rgb(0 0 0 / .13), rgb(255 255 255 / .16)); --hover: light-dark(rgb(0 0 0 / .06), rgb(255 255 255 / .1)); --fill: light-dark(rgb(0 0 0 / .085), rgb(255 255 255 / .15));
   --glass: light-dark(rgb(255 255 255 / .58), rgb(44 44 46 / .54)); --thick: light-dark(rgb(255 255 255 / .84), rgb(40 40 42 / .84));
   --blue: rgb(111 168 220 / .6); --good: light-dark(#1f7a3d, #7bd69a); --bad: light-dark(#b3261e, #ff8a80);
   --away: 10px; --side: 304px; --spring: cubic-bezier(.22, 1, .36, 1);
@@ -9,7 +9,7 @@
 *, *::before, *::after { box-sizing: border-box; min-width: 0; }
 [hidden] { display: none !important; }
 h1, h2, p { margin: 0; font: inherit; }
-button, input, select, textarea { font: inherit; color: inherit; }
+button, textarea { font: inherit; color: inherit; }
 button { padding: 6px 12px; border: 0; border-radius: 99px; background: none; white-space: nowrap; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 button:active { background: var(--fill); }
 @media (hover: hover) { button:hover { background: var(--hover); } }
@@ -32,32 +32,33 @@ iframe { display: block; border: 0; background: Canvas; }
 .tool[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
 /* 道具の名前 */
 .tool::after { content: attr(data-tip); position: absolute; z-index: 9; bottom: calc(100% + 10px); left: 50%; translate: -50%; padding: 4px 9px; border-radius: 8px; background: var(--ink); color: var(--paper); font-size: 12px; line-height: 1.4; white-space: nowrap; opacity: 0; visibility: hidden; pointer-events: none; transition: opacity .12s; }
+.tool:not([data-tip])::after { display: none; }
 .tool:focus-visible::after { opacity: 1; visibility: visible; }
 @media (hover: hover) { .tool:hover::after { opacity: 1; visibility: visible; transition-delay: .35s; } }
 .corner .tool::after { left: auto; right: 0; translate: none; }
 .side .tool::after { top: calc(100% + 10px); bottom: auto; left: 0; translate: none; }
-.side .tool:nth-last-child(-n + 2):not(:first-child)::after, .right .tool::after { left: auto; right: 0; }
-.flip .icon { scale: -1 1; }
+/* 名前をいつも見せる道具。乗せるとキーだけ出る */
+.tool.named { display: flex; align-items: center; gap: 8px; width: auto; padding: 0 14px 0 12px; font-weight: 550; }
+.switch { display: flex; flex: 1; gap: 2px; margin-left: 4px; padding: 2px; border-radius: 99px; background: var(--fill); }
+.switch button { flex: 1; padding: 4px 10px; font-weight: 550; color: var(--quiet); }
+.switch button[aria-pressed="true"] { background: var(--paper); color: var(--ink); box-shadow: 0 1px 3px rgb(0 0 0 / .12); }
 .body .tool::after { display: none; }
 
 /* ---- 置き場所 */
 .seat { position: absolute; top: 0; left: 0; z-index: -1; pointer-events: none; }
 .modes { position: absolute; z-index: 4; left: 50%; bottom: max(var(--away), env(safe-area-inset-bottom)); translate: -50%; display: flex; align-items: center; gap: 2px; padding: 5px; border-radius: 99px; pointer-events: auto; }
-.bar { width: 1px; height: 18px; margin: 0 5px; background: var(--line); }
 .side { position: absolute; z-index: 3; top: max(var(--away), env(safe-area-inset-top)); left: var(--away); display: flex; flex-direction: column; max-height: calc(100% - var(--away) * 2); border-radius: 22px; pointer-events: auto; }
 .side.open { width: var(--side); }
 /* 右下の倍率に重ねない */
-.side.right { right: var(--away); left: auto; max-height: calc(100% - var(--away) * 3 - 44px); }
+.side.right { right: var(--away); left: auto; padding-top: 10px; max-height: calc(100% - var(--away) * 3 - 44px); }
 .tools { display: flex; align-items: center; gap: 2px; padding: 5px; }
-.tools b { flex: 1; padding: 0 8px; font-size: 14px; font-weight: 600; }
-.tools small { padding-left: 10px; font-size: 12px; font-variant-numeric: tabular-nums; }
-.corner { position: absolute; right: var(--away); display: flex; align-items: center; gap: 2px; padding: 5px; border-radius: 99px; cursor: default; }
+.corner { position: absolute; z-index: 4; right: var(--away); display: flex; align-items: center; gap: 2px; padding: 5px; border-radius: 99px; cursor: default; pointer-events: auto; }
 .corner.bottom { bottom: max(var(--away), env(safe-area-inset-bottom)); }
 output { min-width: 40px; font-size: 12px; font-variant-numeric: tabular-nums; text-align: center; }
 .note { position: absolute; z-index: 4; top: max(var(--away), env(safe-area-inset-top)); left: 50%; translate: -50%; display: flex; align-items: center; gap: 4px; min-height: 40px; max-width: calc(100vw - 20px); padding: 4px 16px; border-radius: 99px; white-space: nowrap; pointer-events: auto; }
 .note:has(button) { padding-right: 6px; }
 .note button { font-weight: 600; }
-.cover { position: absolute; inset: 0 0 0 var(--pushed, 0px); overflow: hidden; background: Canvas; pointer-events: auto; }
+.cover { position: absolute; inset: 0; overflow: hidden; background: Canvas; pointer-events: auto; }
 
 /* ---- 俯瞰 */
 .overview { position: absolute; inset: 0; overflow: hidden; background: var(--ground); pointer-events: auto; touch-action: none; user-select: none; -webkit-user-select: none; cursor: grab; }
@@ -66,8 +67,7 @@ output { min-width: 40px; font-size: 12px; font-variant-numeric: tabular-nums; t
 .card { position: absolute; width: var(--w); height: var(--h); }
 .card:hover { z-index: 1; }
 .stage { position: absolute; inset: 0; overflow: hidden; border-radius: calc(10px / var(--z)); background: Canvas; box-shadow: 0 0 0 calc(1px / var(--z)) var(--line), 0 calc(1px / var(--z)) calc(2px / var(--z)) rgb(0 0 0 / .04), 0 calc(8px / var(--z)) calc(20px / var(--z)) rgb(0 0 0 / .06); }
-.block { position: absolute; bottom: auto; margin: 0; font-size: 17px; font-weight: 650; white-space: nowrap; transform: scale(calc(1 / var(--z))) translateY(calc(-100% - 42px)); transform-origin: 0 0; }
-.dim { opacity: .28; }
+.title { position: absolute; bottom: auto; margin: 0; font-size: 17px; font-weight: 650; white-space: nowrap; transform: scale(calc(1 / var(--z))) translateY(calc(-100% - 32px)); transform-origin: 0 0; }
 .card { transition: opacity .2s; }
 .bare::before { content: ""; position: absolute; inset: 0; border: calc(1.5px / var(--z)) dashed var(--faint); border-radius: calc(10px / var(--z)); z-index: 1; pointer-events: none; }
 .bare .stage { background: none; box-shadow: none; }
@@ -80,20 +80,22 @@ output { min-width: 40px; font-size: 12px; font-variant-numeric: tabular-nums; t
 .face:focus-visible { outline: calc(3px / var(--z)) solid var(--ink); outline-offset: calc(2px / var(--z)); }
 @media (hover: hover) { .face:hover { box-shadow: 0 0 0 calc(1.5px / var(--z)) var(--faint); } }
 /* 見出しと道具は、図を縮めても画面での大きさを変えない */
-.card header { position: absolute; bottom: calc(100% + 8px / var(--z)); left: 0; width: calc(var(--w) * var(--z) + 40px); transform: scale(calc(1 / var(--z))); transform-origin: 0 100%; font-size: 12px; line-height: 1.4; }
-.card header > * { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
-.card header span { color: var(--quiet); font-size: 11px; }
-.acts { position: absolute; top: calc(-14px / var(--z)); right: calc(-10px / var(--z)); display: flex; gap: 6px; transform: scale(calc(1 / var(--z))); transform-origin: 100% 0; }
-.acts .tool { width: 30px; height: 30px; opacity: 0; scale: .8; transition: opacity .16s, scale .32s var(--spring); }
-.acts .tool:focus-visible { opacity: 1; scale: 1; }
-@media (hover: hover) { .card:hover .acts .tool { opacity: 1; scale: 1; } }
-@media (hover: none) { .now .acts .tool { opacity: 1; scale: 1; } }
-:host([data-pointing]) .acts { display: none; }
+.card header { position: absolute; bottom: calc(100% + 8px / var(--z)); left: 0; width: calc(var(--w) * var(--z) + 40px); transform: scale(calc(1 / var(--z))); transform-origin: 0 100%; font-size: 12px; line-height: 1.4; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
 .lines { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
-.line { fill: none; stroke: var(--faint); stroke-width: 1.25; stroke-linecap: round; stroke-linejoin: round; }
-.dashed { stroke-dasharray: 3 5; }
-.line.dim { opacity: .25; }
-.ring { fill: var(--blue); }
+.line { fill: none; stroke: var(--mark); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.dashed { stroke-dasharray: 4 4; }
+.tip { fill: var(--mark); }
+.needs { position: absolute; top: calc(100% + 10px / var(--z)); left: 0; display: grid; gap: 6px; width: calc(var(--w) * var(--z)); margin: 0; padding: 0; list-style: none; transform: scale(calc(1 / var(--z))); transform-origin: 0 0; font-size: 12px; line-height: 1.45; }
+.needs li { padding-left: 9px; border-left: 1.5px solid var(--faint); color: var(--quiet); }
+.needs li:hover { border-color: var(--ink); color: var(--ink); }
+.lit { fill: var(--blue); }
+.doc { display: grid; gap: 8px; padding: 2px 8px 10px; color: var(--quiet); font-size: 12px; line-height: 1.55; overflow-wrap: anywhere; }
+.doc > * { margin: 0; }
+.doc h3 { color: var(--ink); font-size: 12px; font-weight: 600; }
+.doc :is(ul, ol) { display: grid; gap: 4px; padding-left: 14px; }
+.doc table { border-collapse: collapse; }
+.doc :is(th, td) { padding: 3px 6px; border: 1px solid var(--line); text-align: start; }
+.ring { fill: none; stroke: var(--mark); stroke-width: 1.5; }
 
 .why { color: var(--bad); }
 .tag { color: var(--paper); }
@@ -111,8 +113,8 @@ details[open] > summary b { font-weight: 600; }
 .mark > * { grid-area: 1 / 1; transition: opacity .14s, rotate .24s var(--spring); }
 .mark > :last-child { opacity: 0; }
 details[open] > summary .mark > :last-child { rotate: 90deg; }
-summary:focus-visible .mark > :first-child, details[open] > summary .mark > :first-child { opacity: 0; }
-summary:focus-visible .mark > :last-child, details[open] > summary .mark > :last-child { opacity: 1; }
+summary:focus-visible .mark > :first-child { opacity: 0; }
+summary:focus-visible .mark > :last-child { opacity: 1; }
 @media (hover: hover) { summary:hover { background: var(--hover); } summary:hover .mark > :first-child { opacity: 0; } summary:hover .mark > :last-child { opacity: 1; } }
 .inside { position: relative; margin: 2px 0 10px; padding-left: 24px; }
 .inside::before { content: ""; position: absolute; inset: 0 auto 0 15.5px; width: 1px; background: var(--line); }
@@ -126,11 +128,11 @@ summary:focus-visible .mark > :last-child, details[open] > summary .mark > :last
 .state .icon { width: 12px; height: 12px; }
 .state.ok { color: var(--good); }
 .state.wrong { color: var(--bad); }
-.state:is(.none, .todo)::before { content: ""; width: 8px; height: 8px; border: 1.5px dashed var(--quiet); border-radius: 50%; }
-.state.none::before { border: 0; background: var(--fill); }
+.state.none::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--faint); }
 .state.running .icon { animation: turn 1s linear infinite; }
 @keyframes turn { to { rotate: 1turn; } }
-.steps { padding: 2px 0 10px 22px; }
+.flow ol { padding: 2px 0 10px 14px; }
+.flow .why { padding: 2px 8px 6px 28px; font-size: 12px; }
 .step { display: flex; align-items: baseline; gap: 8px; width: 100%; padding: 4px 8px; border-radius: 9px; text-align: start; white-space: normal; overflow-wrap: anywhere; }
 .step small { min-width: 1.2em; }
 .step.old { color: var(--quiet); }
@@ -138,17 +140,9 @@ summary:focus-visible .mark > :last-child, details[open] > summary .mark > :last
 .step[aria-current] small { color: inherit; }
 .step.todo { color: var(--quiet); }
 .step.todo span { text-decoration: underline dashed var(--faint) 1px; text-underline-offset: 4px; }
-.steps .why { padding: 2px 8px 4px 28px; font-size: 12px; }
-.steps > .todo { width: 100%; margin: 6px 0; padding: 5px 10px; border-radius: 10px; font-size: 12px; }
-.steps .tool { width: 30px; height: 30px; }
-.steps .row { display: flex; align-items: center; justify-content: end; gap: 4px; }
-.steps .row small { flex: 1; overflow: hidden; padding-left: 8px; font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
 .broken { margin: 4px 8px 10px; overflow: auto; white-space: pre; font: 11px/1.5 ui-monospace, Menlo, monospace; }
-.make { display: grid; gap: 8px; margin: 2px 2px 12px; padding: 12px; border-radius: 16px; background: var(--fill); }
-select, textarea { padding: 8px 10px; border: 1px solid var(--line); border-radius: 12px; background: light-dark(rgb(255 255 255 / .6), rgb(0 0 0 / .2)); }
+textarea { padding: 8px 10px; border: 1px solid var(--line); border-radius: 12px; background: light-dark(rgb(255 255 255 / .6), rgb(0 0 0 / .2)); }
 textarea { resize: none; overscroll-behavior: contain; }
-input { padding: 7px 10px; border: 1px solid var(--line); border-radius: 12px; background: light-dark(rgb(255 255 255 / .6), rgb(0 0 0 / .2)); }
-.make :is(input, select) { width: 100%; }
 .comment { display: flex; align-items: baseline; gap: 10px; width: 100%; padding: 8px; border-radius: 12px; text-align: start; white-space: normal; overflow-wrap: anywhere; }
 .comment span { flex: 1; }
 .comment small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -156,7 +150,6 @@ input { padding: 7px 10px; border: 1px solid var(--line); border-radius: 12px; b
 .comment i { display: grid; flex: none; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: var(--ink); color: var(--paper); font-size: 11px; font-style: normal; font-weight: 650; }
 .comment.done { color: var(--quiet); }
 .comment.done i { background: var(--faint); }
-.small { justify-self: start; margin: 4px 0 0; padding: 4px 11px; background: var(--fill); font-size: 12px; }
 .quiet { margin: 4px 8px; color: var(--quiet); }
 
 /* ---- 要素を指す */
@@ -180,13 +173,16 @@ input { padding: 7px 10px; border: 1px solid var(--line); border-radius: 12px; b
 .note-card { position: absolute; top: 0; left: 0; display: flex; flex-direction: column; gap: 8px; width: 288px; max-height: calc(100vh - 24px); padding: 14px; overflow: auto; border-radius: 20px; pointer-events: auto; }
 .note-card p { white-space: pre-wrap; overflow-wrap: anywhere; }
 .note-card small { display: block; color: var(--quiet); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.talk { margin-inline-end: auto; }
+.talk [aria-pressed=true] { background: var(--bad); color: var(--paper); animation: listen 1.6s ease-in-out infinite; }
+@keyframes listen { 50% { box-shadow: 0 0 0 5px color-mix(in srgb, var(--bad) 22%, transparent); } }
 .note-card textarea { flex: none; min-height: 64px; font: inherit; }
 .note-card textarea[rows="1"] { min-height: 38px; }
 
-@media (prefers-reduced-motion: reduce) { .state.running .icon { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .state.running .icon, .talk [aria-pressed=true] { animation: none; } }
 @media (max-width: 760px) {
   .tool { width: 40px; height: 40px; }
-  .corner.bottom > :not(:last-child), .side.open ~ .right, .side:not(.right):has(~ .right.open) { display: none; }
+  .corner.bottom > :not(:last-child), .side:not(.right):has(~ .right:not([hidden])) { display: none; }
   .side.open { width: calc(100vw - var(--away) * 2); max-height: 50%; }
-  :is(.note-card textarea, input, select) { font-size: 16px; }
+  .note-card textarea { font-size: 16px; }
 }

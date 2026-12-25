@@ -2,7 +2,7 @@ import { collected, describe, file, test } from "./flows.ts";
 import { PATH } from "./path.ts";
 import { realFetch } from "./page.ts";
 import { expect } from "./run.ts";
-import type { Comment, CommentChange, Design, Feature, Plan } from "./types.ts";
+import type { Comment, CommentChange, Design, Feature } from "./types.ts";
 
 declare global { interface Window { debugTests?: { file: typeof file; describe: typeof describe; test: typeof test; expect: typeof expect } } }
 
@@ -31,13 +31,15 @@ async function loaded(version: string): Promise<Feature[]> {
 export class Files {
   features: Feature[] = [];
   comments: Comment[] = [];
+  docs: Design["docs"] = {};
   /** テストのファイルが読めない理由。その間は、前に読めた物を出す */
   wrong = "";
   #tests = "";
-  readonly #changed: () => void;
+  /** fresh は、テストのファイルが替わった時 */
+  readonly #changed: (fresh: boolean) => void;
   /** 始めの1回を読み終えた */
   readonly ready: Promise<unknown>;
-  constructor(changed: () => void) {
+  constructor(changed: (fresh: boolean) => void) {
     this.#changed = changed;
     this.ready = this.#ask();
     setInterval(() => { if (!document.hidden) void this.#ask(); }, 2000);
@@ -45,26 +47,18 @@ export class Files {
   /** できなければ、その理由を返す */
   async #ask(to = "design", body?: unknown): Promise<string | null> {
     const answer = await realFetch(`${PATH}/${to}`, body ? { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) } : {}).catch(() => null);
-    if (!answer?.ok) return await answer?.text() || "保存できませんでした。dev server が動いているか確かめてください";
-    const { tests, comments }: Design = await answer.json();
+    if (!answer?.ok) return await answer?.text() || "Couldn’t save. Is the dev server running?";
+    const { tests, comments, docs }: Design = await answer.json();
     const fresh = tests !== this.#tests;
     if (fresh) {
       this.#tests = tests;
       try { this.features = await loaded(tests); this.wrong = ""; } catch (e) { this.wrong = e instanceof Error ? e.message : String(e); }
     }
-    if (!fresh && JSON.stringify(comments) === JSON.stringify(this.comments)) return null;
+    if (!fresh && JSON.stringify([comments, docs]) === JSON.stringify([this.comments, this.docs])) return null;
     this.comments = comments;
-    this.#changed();
+    this.docs = docs;
+    this.#changed(fresh);
     return null;
   }
   comment(change: CommentChange) { return this.#ask("comment", change); }
-  plan(plan: Plan) { return this.#ask("plan", plan); }
 }
-
-/** agent に貼って渡す形 */
-export const letter = (comments: Comment[]) => ["# コメント", "", ...comments.filter(({ done }) => !done).flatMap(({ text, places, screen, file: from, replies }) => [
-  `- ${text.replace(/\n/g, "\n  ")}`,
-  ...screen ? [`  - 画面: ${screen.join(" › ")}${from ? `（${from}）` : ""}`] : [],
-  ...places.map(({ page, at, label, html }) => `  - 要素: ${page} \`${at.join(" >>> ")}\`（${label}） \`${html.replace(/\s+/g, " ").replace(/`/g, "'")}\``),
-  ...(replies ?? []).map(({ by, text: said }) => `  - ${by === "agent" ? "agent" : "本人"}: ${said}`),
-])].join("\n");

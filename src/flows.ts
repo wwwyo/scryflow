@@ -37,16 +37,16 @@ export const file = (path: string, of: string) => {
 export function describe(title: string, body: () => void) {
   const outer = { feature, flow };
   const own = features.at(-1);
-  if (!own) throw new Error("テストのファイルの外では使えません");
+  if (!own) throw new Error("describe and test only work in a test file");
   if (!feature) {
-    if (own.title) throw new Error(`${own.id}: いちばん外の describe（機能）は1つにしてください`);
+    if (own.title) throw new Error(`${own.id}: use one top-level describe (the feature) per file`);
     own.title = title;
     feature = own;
   } else {
     const path = [...flow?.path ?? [], title];
     const id = `${own.id}/${path.join("/")}`;
-    if (own.flows.some((x) => x.id === id)) throw new Error(`${own.id}: 「${title}」が2つあります`);
-    if (flow && !flow.screens.length) throw new Error(`${own.id}: 「${title}」の上に、分ける元の test がありません`);
+    if (own.flows.some((x) => x.id === id)) throw new Error(`${own.id}: “${title}” is defined twice`);
+    if (flow && !flow.screens.length) throw new Error(`${own.id}: “${title}” needs a test above it to branch from`);
     flow = { id, path, name: title, from: flow ? { flow, after: flow.screens.length } : null, screens: [] };
     own.flows.push(flow);
   }
@@ -54,7 +54,7 @@ export function describe(title: string, body: () => void) {
   ({ feature, flow } = outer);
 }
 const add = (title: string, body: Screen["body"]) => {
-  if (!flow) throw new Error(`${features.at(-1)?.id}: 「${title}」は、フロー（機能の中の describe）の中に書いてください`);
+  if (!flow) throw new Error(`${features.at(-1)?.id}: put “${title}” inside a flow (a describe in the feature)`);
   flow.screens.push({ title, body });
 };
 export const test = Object.assign((title: string, body: (fixtures: Fixtures) => Promise<void>) => add(title, body), { todo: (title: string) => add(title, null) });

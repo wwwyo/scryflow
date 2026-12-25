@@ -19,7 +19,7 @@ it("フローの中の describe は、すぐ上の画面から分かれる", () 
   expect(place && titlesTo(place)).toEqual(["機能", "元", "枝", "枝の枝", "4"]);
 });
 it("書く場所が違えば、直し方を言う", () => {
-  expect(() => read(() => { test("画面", none); })).toThrow("フロー（機能の中の describe）の中に書いてください");
+  expect(() => read(() => { test("画面", none); })).toThrow("inside a flow");
   collected();
-  expect(() => read(() => { describe("元", () => { describe("枝", () => {}); }); })).toThrow("分ける元の test がありません");
+  expect(() => read(() => { describe("元", () => { describe("枝", () => {}); }); })).toThrow("needs a test above it");
 });

@@ -35,7 +35,7 @@ async function answered(handler: Handler, request: Request, body: string, real: 
     abort: async () => { said = { kind: "failed" }; },
   };
   await handler(route);
-  if (said === undefined) throw new Error("browser.route の中で、fulfill・continue・abort のどれかを呼んでください");
+  if (said === undefined) throw new Error("browser.route must call fulfill, continue or abort");
   return said;
 }
 
@@ -44,6 +44,8 @@ class Driver {
   pressed: Path[] = [];
   /** 確かめた要素。写す時に見える所へ動かす */
   looked?: Element;
+  /** 確かめた要件と、その要素 */
+  readonly met = new Map<string, Element>();
   page?: Inside;
   readonly #root: ParentNode & Node;
   readonly #routes: { pattern: Pattern; handler: Handler }[] = [];
@@ -74,11 +76,11 @@ class Driver {
     this.#root.append(seat);
     this.pressed = [];
     this.page = await this.#settled();
-    if (!this.page) throw new Error(`${path} が開きません`);
+    if (!this.page) throw new Error(`${path} didn’t open`);
   }
   close() { this.#seat?.remove(); }
   get here() {
-    if (!this.page) throw new Error("先に app.open() で画面を開いてください");
+    if (!this.page) throw new Error("Call app.open() first");
     return this.page;
   }
   get place() { return this.#seat?.contentWindow?.location; }
@@ -96,8 +98,8 @@ class Driver {
     let found: boolean | undefined;
     void page.act(step).then((x) => { found = x; });
     this.page = await this.#settled(page, () => found !== undefined);
-    if (!this.page) throw new Error(`「${step.label}」の先のページが開きません`);
-    if (this.page === page && !found) throw new Error(`「${step.label}」が見つかりません`);
+    if (!this.page) throw new Error(`The page after “${step.label}” didn’t open`);
+    if (this.page === page && !found) throw new Error(`“${step.label}” not found`);
     if (step.at.length) this.pressed.push(step.at);
   }
   /** 操作する要素。1つに決まるまで待つ */
@@ -107,16 +109,16 @@ class Driver {
       found = this.here.all(query);
       const [node] = found;
       if (found.length === 1 && node?.checkVisibility()) return node;
-      if (performance.now() > end) throw new Error(found.length > 1 ? `${written(query)} が ${found.length} つあります` : `${written(query)} が${found.length ? "見えません" : "見つかりません"}`);
+      if (performance.now() > end) throw new Error(found.length > 1 ? `${found.length} matches for ${written(query)}` : `${written(query)} ${found.length ? "is hidden" : "not found"}`);
     }
   }
   async press(key: string, on?: Element) {
     const parts = key.split("+");
     const last = parts.pop() || "+";
     const mods = { ctrlKey: parts.includes("Control"), metaKey: parts.includes("Meta"), altKey: parts.includes("Alt"), shiftKey: parts.includes("Shift") };
-    await this.act({ kind: "key", at: on ? this.here.aim(on).at : [], label: `${key} キー`, key: last, code: /^[a-z]$/i.test(last) ? `Key${last.toUpperCase()}` : last, mods });
+    await this.act({ kind: "key", at: on ? this.here.aim(on).at : [], label: `${key} key`, key: last, code: /^[a-z]$/i.test(last) ? `Key${last.toUpperCase()}` : last, mods });
   }
-  shot(): Shot { return this.here.shot(this.looked); }
+  shot() { return { ...this.here.shot(this.looked), pressed: this.pressed, meets: [...this.met].map(([name, node]) => ({ name, at: this.here.aim(node).at })) }; }
 }
 
 class Finder {
@@ -149,7 +151,7 @@ class Locator extends Finder implements LocatorFixture {
   async selectOption(want: string) {
     const { options } = await this.driver.one(this.query) as Partial<HTMLSelectElement>;
     const option = [...options ?? []].find(({ value, label }) => value === want || label === want);
-    if (!option) throw new Error(`${written(this.query)} に「${want}」がありません`);
+    if (!option) throw new Error(`${written(this.query)} has no option “${want}”`);
     await this.fill(option.value);
   }
   async waitFor({ state = "visible", timeout }: { state?: "visible" | "hidden"; timeout?: number } = {}) { await (state === "visible" ? expect(this).toBeVisible({ timeout }) : expect(this).toBeHidden({ timeout })); }
@@ -158,43 +160,47 @@ class Browser implements BrowserFixture {
   readonly driver: Driver;
   constructor(driver: Driver) { this.driver = driver; }
   locator(selector: string) { return new Locator(this.driver, { by: "css", selector }); }
-  back() { return this.driver.act({ kind: "history", by: -1, label: "戻る", at: [] }); }
-  forward() { return this.driver.act({ kind: "history", by: 1, label: "進む", at: [] }); }
+  back() { return this.driver.act({ kind: "history", by: -1, label: "Back", at: [] }); }
+  forward() { return this.driver.act({ kind: "history", by: 1, label: "Forward", at: [] }); }
   async route(pattern: Pattern, handler: Handler) { this.driver.route(pattern, handler); }
   readonly keyboard = { press: (key: string) => this.driver.press(key) };
 }
 
 /** どれか1つの要素について確かめる物 */
 type One = "toBeEnabled" | "toBeDisabled" | "toBeChecked" | "toHaveText" | "toContainText" | "toHaveValue";
-const text = (want: TextMatch) => typeof want === "string" ? `「${want}」` : String(want);
+const text = (want: TextMatch) => typeof want === "string" ? `“${want}”` : String(want);
 const off = (node: Element) => node.matches(":disabled, [aria-disabled=true]");
 const ONE: { [K in One]: { is: (node: Element, want: TextMatch) => boolean; /** 違った時と、not を付けて違った時に言うこと */ say: (want: TextMatch) => [string, string] } } = {
-  toBeEnabled: { is: (node) => !off(node), say: () => ["が押せません", "が押せます"] },
-  toBeDisabled: { is: off, say: () => ["が押せます", "が押せません"] },
-  toBeChecked: { is: ticked, say: () => ["にチェックが付いていません", "にチェックが付いています"] },
-  toHaveText: { is: (node, want) => matches(textOf(node), want), say: (want) => [`の字が${text(want)}ではありません`, `の字が${text(want)}です`] },
-  toContainText: { is: (node, want) => typeof want === "string" ? textOf(node).includes(words(want)) : want.test(textOf(node)), say: (want) => [`に${text(want)}と出ていません`, `に${text(want)}と出ています`] },
-  toHaveValue: { is: (node, want) => { const { value = "" } = node as Partial<HTMLInputElement>; return typeof want === "string" ? value === want : want.test(value); }, say: (want) => [`の値が${text(want)}ではありません`, `の値が${text(want)}です`] },
+  toBeEnabled: { is: (node) => !off(node), say: () => ["is disabled", "is enabled"] },
+  toBeDisabled: { is: off, say: () => ["is enabled", "is disabled"] },
+  toBeChecked: { is: ticked, say: () => ["isn’t checked", "is checked"] },
+  toHaveText: { is: (node, want) => matches(textOf(node), want), say: (want) => [`text isn’t ${text(want)}`, `text is ${text(want)}`] },
+  toContainText: { is: (node, want) => typeof want === "string" ? textOf(node).includes(words(want)) : want.test(textOf(node)), say: (want) => [`doesn’t show ${text(want)}`, `shows ${text(want)}`] },
+  toHaveValue: { is: (node, want) => { const { value = "" } = node as Partial<HTMLInputElement>; return typeof want === "string" ? value === want : want.test(value); }, say: (want) => [`value isn’t ${text(want)}`, `value is ${text(want)}`] },
 };
 async function hold(not: boolean, what: () => string, is: () => boolean, { timeout = WAIT }: { timeout?: number } = {}) {
   for (const end = performance.now() + timeout; is() === not; await sleep(25)) if (performance.now() > end) throw new Wrong(what());
 }
 
-function ofLocator(locator: Locator, not = false): LocatorExpectation {
+function ofLocator(locator: Locator, need?: string, not = false): LocatorExpectation {
   const { driver, query } = locator;
-  const found = () => driver.here.all(query);
+  const found = () => {
+    const nodes = driver.here.all(query);
+    if (need && nodes[0]) driver.met.set(need, nodes[0]);
+    return nodes;
+  };
   const visible = () => {
     const nodes = found();
-    if (nodes.length > 1) throw new Error(`${written(query)} が ${nodes.length} つあります`);
+    if (nodes.length > 1) throw new Error(`${nodes.length} matches for ${written(query)}`);
     if (!not) driver.looked ??= nodes[0];
     return Boolean(nodes[0]?.checkVisibility({ visibilityProperty: true }));
   };
   const one = (name: One) => (want?: unknown, more?: { timeout?: number }) => {
     const [expected, wait] = name.startsWith("toBe") ? ["", want as { timeout?: number } | undefined] : [want as TextMatch, more];
     let none = true;
-    return hold(not, () => none ? `${written(query)} が見つかりません` : `${written(query)} ${ONE[name].say(expected)[Number(not)]}`, () => {
+    return hold(not, () => none ? `${written(query)} not found` : `${written(query)} ${ONE[name].say(expected)[Number(not)]}`, () => {
       const nodes = found();
-      if (nodes.length > 1) throw new Error(`${written(query)} が ${nodes.length} つあります`);
+      if (nodes.length > 1) throw new Error(`${nodes.length} matches for ${written(query)}`);
       const [node] = nodes;
       none = !node;
       if (!node) return not;
@@ -203,10 +209,10 @@ function ofLocator(locator: Locator, not = false): LocatorExpectation {
     }, wait);
   };
   return {
-    get not() { return ofLocator(locator, !not); },
-    toBeVisible: (wait) => hold(not, () => `${written(query)} が${not ? "まだ見えています" : "見えません"}`, visible, wait),
-    toBeHidden: (wait) => hold(!not, () => `${written(query)} が${not ? "見えません" : "まだ見えています"}`, visible, wait),
-    toHaveCount: (count, wait) => hold(not, () => not ? `${written(query)} が ${count} つあります` : `${written(query)} は ${count} つのはずが、${found().length} つあります`, () => found().length === count, wait),
+    get not() { return ofLocator(locator, need, !not); },
+    toBeVisible: (wait) => hold(not, () => `${written(query)} ${not ? "is still visible" : "isn’t visible"}`, visible, wait),
+    toBeHidden: (wait) => hold(!not, () => `${written(query)} ${not ? "isn’t visible" : "is still visible"}`, visible, wait),
+    toHaveCount: (count, wait) => hold(not, () => not ? `${count} matches for ${written(query)}` : `Expected ${count} of ${written(query)}, found ${found().length}`, () => found().length === count, wait),
     toBeEnabled: one("toBeEnabled"), toBeDisabled: one("toBeDisabled"), toBeChecked: one("toBeChecked"), toHaveText: one("toHaveText"), toContainText: one("toContainText"), toHaveValue: one("toHaveValue"),
   };
 }
@@ -214,35 +220,36 @@ function ofBrowser(browser: Browser, not = false): BrowserExpectation {
   const { driver } = browser;
   return {
     get not() { return ofBrowser(browser, !not); },
-    toHaveURL: (want, wait) => hold(not, () => `URL が${text(want)}${not ? "のまま" : "ではありません"}`, () => { const { href = "" } = driver.place ?? {}; return typeof want === "string" ? new URL(want, location.origin).href === href : want.test(href); }, wait),
-    toHaveTitle: (want, wait) => hold(not, () => `ページの題名が${text(want)}${not ? "のまま" : "ではありません"}`, () => matches(driver.title, want), wait),
+    toHaveURL: (want, wait) => hold(not, () => `URL ${not ? "is still" : "isn’t"} ${text(want)}`, () => { const { href = "" } = driver.place ?? {}; return typeof want === "string" ? new URL(want, location.origin).href === href : want.test(href); }, wait),
+    toHaveTitle: (want, wait) => hold(not, () => `Page title ${not ? "is still" : "isn’t"} ${text(want)}`, () => matches(driver.title, want), wait),
   };
 }
-export function expect(target: LocatorFixture): LocatorExpectation;
+export function expect(target: LocatorFixture, need?: string): LocatorExpectation;
 export function expect(target: BrowserFixture): BrowserExpectation;
-export function expect(target: LocatorFixture | BrowserFixture): LocatorExpectation | BrowserExpectation {
-  if (target instanceof Locator) return ofLocator(target);
+export function expect(target: LocatorFixture | BrowserFixture, need?: string): LocatorExpectation | BrowserExpectation {
+  if (target instanceof Locator) return ofLocator(target, need);
   if (target instanceof Browser) return ofBrowser(target);
-  throw new Error("expect には、screen で探した要素か browser を渡してください");
+  throw new Error("expect takes a locator or browser");
 }
 
-export async function run(root: ParentNode & Node, scenes: Scene[], writes: boolean, took: (id: string, shot: Shot & { pressed: Path[] }) => Promise<void>): Promise<Pick<Verdict, "wrong" | "todo">> {
+export async function run(root: ParentNode & Node, scenes: Scene[], writes: boolean, took: (id: string, shot: ReturnType<Driver["shot"]>) => Promise<void>): Promise<Verdict["wrong"]> {
   const driver = new Driver(root, writes);
   const fixtures: Fixtures = { app: { open: (path = "/") => driver.open(path) }, screen: new Finder(driver), browser: new Browser(driver) };
   const wrong: Verdict["wrong"] = {};
   try {
     for (const { id, own, k, screen } of scenes) {
-      if (!screen.body) return { wrong, todo: true };
+      if (!screen.body) return wrong;
       driver.pressed = [];
       driver.looked = undefined;
+      driver.met.clear();
       let failed: unknown;
       try { await screen.body(fixtures); } catch (e) { failed = e; }
       const stop = failed && !(failed instanceof Wrong);
-      const why = driver.page?.held() ? "書き込みがあるので、流すボタンを押した時だけ流します" : failed ? failed instanceof Error ? failed.message : String(failed) : driver.page?.upset();
+      const why = driver.page?.held() ? "Sends a write. Press Run to allow it" : failed ? failed instanceof Error ? failed.message : String(failed) : driver.page?.upset();
       if (own && why) wrong[k] = why;
-      if (own && driver.page) await took(id, { ...driver.shot(), pressed: driver.pressed });
-      if (stop) return { wrong: own ? wrong : { 0: `「${screen.title}」で止まりました: ${why}` }, todo: false };
+      if (own && driver.page) await took(id, driver.shot());
+      if (stop) return own ? wrong : { 0: `Stopped at “${screen.title}”: ${why}` };
     }
-    return { wrong, todo: false };
+    return wrong;
   } finally { driver.close(); }
 }

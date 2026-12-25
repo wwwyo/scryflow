@@ -1,12 +1,11 @@
 // debug mode の script と、テストのファイルをまとめた script を配り、コメントをファイルに残す。
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
-import { dirname, join, relative } from "node:path";
+import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { build, type Plugin } from "vite";
 import { PATH } from "./src/path.ts";
-import type { Comment, CommentChange, Design, Place, Plan, Spot } from "./src/types.ts";
-import { added, begun } from "./write.ts";
+import type { Comment, CommentChange, Design, Place, Spot } from "./src/types.ts";
 
 export { PATH } from "./src/path.ts";
 export const inject = (html: string) => html.replace(/<head[^>]*>/i, (head) => `${head}<script src="${PATH}/script.js"></script>`);
@@ -19,7 +18,7 @@ async function script(entry: string, minify: boolean, plugins: Plugin[] = []) {
     build: { write: false, minify, cssMinify: false, lib: { entry, formats: ["iife"], name: "debugMode" } },
   });
   const [first] = [out].flat();
-  if (!first || !("output" in first)) throw new Error("debug mode の build に失敗しました");
+  if (!first || !("output" in first)) throw new Error("debug mode failed to build");
   return first.output[0].code;
 }
 const stamp = (text: string) => createHash("sha1").update(text).digest("hex").slice(0, 12);
@@ -50,23 +49,13 @@ export function debugServer(root: string, { tests = "tests" }: Options = {}) {
 
   const files = () => !existsSync(join(root, tests)) ? [] : readdirSync(join(root, tests), { recursive: true, encoding: "utf8" }).filter((name) => name.endsWith(".e2e.ts")).sort().map((name) => join(tests, name));
   const version = () => stamp(files().map((name) => name + readFileSync(join(root, name), "utf8")).join("\n"));
+  /** 要件は、テストの隣の `<機能>.md` */
+  const docs = () => Object.fromEntries(files().flatMap((name) => { const doc = join(root, name.replace(/e2e\.ts$/, "md")); return existsSync(doc) ? [[name, readFileSync(doc, "utf8")]] : []; }));
   /** 読めない時も、理由を画面に出せるように script で返す */
   const testCode = () => {
     const of = version();
     if (built?.of !== of) built = { of, code: testScript(root, files()).catch((e: unknown) => `throw new Error(${JSON.stringify(e instanceof Error ? e.message : String(e))});`) };
     return built.code;
-  };
-  const plan = (asked: Plan) => {
-    if (asked.file !== null) {
-      if (!files().includes(asked.file)) throw new Error(`${asked.file} がありません`);
-      const file = join(root, asked.file);
-      writeFileSync(file, added(readFileSync(file, "utf8"), asked));
-      return;
-    }
-    const file = join(root, tests, `${asked.feature.replace(/[^\p{L}\p{N}_-]+/gu, "-")}.e2e.ts`);
-    if (existsSync(file)) throw new Error(`${relative(root, file)} はもうあります`);
-    mkdirSync(dirname(file), { recursive: true });
-    writeFileSync(file, begun(asked));
   };
 
   /** 1か所だけに付けていた頃の書き方も読む */
@@ -90,18 +79,17 @@ export function debugServer(root: string, { tests = "tests" }: Options = {}) {
   return async (request: Request): Promise<Response> => {
     const { pathname, hostname } = new URL(request.url);
     // 別のサイトのページから、手元のファイルを読み書きされないようにする
-    if (!["localhost", "127.0.0.1", "[::1]"].includes(hostname) || !["same-origin", null].includes(request.headers.get("sec-fetch-site"))) return new Response("この端末からだけ使えます", { status: 403 });
+    if (!["localhost", "127.0.0.1", "[::1]"].includes(hostname) || !["same-origin", null].includes(request.headers.get("sec-fetch-site"))) return new Response("Only available on this machine", { status: 403 });
     const asked = `${request.method} ${pathname.slice(PATH.length)}`;
     const js = asked === "GET /script.js" ? main ??= script(fileURLToPath(new URL("./src/main.ts", import.meta.url)), true) : asked === "GET /tests.js" ? testCode() : null;
     if (js) return new Response(await js, { headers: { "content-type": "text/javascript; charset=utf-8" } });
-    if (request.method === "POST" && request.headers.get("content-type") !== "application/json") return new Response("JSON で送ってください", { status: 415 });
+    if (request.method === "POST" && request.headers.get("content-type") !== "application/json") return new Response("Send JSON", { status: 415 });
     try {
       if (asked === "POST /comment") put(await request.json());
-      else if (asked === "POST /plan") plan(await request.json());
       else if (asked !== "GET /design") return new Response("Not Found", { status: 404 });
     } catch (e) {
       return new Response(e instanceof Error ? e.message : String(e), { status: 400 });
     }
-    return Response.json({ tests: version(), comments: comments() } satisfies Design, { headers: { "cache-control": "no-store" } });
+    return Response.json({ tests: version(), comments: comments(), docs: docs() } satisfies Design, { headers: { "cache-control": "no-store" } });
   };
 }
