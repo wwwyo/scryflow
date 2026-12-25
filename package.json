@@ -1,0 +1,16 @@
+{
+  "name": "debug-mode",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/main.ts",
+    "./vite": "./vite.ts"
+  },
+  "dependencies": {
+    "rrweb-snapshot": "2.4.0"
+  },
+  "peerDependencies": {
+    "vite": "^8"
+  }
+}
