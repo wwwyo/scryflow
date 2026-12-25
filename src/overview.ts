@@ -1,24 +1,21 @@
-// 機能ごとに、画面を1枚の図に並べる。操作する順に右へ並べ、端まで来たら次の段へ折り返す。枝分かれした先と、返事だけを替えた物は下の段に置く。
+// 機能ごとに、画面を1枚の図に並べる。フローの順に右へ並べ、端まで来たら次の段へ折り返す。分かれた先は下の段に置く。
 import type { Board, Tile } from "./board.ts";
 import { Camera } from "./camera.ts";
 import { el, find, hitIn, spotOf, within } from "./dom.ts";
-import { empty, failing, MADE, type Edit } from "./reply.ts";
 import { scrolled, show } from "./snapshot.ts";
 import type { Hit, Stage } from "./pointing.ts";
-import { button, tool } from "./ui.ts";
-import type { Exchange, Frame, Spot } from "./types.ts";
+import { tool } from "./ui.ts";
+import type { Frame, Spot } from "./types.ts";
 
-interface Card extends Tile { root: HTMLElement; x: number; y: number; /** 中身を出し終えた記録の時刻 */ shown?: number; /** つながる元の、押した所 */ source?: DOMRect }
+interface Card extends Tile { root: HTMLElement; x: number; y: number; /** 中身を出し終えた記録の時刻 */ shown?: number; /** 前の画面の中の、押した所 */ source: DOMRect[] }
 export interface Actions {
   open(frame: Frame): void;
-  /** その枠から分けたフローを作る。まだフローになっていない枠なら、そこまでをフローにする */
-  name(tile: Tile): void;
-  remove(tile: Tile): void;
-  edit(frame: Frame, edit: Edit): void;
-  /** まだ無い画面を押した */
-  todo(tile: Tile): void;
-  /** 左の欄の幅。隠れない所に図を出す */
-  inset(): number;
+  /** その画面から分かれるフローを作る */
+  fork(id: string): void;
+  /** まだ中身の無い枠を押した */
+  bare(id: string): void;
+  /** 左と右の欄の幅。隠れない所に図を出す */
+  inset(): { left: number; right: number };
 }
 /** 枠と枠の間（画面での px） */
 const GAP = { x: 52, y: 58 };
@@ -70,7 +67,7 @@ export class Overview implements Stage {
     const old = new Map(this.#cards.map((card) => [card.id, card]));
     this.#cards = tiles.map((tile) => {
       const kept = old.get(tile.id);
-      const card = Object.assign(kept ?? { root: el("section"), x: 0, y: 0 }, { source: undefined }, tile);
+      const card = Object.assign(kept ?? { root: el("section"), x: 0, y: 0 }, { source: [] }, tile);
       old.delete(tile.id);
       this.#dress(card);
       if (!kept) this.#world.append(card.root);
@@ -116,21 +113,21 @@ export class Overview implements Stage {
     for (const card of this.#cards) {
       const from = card.from && this.#cards.find(({ id }) => id === card.from);
       const doc = from ? from.root.querySelector("iframe")?.contentDocument : null;
-      const at = doc && card.at?.length ? find(card.at, doc)?.getBoundingClientRect() : undefined;
-      card.source = from && at?.width && at.bottom > 0 && at.top < from.size.h ? at : undefined;
+      card.source = from && doc ? card.pressed.flatMap((at) => find(at, doc)?.getBoundingClientRect() ?? []).filter((at) => at.width && at.bottom > 0 && at.top < from.size.h) : [];
     }
     this.#moved();
   }
 
   zoom(by: number) { this.#camera.zoom(by); }
   /** その状態が画面いっぱいになる位置。本物の画面と重なる */
-  over(id: string) {
+  over(id: string | null) {
     const card = this.#cards.find((x) => x.id === id);
     if (!card) return;
     const z = innerWidth / card.size.w;
     return { x: -card.x * z, y: -card.y * z, z };
   }
-  from(id: string) { const pose = this.over(id); if (pose) this.#camera.set(pose); }
+  /** 触っていた画面から引き始める。無ければ、同じページの画面から */
+  start(id: string | null) { const pose = this.over(id ?? this.#cards.find(({ frame }) => frame?.page === location.pathname)?.id ?? null); if (pose) this.#camera.set(pose); return Boolean(pose); }
   async into(id: string) { const pose = this.over(id); if (pose) await this.#camera.glide(pose); }
   whole(now = false) {
     this.#place();
@@ -146,7 +143,7 @@ export class Overview implements Stage {
     if (now) this.#camera.set(pose);
     else void this.#camera.glide(pose);
   }
-  #room() { const left = this.#act.inset(); return { left, width: this.root.clientWidth - left }; }
+  #room() { const { left, right } = this.#act.inset(); return { left, width: this.root.clientWidth - left - right }; }
   #fit(w: number, h: number) { return Math.min((this.#room().width - 72) / w, (this.root.clientHeight - TOP - BOTTOM) / h); }
   #centered({ size, x, y }: Card) {
     const { left, width } = this.#room();
@@ -186,9 +183,10 @@ export class Overview implements Stage {
           cards.push(Object.assign(card, { x: column * stepX, y: row * stepY }));
           right = Math.max(right, column);
           const after: Card[] = this.#next.get(card.id) ?? [];
-          const [on, ...others]: (Card | undefined)[] = after.filter(({ reply }) => !reply);
-          const [here, aside] = [column, Math.min(column + 1, columns - 1)];
-          apart.push(...after.filter((x) => x !== on).map((x): [Card, number] => [x, others.includes(x) ? aside : here]));
+          // フローの続きは head が無い。分かれた物だけなら、初めの物を続ける
+          const on: Card | undefined = after.find(({ head }) => head === undefined) ?? after[0];
+          const aside = Math.min(column + 1, columns - 1);
+          apart.push(...after.filter((x) => x !== on).map((x): [Card, number] => [x, aside]));
           card = on;
           if (on && ++column >= columns) { column = 0; row++; }
         }
@@ -215,9 +213,9 @@ export class Overview implements Stage {
 
   /** 枠の見出しと道具を、今の中身に合わせる */
   #dress(card: Card) {
-    const { root, id, size, frame, head, label, kind, wrong } = card;
+    const { root, id, size, frame, head, label, todo, wrong } = card;
     const act = this.#act;
-    root.className = ["card", kind, id === this.#now ? "now" : "", wrong ? "wrong" : "", frame ? "" : "bare"].filter(Boolean).join(" ");
+    root.className = ["card", id === this.#now ? "now" : "", wrong ? "wrong" : "", frame ? "" : "bare"].filter(Boolean).join(" ");
     root.style.setProperty("--w", `${size.w}px`);
     root.style.setProperty("--h", `${size.h}px`);
     root.dataset.id = id;
@@ -225,13 +223,10 @@ export class Overview implements Stage {
     if (!stage.parentNode) root.append(stage);
     for (const node of [...root.children]) if (node !== stage) node.remove();
     root.prepend(el("header", { title: head && head !== label ? `${head}: ${label}` : label }, el("b", {}, head ?? label), ...head && head !== label ? [el("span", {}, label)] : []));
-    if (!frame) root.append(el("p", { className: "blank" }, kind === "todo" ? label : ""));
-    root.append(el("button", { type: "button", className: "face", ariaLabel: `${label} を開く`, onclick: () => { if (frame) act.open(frame); else act.todo(card); } }));
+    if (!frame) root.append(el("p", { className: "blank" }, todo ? label : ""));
+    root.append(el("button", { type: "button", className: "face", ariaLabel: `${label} を開く`, onclick: () => { if (frame) act.open(frame); else act.bare(id); } }));
     if (wrong) root.append(el("p", { className: "why tag" }, wrong));
-    if (frame) root.append(el("div", { className: "acts" },
-      kind === "draft" ? tool("check", "ここまでをフローにする", () => act.name(card), { className: "float" }) : tool("fork", "ここから分ける", () => act.name(card), { className: "float" }),
-      ...frame.exchanges.length ? [tool("swap", "返事を替える", () => this.#edit(frame), { className: "float" })] : [],
-      ...kind === "draft" ? [tool("remove", "消す", () => act.remove(card), { className: "float" })] : []));
+    if (!todo) root.append(el("div", { className: "acts" }, tool("fork", "ここから分ける", () => act.fork(id), { className: "float" })));
   }
 
   #moved() {
@@ -243,27 +238,27 @@ export class Overview implements Stage {
     this.#rings.replaceChildren(...this.#cards.flatMap((card) => this.#ring(card)));
   }
   /** 押した所の高さから次の画面へ、角を丸めた線を引く */
-  #line({ id, size, from: before, reply, kind, x, y, source }: Card): SVGElement[] {
+  #line({ id, size, from: before, todo, x, y, source }: Card): SVGElement[] {
     const from = before && this.#cards.find((card) => card.id === before);
     if (!from) return [];
     const { pose } = this.#camera;
     const at = (px: number, py: number): Point => [px * pose.z + pose.x, py * pose.z + pose.y];
     const [bx, by] = at(x, y + size.h / 2);
-    const [ax, ay] = reply ? at(from.x, from.y + from.size.h * 0.85) : at(from.x + from.size.w, from.y + (source ? Math.min(from.size.h, Math.max(0, (source.top + source.bottom) / 2)) : from.size.h / 2));
+    const last = source.at(-1);
+    const [ax, ay] = at(from.x + from.size.w, from.y + (last ? Math.min(from.size.h, Math.max(0, (last.top + last.bottom) / 2)) : from.size.h / 2));
     const dim = this.#bright && !this.#bright.has(id) ? " dim" : "";
-    const lane = bx - (reply ? 18 : 24);
+    const lane = bx - 24;
     const end: Point[] = [[lane, by], [bx - 4, by]];
     // 折り返す時は、段の間を通って左へ戻る
     const between = at(0, y)[1] - GAP.y + 10;
-    const way: Point[] = reply || lane > ax ? [[ax, ay], [lane, ay], ...end] : [[ax, ay], [ax + 16, ay], [ax + 16, between], [lane, between], ...end];
-    return [draw("path", { class: `line${reply || kind !== "flow" ? " dashed" : ""}${dim}`, d: rounded(way) }), draw("path", { class: `line${dim}`, d: `M${bx - 9},${by - 5} L${bx - 4},${by} l-5,5` })];
+    const way: Point[] = lane > ax ? [[ax, ay], [lane, ay], ...end] : [[ax, ay], [ax + 16, ay], [ax + 16, between], [lane, between], ...end];
+    return [draw("path", { class: `line${todo ? " dashed" : ""}${dim}`, d: rounded(way) }), draw("path", { class: `line${dim}`, d: `M${bx - 9},${by - 5} L${bx - 4},${by} l-5,5` })];
   }
   /** 押した所の囲み */
   #ring({ id, from: before, source }: Card): SVGElement[] {
-    const from = before && source && this.#cards.find((card) => card.id === before);
+    const from = before && this.#cards.find((card) => card.id === before);
     if (!from || this.#bright && !this.#bright.has(id)) return [];
-    const { x, y, width, height } = this.#onScreen(from, source);
-    return [draw("rect", { class: "ring", x, y, width, height })];
+    return source.map((box) => { const { x, y, width, height } = this.#onScreen(from, box); return draw("rect", { class: "ring", x, y, width, height }); });
   }
 
   // ---- 指す
@@ -294,7 +289,6 @@ export class Overview implements Stage {
       return [this.#onScreen(card, clipped(box, card.size))];
     });
   }
-  steps(state: string | null) { return this.#cards.find(({ id }) => id === state)?.frame?.steps.map(({ label }) => label) ?? []; }
   #onScreen({ x, y }: Card, box: DOMRect) {
     const { pose } = this.#camera;
     return new DOMRect((x + box.x) * pose.z + pose.x, (y + box.y) * pose.z + pose.y, box.width * pose.z, box.height * pose.z);
@@ -329,45 +323,6 @@ export class Overview implements Stage {
   /** 枠1つを大きく出す */
   one(id: string) { const card = this.#cards.find((x) => x.id === id); if (card) void this.#camera.glide(this.#centered(card)); }
   wheel(e: WheelEvent) { this.root.dispatchEvent(new WheelEvent("wheel", e)); }
-
-  /** 返事を替えて、別の状態を作る */
-  #edit(frame: Frame) {
-    const area = el("textarea", { spellcheck: false, ariaLabel: "返事の中身" });
-    const code = el("input", { type: "number", min: "200", max: "599", ariaLabel: "ステータス" });
-    const pick = el("select", { ariaLabel: "替える通信" }, ...frame.exchanges.map(({ method, url }, i) => el("option", { value: String(i) }, `${method} ${new URL(url).pathname}`)));
-    const chosen = () => frame.exchanges[Number(pick.value)] as Exchange;
-    const why = el("p", { className: "why" });
-    const dialog = el("dialog", { className: "float", ariaLabel: "返事を替える" });
-    let label = "返事を書き換えた";
-    let how: Edit["make"] = null;
-    const load = async () => {
-      const { reply } = chosen();
-      const text = reply.kind === "response" ? await reply.body.text() : "";
-      code.value = String(reply.kind === "response" ? reply.status : 200);
-      try { area.value = JSON.stringify(JSON.parse(text), null, 2); } catch { area.value = text; }
-      label = "返事を書き換えた";
-      how = null;
-      why.textContent = "";
-    };
-    const make = (reply: Edit["reply"]) => { dialog.close(); this.#act.edit(frame, { target: chosen(), reply, label, make: how }); };
-    const preset = (name: string, kind: "empty" | "error", status: string, change: (text: string) => string) => button(name, () => {
-      try { area.value = change(area.value); } catch { why.textContent = "JSON ではないので、中身を直接書き換えてください"; return; }
-      code.value = status;
-      label = MADE[kind];
-      how = kind;
-    });
-    pick.onchange = load;
-    area.oninput = code.oninput = () => { label = "返事を書き換えた"; how = null; };
-    dialog.append(
-      el("h2", {}, "返事を替えて、別の状態を作る"), pick,
-      el("div", { className: "presets" }, preset("空にする", "empty", "200", empty), preset("エラーにする", "error", "500", failing), button("届かないままにする", () => { label = MADE.none; how = "none"; make({ kind: "waiting" }); })),
-      area, el("label", {}, "ステータス ", code), why,
-      el("div", { className: "ends" }, button("やめる", () => dialog.close()), button("この返事で残す", () => make({ kind: "text", status: Number(code.value), text: area.value }), "strong")));
-    dialog.onclose = () => dialog.remove();
-    this.root.append(dialog);
-    dialog.showModal();
-    void load();
-  }
 }
 
 const inside = (x: number, y: number, { w, h }: { w: number; h: number }) => x >= 0 && y >= 0 && x <= w && y <= h;

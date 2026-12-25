@@ -1,36 +1,25 @@
-import { expect, test } from "bun:test";
-import { extended, family, tree, wayTo } from "./flows.ts";
-import type { Feature, Step } from "./types.ts";
+import { expect, test as it } from "bun:test";
+import { collected, describe, file, placeOf, test, titlesTo, wayTo } from "./flows.ts";
 
-const press = (label: string): Step => ({ kind: "click", at: [`#${label}`], label });
-const feature: Feature = { id: "a", title: "A", flows: [
-  { name: "元", start: { open: "/a" }, steps: [press("1"), press("2")] },
-  { name: "枝", start: { from: "元", after: 1 }, steps: [press("3")] },
-  { name: "エラー", start: { from: "枝", after: 1 }, swap: { method: "GET", path: "/api", make: "error" }, steps: [press("4")] },
-  { name: "輪", start: { from: "輪", after: 0 }, steps: [] },
-] };
+const none = async () => {};
+const read = (body: () => void) => { file("tests/a.e2e.ts", "1"); describe("機能", body); return collected(); };
 
-test("分けたフローは、元のフローの途中までをたどってから続く", () => {
-  const way = wayTo(feature, "枝");
-  expect(way?.open).toBe("/a");
-  expect(way?.scenes.map(({ id, own }) => [id, own])).toEqual([["a/元#0", false], ["a/元#1", false], ["a/枝#1", true]]);
+it("フローの中の describe は、すぐ上の画面から分かれる", () => {
+  const features = read(() => {
+    describe("元", () => {
+      test("1", none);
+      describe("枝", () => { test("3", none); describe("枝の枝", () => { test("4", none); }); });
+      test("2", none);
+      describe("後の枝", () => { test.todo("5"); });
+    });
+  });
+  const ways = features[0]?.flows.map((flow) => [flow.name, wayTo(flow).map(({ own, screen }) => `${screen.title}${own ? "" : "（元）"}`).join(" ")]);
+  expect(ways).toEqual([["元", "1 2"], ["枝", "1（元） 3"], ["枝の枝", "1（元） 3（元） 4"], ["後の枝", "1（元） 2（元） 5"]]);
+  const place = placeOf(features, "tests/a.e2e.ts/元/枝/枝の枝#0");
+  expect(place && titlesTo(place)).toEqual(["機能", "元", "枝", "枝の枝", "4"]);
 });
-test("返事を替えたフローは、分けた所の画面を撮り直してから続く", () => {
-  const way = wayTo(feature, "エラー");
-  expect(way?.scenes.map(({ id }) => id)).toEqual(["a/元#0", "a/元#1", "a/エラー#0", "a/エラー#1"]);
-  expect(way?.scenes[2]?.step?.label).toBe("3");
-  expect(way?.instead).toBe("a/枝#1");
-});
-test("元が無いフローと、輪になったフローは流さない", () => {
-  expect(wayTo(feature, "輪")).toBeNull();
-  expect(wayTo({ ...feature, flows: feature.flows.slice(1) }, "枝")).toBeNull();
-});
-test("触って足した操作は、まだ無い操作と入れ替わる", () => {
-  const todo: Step = { kind: "todo", at: [], label: "まだ" };
-  const flow = { name: "x", start: { open: "/" }, steps: [press("1"), { ...todo, sees: [{ at: ["#ok"], label: "ok" }] }, todo] };
-  expect(extended(flow, [press("2"), press("3")]).steps).toEqual([press("1"), press("2"), { ...press("3"), sees: [{ at: ["#ok"], label: "ok" }] }, todo]);
-});
-test("元を消すと、分けた物も全部入る", () => {
-  expect(family(feature, "元")).toEqual(["元", "枝", "エラー"]);
-  expect(tree(feature).map(({ flow, depth }) => [flow.name, depth])).toEqual([["元", 0], ["枝", 1], ["エラー", 2]]);
+it("書く場所が違えば、直し方を言う", () => {
+  expect(() => read(() => { test("画面", none); })).toThrow("フロー（機能の中の describe）の中に書いてください");
+  collected();
+  expect(() => read(() => { describe("元", () => { describe("枝", () => {}); }); })).toThrow("分ける元の test がありません");
 });

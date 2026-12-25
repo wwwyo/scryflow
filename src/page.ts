@@ -1,49 +1,49 @@
-// 開いた時からの操作と通信の返事を記録し、残した状態なら同じ返事を返して操作をやり直す。アプリの script より先に動かす。
-import { labelOf, pathOf, reveal, seek, sleep } from "./dom.ts";
-import { swapped } from "./reply.ts";
+// 流す時は操作と通信の返事を残し、その画面を開く時は同じ返事を返して操作をやり直す。アプリの script より先に動かす。
+import { reveal, seek, sleep } from "./dom.ts";
 import { scroll, scrolled } from "./snapshot.ts";
-import { readStorages, writeStorages } from "./store.ts";
-import type { Exchange, Frame, Reply, Step, Swap, Take } from "./types.ts";
+import { pretend, readStorages } from "./store.ts";
+import type { Exchange, Frame, Reply, Step, Take } from "./types.ts";
 
 /** 人が押した時と同じく、焦点の枠を出さない */
 const QUIET_FOCUS: FocusOptions & { focusVisible: boolean } = { preventScroll: true, focusVisible: false };
 const NO_BODY = [101, 204, 205, 304];
 const DROPPED = ["content-encoding", "content-length", "set-cookie"];
-const TYPED = "input:not([type=checkbox], [type=radio], [type=button], [type=submit], [type=reset], [type=file]), textarea, select";
 
 /** debug mode 自身の通信に使う。記録に入らない */
 export const realFetch = window.fetch.bind(window);
 
+/** 流す時の決まり */
+export interface Rules {
+  /** テストが替えた返事。替えない通信なら null */
+  answer: (request: Request, body: string, real: () => Promise<Response>) => Promise<Reply | null>;
+  /** 書き込みの通信も送るか */
+  writes: boolean;
+}
+
 export class Page {
-  /** 操作の直前と、操作の後に呼ばれる */
-  aim: (going: boolean) => void = () => {};
-  did: (step: Step) => void = () => {};
   /** やり直し終わるまで true */
   restoring: boolean;
   readonly #opened = location.href;
   readonly #storages;
   readonly #exchanges: Exchange[] = [];
-  #steps: Step[] = [];
+  readonly #steps: Step[] = [];
   /** 書き込みの通信を止めた */
   held = false;
-  readonly #host: HTMLElement | null;
-  readonly #run: { swaps: Swap[]; writes: boolean } | null;
+  readonly #run: Rules | null;
   readonly #frame: Promise<Frame | undefined>;
   readonly #used = new Map<string, number>();
   #busy = 0;
 
-  constructor(host: HTMLElement | null, restore: { storages: Take["storages"]; frame: Promise<Frame | undefined> } | null, run: { swaps: Swap[]; writes: boolean } | null = null) {
-    this.#host = host;
+  constructor(restore: { storages: Take["storages"]; frame: Promise<Frame | undefined> } | null, run: Rules | null = null) {
     this.#run = run;
     this.restoring = Boolean(restore);
     this.#frame = restore?.frame ?? Promise.resolve(undefined);
     if (restore) {
       history.scrollRestoration = "manual";
-      writeStorages(restore.storages);
+      pretend(new Map(Object.entries(restore.storages.local)), new Map(Object.entries(restore.storages.session)));
     }
     this.#storages = readStorages();
-    this.#watchFetch();
-    this.#watchInput();
+    if (restore || run) this.#watchFetch();
   }
 
   take(): Take {
@@ -124,8 +124,7 @@ export class Page {
       this.#busy++;
       try {
         if (request.body) exchange.body = await request.clone().text();
-        const swap = this.#run?.swaps.findLast((x) => x.method === method && x.path === new URL(url).pathname);
-        const reply = swap ? await swapped(swap, () => real(request)) : this.#recorded(await this.#frame, exchange);
+        const reply = this.#run ? await this.#run.answer(request, exchange.body, () => real(request.clone())) : this.#recorded(await this.#frame, exchange);
         if (reply) {
           exchange.reply = reply;
           if (reply.kind === "failed") throw new TypeError("Failed to fetch");
@@ -150,46 +149,6 @@ export class Page {
         this.#busy--;
       }
     }, real);
-  }
-
-  #did(step: Step) {
-    if (this.restoring) return;
-    const last = this.#steps.at(-1);
-    // 続けて打った字は1つにまとめる
-    if (step.kind === "input" && last?.kind === "input" && last.at.join() === step.at.join()) this.#steps.pop();
-    this.#steps.push(step);
-    this.did(step);
-  }
-  #watchInput() {
-    /** この操作の先。debug mode 自身と、script が起こした物は除く */
-    const target = (e: Event) => {
-      const [first] = e.composedPath();
-      return e.isTrusted && first instanceof Element && !e.composedPath().includes(this.#host as EventTarget) ? first : null;
-    };
-    const on = <K extends keyof WindowEventMap>(type: K, take: (e: WindowEventMap[K], at: Element) => void) =>
-      window.addEventListener(type, (e) => { const at = target(e); if (at) take(e, at); }, { capture: true, passive: true });
-
-    on("pointerdown", () => { if (!this.restoring) this.aim(false); });
-    let labelled: Element | null = null;
-    on("click", (_, at) => {
-      // label を押すと、中の入力欄にも click が届く。やり直す時も同じことが起きるので、label の方だけ残す
-      if (at === labelled) return;
-      labelled = at.closest("label")?.control ?? null;
-      if (labelled === at) labelled = null;
-      setTimeout(() => { labelled = null; });
-      this.#did({ kind: "click", at: pathOf(at), label: labelOf(at) });
-    });
-    on("input", (_, at) => {
-      if (!isField(at) || !at.matches(TYPED) || at.matches("[type=password]")) return;
-      this.#did({ kind: "input", at: pathOf(at), label: labelOf(at), value: at.value });
-    });
-    on("keydown", ({ key, code, ctrlKey, metaKey, altKey, shiftKey, isComposing, repeat }, at) => {
-      if (isComposing || ["Shift", "Control", "Alt", "Meta", "Tab"].includes(key) || shortcut({ altKey, code })) return;
-      const typing = at.matches(TYPED) && (key.length === 1 || ["Backspace", "Delete"].includes(key));
-      if (!this.restoring) this.aim(typing || repeat);
-      if (typing) return;
-      this.#did({ kind: "key", at: pathOf(at), label: `${key} キー`, key, code, mods: { ctrlKey, metaKey, altKey, shiftKey } });
-    });
   }
 }
 
@@ -225,9 +184,9 @@ function perform(step: Exclude<Step, { kind: "history" }>, target: Element) {
       target.dispatchEvent(new Event("change", { bubbles: true }));
       return;
     case "key":
-      for (const type of ["keydown", "keyup"]) target.dispatchEvent(new KeyboardEvent(type, { ...at, ...step.mods, key: step.key, code: step.code }));
+      if (target.dispatchEvent(new KeyboardEvent("keydown", { ...at, ...step.mods, key: step.key, code: step.code })) && step.key === "Enter" && target instanceof HTMLInputElement) target.form?.requestSubmit();
+      target.dispatchEvent(new KeyboardEvent("keyup", { ...at, ...step.mods, key: step.key, code: step.code }));
       return;
-    case "todo": return;
     default: {
       const never: never = step;
       throw new Error(`知らない操作: ${JSON.stringify(never)}`);

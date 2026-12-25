@@ -1,52 +1,64 @@
 import type { snapshot } from "rrweb-snapshot";
+import type { Fixtures } from "../types/test.d.ts";
 import type { Grid } from "./grid.ts";
+
+export type { Fixtures } from "../types/test.d.ts";
 
 export type Html = NonNullable<ReturnType<typeof snapshot>>;
 
 /** 要素の場所。shadow root をまたぐたびに1つ増える */
 export type Path = readonly string[];
 
-/** 画面でする操作1つ。label は押す物の名前で、流す時に要素が合っているかも確かめる */
+/** 画面でする操作1つ。label は押す物の名前で、やり直す時に要素が合っているかも確かめる */
 export type Step = { at: Path; label: string } & (
   | { kind: "click" }
   | { kind: "input"; value: string }
   | { kind: "key"; key: string; code: string; mods: { ctrlKey: boolean; metaKey: boolean; altKey: boolean; shiftKey: boolean } }
   /** ブラウザの戻る・進む */
   | { kind: "history"; by: number }
-  /** まだ画面に無い操作。言葉だけで書く */
-  | { kind: "todo" }
 );
 
-/** その画面で見えているはずの要素。text があれば、その字が出ていることも確かめる */
-export interface Check { at: Path; label: string; text?: string }
-/** 返事を替えて試す。中身は残さず、流す時に本物の返事から作る */
-export interface Swap { method: string; path: string; make: "empty" | "error" | "none" }
-
-/** ユーザーフロー1つ。書いた順にそのまま流せる */
+/** 画面1つ。`test` がそのまま入る。body が無ければ、まだ無い画面（`test.todo`） */
+export interface Screen { title: string; body: ((fixtures: Fixtures) => Promise<void>) | null }
+/** ユーザーフロー1つ。機能の中の `describe` */
 export interface Flow {
+  id: string;
   name: string;
-  /** 開くページか、分けた元。after は、元のフローの操作をいくつした後か */
-  start: { open: string } | { from: string; after: number };
-  swap?: Swap;
-  /** 始まりの画面で確かめること */
-  sees?: Check[];
-  steps: (Step & { sees?: Check[] })[];
+  /** 分けた元からの名前 */
+  path: string[];
+  /** 分けた元と、そのいくつ目の画面の後か */
+  from: { flow: Flow; after: number } | null;
+  screens: Screen[];
 }
-/** 機能1つ。design/flows/<id>.json がそのまま入る */
-export interface Feature { id: string; title: string; flows: Flow[] }
-export interface Design { features: Feature[]; comments: Comment[] }
+/** 機能1つ。テストのファイル1つ。of は、中身が変わったかを見る印 */
+export interface Feature { id: string; title: string; of: string; flows: Flow[] }
 
 /** フローを流した結果 */
 export interface Verdict {
-  /** 機能とフローの名前 */
+  /** フローの id */
   id: string;
   made: number;
   /** 流した時の中身。書き換わっていたら流し直す */
   of: string;
-  /** 枠の番号ごとの、だめだった理由 */
+  /** 画面の番号ごとの、だめだった理由 */
   wrong: Record<number, string>;
-  /** 最後まで行かずに止まった所 */
-  stopped?: { at: number; why: string; todo: boolean };
+  /** まだ無い画面で止まった */
+  todo: boolean;
+}
+
+/** server が返す物。tests は、テストのファイルの中身が変わると替わる */
+export interface Design { tests: string; comments: Comment[] }
+/** 言葉で先に足す物。name があれば新しいフロー、無ければ今のフローの続き */
+export interface Plan {
+  /** テストのファイル。無ければ、feature の名前で作る */
+  file: string | null;
+  feature: string;
+  /** 足す先のフロー。新しく始めるフローなら空 */
+  path: string[];
+  /** 分けるなら、いくつ目の画面の後か */
+  after: number;
+  name: string | null;
+  screen: string;
 }
 
 export type Reply =
@@ -71,8 +83,8 @@ export interface Take {
   scroll: { at: Path; x: number; y: number }[];
 }
 
-/** 記録した状態の、一覧と図の形を決めるのに要る所 */
-export interface State {
+/** 流して写した画面1つ */
+export interface Frame extends Take {
   id: string;
   made: number;
   title: string;
@@ -80,17 +92,17 @@ export interface State {
   page: string;
   size: { w: number; h: number };
   grid: Grid;
-  /** どの状態の次か。フローの枠では null で、並びはフローから決まる。step は操作して進んだ先、reply は同じ操作で返事だけを替えた物 */
-  link: { from: string } & ({ kind: "step"; steps: Step[] } | { kind: "reply"; label: string; swap: Swap | null }) | null;
+  html: Html;
+  /** 前の画面で操作した所 */
+  pressed: Path[];
 }
-export interface Frame extends State, Take { html: Html }
 
 /** 画面の中の要素1つ */
 export interface Spot { page: string; at: Path; label: string }
 
 /** コメントを付けた所 */
 export interface Place extends Spot {
-  /** どの状態に付けたか。記録が消えていれば、同じ画面に出す */
+  /** どの画面に付けたか。無くなっていれば、同じページの画面に出す */
   state: string | null;
   /** agent が探せるように、その要素の HTML の始め */
   html: string;
@@ -101,8 +113,10 @@ export interface Comment {
   text: string;
   /** 1つ以上 */
   places: Place[];
-  /** そこまでの操作 */
-  steps: string[];
+  /** 付けた画面。機能・フロー・画面の名前 */
+  screen?: string[];
+  /** その画面を書いたテストのファイル */
+  file?: string;
   done?: boolean;
   replies?: { by: "agent" | "person"; text: string }[];
 }

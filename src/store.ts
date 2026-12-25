@@ -1,84 +1,76 @@
-// 記録した状態は IndexedDB に、ページをまたいで要る印は sessionStorage に置く。どちらもこのブラウザの外へは出ない。
-import { isFlow } from "./flows.ts";
-import type { Frame, State, Step, Storages, Verdict } from "./types.ts";
+// 流して写した画面は IndexedDB に、ページをまたいで要る印は sessionStorage に置く。どちらもこのブラウザの外へは出ない。
+import type { Frame, Storages, Verdict } from "./types.ts";
 
 const PREFIX = "debug-mode:";
-/** フローになっていない記録がこれより増えたら、古い物から消す */
-const MOST = 200;
 
 const asked = <T>(request: IDBRequest<T>) => new Promise<T>((done, fail) => {
   request.onsuccess = () => done(request.result);
   request.onerror = () => fail(request.error);
 });
 let opened: Promise<IDBDatabase> | undefined;
-type Name = "states" | "frames" | "verdicts";
-/** states は一覧を速く読むための、frames の軽い写し */
+type Name = "frames" | "verdicts";
 const store = async (name: Name, mode: IDBTransactionMode) => {
   opened ??= (() => {
-    const request = indexedDB.open("debug-mode", 3);
+    const request = indexedDB.open("debug-mode", 4);
     request.onupgradeneeded = () => {
       const db = request.result;
       for (const old of [...db.objectStoreNames]) db.deleteObjectStore(old);
-      for (const each of ["states", "frames", "verdicts"] satisfies Name[]) db.createObjectStore(each, { keyPath: "id" });
+      for (const each of ["frames", "verdicts"] satisfies Name[]) db.createObjectStore(each, { keyPath: "id" });
     };
     return asked(request);
   })();
   return (await opened).transaction(name, mode).objectStore(name);
 };
 
-export const states = async (): Promise<State[]> => (await asked<State[]>((await store("states", "readonly")).getAll())).sort((a, b) => a.made - b.made);
+export const frames = async (): Promise<Frame[]> => asked((await store("frames", "readonly")).getAll());
 export const get = async (id: string): Promise<Frame | undefined> => asked<Frame | undefined>((await store("frames", "readonly")).get(id));
-const save = async ({ id, made, title, page, size, grid, link }: State) => {
-  await asked((await store("states", "readwrite")).put({ id, made, title, page, size, grid, link } satisfies State));
-};
-export const put = async (frame: Frame) => {
-  await asked((await store("frames", "readwrite")).put(frame));
-  await save(frame);
-  const drafts = (await states()).filter(({ id }) => !isFlow(id));
-  if (drafts.length > MOST && drafts[0]) await remove(drafts[0]);
-};
+export const put = async (frame: Frame) => { await asked((await store("frames", "readwrite")).put(frame)); };
 export const verdicts = async (): Promise<Verdict[]> => asked((await store("verdicts", "readonly")).getAll());
 export const judge = async (verdict: Verdict) => { await asked((await store("verdicts", "readwrite")).put(verdict)); };
-/** 無くなったフローの枠と結果を捨てる */
+/** 無くなった画面と結果を捨てる */
 export const prune = async (scenes: Set<string>, flows: Set<string>) => {
-  for (const { id } of await states()) if (isFlow(id) && !scenes.has(id)) for (const name of ["states", "frames"] as const) await asked((await store(name, "readwrite")).delete(id));
-  for (const { id } of await verdicts()) if (!flows.has(id)) await asked((await store("verdicts", "readwrite")).delete(id));
-};
-/** 消した状態の次にあった物は、前の状態につなぎ直す */
-export const remove = async (gone: Pick<State, "id" | "link">) => {
-  const before = gone.link?.kind === "step" ? gone.link.steps : [];
-  for (const next of await states()) {
-    if (next.link?.from !== gone.id) continue;
-    const { link } = next;
-    const from = gone.link?.from;
-    await save({ ...next, link: !from ? null : link.kind === "step" ? { ...link, from, steps: [...before, ...link.steps] } : { ...link, from } });
+  for (const [name, left] of [["frames", scenes], ["verdicts", flows]] as const) {
+    const keys = await asked((await store(name, "readonly")).getAllKeys());
+    for (const key of keys) if (!left.has(String(key))) await asked((await store(name, "readwrite")).delete(key));
   }
-  for (const name of ["states", "frames"] as const) await asked((await store(name, "readwrite")).delete(gone.id));
 };
 
 interface Marks {
-  /** いる状態と、そこからした操作。次に記録する物はここにつながる */
-  now: { id: string; since: Step[] };
-  /** この URL を開いたら、この状態に戻す */
+  /** 開いている画面の id */
+  now: string;
+  /** この URL を開いたら、この画面に戻す */
   restore: { id: string; url: string; storages: Storages };
-  /** 触って作っているフロー。俯瞰に戻った時に、した操作をここへ足す */
-  making: { feature: string; flow: string };
-  /** 状態に戻す前の、本人の保存領域 */
-  before: Storages;
-  /** 左の欄を開いているか */
+  /** 左のフローの一覧と、右のコメントの一覧を開いているか */
   board: boolean;
+  notes: boolean;
 }
+const session = window.sessionStorage;
 export const marks = {
-  get: <K extends keyof Marks>(key: K): Marks[K] | null => JSON.parse(sessionStorage.getItem(PREFIX + key) ?? "null"),
-  set: <K extends keyof Marks>(key: K, value: Marks[K] | null) => value === null ? sessionStorage.removeItem(PREFIX + key) : sessionStorage.setItem(PREFIX + key, JSON.stringify(value)),
+  get: <K extends keyof Marks>(key: K): Marks[K] | null => JSON.parse(session.getItem(PREFIX + key) ?? "null"),
+  set: <K extends keyof Marks>(key: K, value: Marks[K] | null) => value === null ? session.removeItem(PREFIX + key) : session.setItem(PREFIX + key, JSON.stringify(value)),
 };
 
-const own = ([key]: [string, unknown]) => key.startsWith(PREFIX);
-const entries = (storage: Storage) => Object.entries({ ...storage }) as [string, string][];
-export const readStorages = (): Storages => ({ local: Object.fromEntries(entries(localStorage)), session: Object.fromEntries(entries(sessionStorage).filter((x) => !own(x))) });
-export const writeStorages = ({ local, session }: Storages) => {
-  localStorage.clear();
-  for (const x of entries(sessionStorage)) if (!own(x)) sessionStorage.removeItem(x[0]);
-  for (const [k, v] of Object.entries(local)) localStorage.setItem(k, v);
-  for (const [k, v] of Object.entries(session)) sessionStorage.setItem(k, v);
+const entries = (storage: Storage) => Object.fromEntries(Object.entries({ ...storage }).filter(([key]) => !key.startsWith(PREFIX))) as Record<string, string>;
+export const readStorages = (): Storages => ({ local: entries(localStorage), session: entries(sessionStorage) });
+
+const storage = (kept: Map<string, string>): Storage => {
+  const own = {
+    getItem: (key: string) => kept.get(String(key)) ?? null,
+    setItem: (key: string, value: string) => { kept.set(String(key), String(value)); },
+    removeItem: (key: string) => { kept.delete(String(key)); },
+    clear: () => kept.clear(),
+    key: (i: number) => [...kept.keys()][i] ?? null,
+  };
+  return new Proxy(Object.create(Storage.prototype) as Storage, {
+    get: (_, key) => key === "length" ? kept.size : typeof key === "symbol" ? undefined : key in own ? own[key as keyof typeof own] : kept.get(key),
+    set: (_, key, value) => { kept.set(String(key), String(value)); return true; },
+    has: (_, key) => key in own || kept.has(String(key)),
+    deleteProperty: (_, key) => { kept.delete(String(key)); return true; },
+    ownKeys: () => [...kept.keys()],
+    getOwnPropertyDescriptor: (_, key) => kept.has(String(key)) ? { value: kept.get(String(key)), writable: true, enumerable: true, configurable: true } : undefined,
+  });
+};
+/** このページの保存領域を仮の物に替える。本人の保存領域は読みも書きもしない */
+export const pretend = (local: Map<string, string>, session: Map<string, string>) => {
+  for (const [name, kept] of [["localStorage", local], ["sessionStorage", session]] as const) Object.defineProperty(window, name, { configurable: true, value: storage(kept) });
 };

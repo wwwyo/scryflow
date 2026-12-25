@@ -5,10 +5,18 @@
   "type": "module",
   "exports": {
     ".": "./src/main.ts",
-    "./server": { "types": "./types/server.d.ts", "default": "./server.ts" },
-    "./vite": { "types": "./types/vite.d.ts", "default": "./vite.ts" }
+    "./test": { "types": "./types/test.d.ts" },
+    "./server": {
+      "types": "./types/server.d.ts",
+      "default": "./server.ts"
+    },
+    "./vite": {
+      "types": "./types/vite.d.ts",
+      "default": "./vite.ts"
+    }
   },
   "dependencies": {
+    "dom-accessibility-api": "0.7.1",
     "rrweb-snapshot": "2.4.0"
   },
   "peerDependencies": {

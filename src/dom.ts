@@ -62,6 +62,8 @@ export const reveal = (node: Element | null | undefined) => {
 };
 /** 操作する要素。並びが変わって別の要素になっていたら、同じ名前の物を探す */
 export function seek({ at, label }: Step): Element | null {
+  // 押す要素を決めていないキーは、焦点のある所へ送る
+  if (!at.length) return document.activeElement ?? document.body;
   const node = find(at);
   if (node && (alike(labelOf(node), label) || /^#[^ >]+$/.test(at.at(-1) ?? ""))) return node;
   const named = [...roots(document)].flatMap((root) => [...root.querySelectorAll(CONTROLS)]).filter((x) => x.checkVisibility() && alike(labelOf(x), label));

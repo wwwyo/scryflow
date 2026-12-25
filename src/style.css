@@ -1,4 +1,4 @@
-/* 部品の形は proto（wwwyo/skills）にそろえる。左上にフローの一覧、下の真ん中に触り方、右下に倍率を置く */
+/* 部品の形は proto（wwwyo/skills）にそろえる。左にフロー、右にコメント、下の真ん中に触り方、右下に倍率を置く */
 :host { all: initial; display: block; position: fixed; inset: 0; z-index: 2147483647; pointer-events: none; color-scheme: light dark;
   --ground: light-dark(#f4f4f4, #151515); --paper: light-dark(#fff, #262626); --ink: light-dark(#191919, #ededed); --quiet: light-dark(#5c5c5c, #ababab); --faint: light-dark(#9b9b9b, #7d7d7d);
   --line: light-dark(rgb(0 0 0 / .13), rgb(255 255 255 / .16)); --hover: light-dark(rgb(0 0 0 / .06), rgb(255 255 255 / .1)); --fill: light-dark(rgb(0 0 0 / .085), rgb(255 255 255 / .15));
@@ -24,7 +24,7 @@ iframe { display: block; border: 0; background: Canvas; }
 /* ---- ガラス。奥をぼかして色を少し濃くし、縁に光を入れる。帯より大きくぼかすと、奥の字がそのまま透ける */
 .float { background: var(--glass); backdrop-filter: blur(9px) saturate(1.9); -webkit-backdrop-filter: blur(9px) saturate(1.9);
   box-shadow: inset 0 0 0 .5px light-dark(rgb(255 255 255 / .7), rgb(255 255 255 / .12)), inset 0 1px .5px light-dark(#fff, rgb(255 255 255 / .28)), inset 0 -1px .5px light-dark(rgb(255 255 255 / .6), rgb(255 255 255 / .08)), 0 0 0 .5px light-dark(rgb(0 0 0 / .14), rgb(0 0 0 / .7)), 0 2px 6px rgb(0 0 0 / .07), 0 12px 32px rgb(0 0 0 / .13); }
-:is(.side.open, .note-card, dialog).float { background: var(--thick); backdrop-filter: blur(14px) saturate(1.9); -webkit-backdrop-filter: blur(14px) saturate(1.9); }
+:is(.side.open, .note-card).float { background: var(--thick); backdrop-filter: blur(14px) saturate(1.9); -webkit-backdrop-filter: blur(14px) saturate(1.9); }
 @media (prefers-reduced-transparency: reduce) { .float.float { background: var(--paper); } }
 .tool { position: relative; display: grid; flex: none; place-items: center; width: 34px; height: 34px; padding: 0; transition: background .12s, scale .3s var(--spring); }
 .tool:active { scale: .92; transition-duration: 0s; }
@@ -36,7 +36,8 @@ iframe { display: block; border: 0; background: Canvas; }
 @media (hover: hover) { .tool:hover::after { opacity: 1; visibility: visible; transition-delay: .35s; } }
 .corner .tool::after { left: auto; right: 0; translate: none; }
 .side .tool::after { top: calc(100% + 10px); bottom: auto; left: 0; translate: none; }
-.side .tool:nth-last-child(-n + 2):not(:first-child)::after { left: auto; right: 0; }
+.side .tool:nth-last-child(-n + 2):not(:first-child)::after, .right .tool::after { left: auto; right: 0; }
+.flip .icon { scale: -1 1; }
 .body .tool::after { display: none; }
 
 /* ---- 置き場所 */
@@ -45,15 +46,18 @@ iframe { display: block; border: 0; background: Canvas; }
 .bar { width: 1px; height: 18px; margin: 0 5px; background: var(--line); }
 .side { position: absolute; z-index: 3; top: max(var(--away), env(safe-area-inset-top)); left: var(--away); display: flex; flex-direction: column; max-height: calc(100% - var(--away) * 2); border-radius: 22px; pointer-events: auto; }
 .side.open { width: var(--side); }
+/* 右下の倍率に重ねない */
+.side.right { right: var(--away); left: auto; max-height: calc(100% - var(--away) * 3 - 44px); }
 .tools { display: flex; align-items: center; gap: 2px; padding: 5px; }
-.gap { flex: 1; }
+.tools b { flex: 1; padding: 0 8px; font-size: 14px; font-weight: 600; }
+.tools small { padding-left: 10px; font-size: 12px; font-variant-numeric: tabular-nums; }
 .corner { position: absolute; right: var(--away); display: flex; align-items: center; gap: 2px; padding: 5px; border-radius: 99px; cursor: default; }
 .corner.bottom { bottom: max(var(--away), env(safe-area-inset-bottom)); }
 output { min-width: 40px; font-size: 12px; font-variant-numeric: tabular-nums; text-align: center; }
 .note { position: absolute; z-index: 4; top: max(var(--away), env(safe-area-inset-top)); left: 50%; translate: -50%; display: flex; align-items: center; gap: 4px; min-height: 40px; max-width: calc(100vw - 20px); padding: 4px 16px; border-radius: 99px; white-space: nowrap; pointer-events: auto; }
 .note:has(button) { padding-right: 6px; }
 .note button { font-weight: 600; }
-.cover { position: absolute; inset: 0; overflow: hidden; background: Canvas; pointer-events: auto; }
+.cover { position: absolute; inset: 0 0 0 var(--pushed, 0px); overflow: hidden; background: Canvas; pointer-events: auto; }
 
 /* ---- 俯瞰 */
 .overview { position: absolute; inset: 0; overflow: hidden; background: var(--ground); pointer-events: auto; touch-action: none; user-select: none; -webkit-user-select: none; cursor: grab; }
@@ -65,12 +69,11 @@ output { min-width: 40px; font-size: 12px; font-variant-numeric: tabular-nums; t
 .block { position: absolute; bottom: auto; margin: 0; font-size: 17px; font-weight: 650; white-space: nowrap; transform: scale(calc(1 / var(--z))) translateY(calc(-100% - 42px)); transform-origin: 0 0; }
 .dim { opacity: .28; }
 .card { transition: opacity .2s; }
-.draft .stage { box-shadow: none; }
-.draft::before, .bare::before { content: ""; position: absolute; inset: 0; border: calc(1.5px / var(--z)) dashed var(--faint); border-radius: calc(10px / var(--z)); z-index: 1; pointer-events: none; }
+.bare::before { content: ""; position: absolute; inset: 0; border: calc(1.5px / var(--z)) dashed var(--faint); border-radius: calc(10px / var(--z)); z-index: 1; pointer-events: none; }
 .bare .stage { background: none; box-shadow: none; }
 .wrong .stage { box-shadow: 0 0 0 calc(2px / var(--z)) var(--bad); }
 .blank { position: absolute; inset: 0; overflow: hidden; display: grid; place-items: center; padding: 0 8%; color: var(--quiet); font-size: calc(13px / var(--z)); text-align: center; word-break: auto-phrase; }
-.tag { position: absolute; left: calc(8px / var(--z)); bottom: calc(8px / var(--z)); max-width: calc((var(--w) * var(--z) - 16px)); padding: 3px 9px; border-radius: 9px; background: var(--bad); color: var(--paper); font-size: 11px; line-height: 1.4; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; transform: scale(calc(1 / var(--z))); transform-origin: 0 100%; pointer-events: none; }
+.tag { position: absolute; left: calc(8px / var(--z)); bottom: calc(8px / var(--z)); max-width: calc((var(--w) * var(--z) - 16px)); padding: 0 6px; border: solid var(--bad); border-width: 3px; border-radius: 9px; background: var(--bad); color: var(--paper); font-size: 11px; line-height: 1.4; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; transform: scale(calc(1 / var(--z))); transform-origin: 0 100%; pointer-events: none; }
 .now .stage { outline: calc(2px / var(--z)) solid var(--ink); outline-offset: calc(2px / var(--z)); }
 .face { position: absolute; inset: 0; padding: 0; border-radius: calc(10px / var(--z)); }
 .face:is(:hover, :active) { background: none; }
@@ -92,20 +95,12 @@ output { min-width: 40px; font-size: 12px; font-variant-numeric: tabular-nums; t
 .line.dim { opacity: .25; }
 .ring { fill: var(--blue); }
 
-dialog { position: fixed; inset: var(--away) var(--away) var(--away) auto; display: flex; flex-direction: column; gap: 10px; width: min(460px, 100vw - 20px); height: auto; max-height: none; margin: 0; padding: 18px; border: 0; border-radius: 22px; color: var(--ink); cursor: default; user-select: text; -webkit-user-select: text; touch-action: auto; }
-dialog::backdrop { background: rgb(0 0 0 / .1); }
-dialog h2 { font-size: 15px; font-weight: 600; }
-.presets { display: flex; flex-wrap: wrap; gap: 6px; }
-.presets button { background: var(--fill); }
-select, textarea, dialog input { padding: 8px 10px; border: 1px solid var(--line); border-radius: 12px; background: light-dark(rgb(255 255 255 / .6), rgb(0 0 0 / .2)); }
-dialog input { width: 90px; }
-textarea { flex: 1; min-height: 120px; resize: none; overscroll-behavior: contain; font: 12px/1.5 ui-monospace, Menlo, monospace; }
 .why { color: var(--bad); }
 .tag { color: var(--paper); }
 .why:empty { display: none; }
 .ends { display: flex; justify-content: end; gap: 6px; }
 
-/* ---- 左の欄 */
+/* ---- 左と右の欄 */
 .body { padding: 0 8px 10px; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: none; }
 summary { display: flex; align-items: center; gap: 8px; min-height: 36px; padding: 0 10px 0 8px; border-radius: 12px; list-style: none; cursor: pointer; }
 summary::-webkit-details-marker { display: none; }
@@ -125,7 +120,6 @@ summary:focus-visible .mark > :last-child, details[open] > summary .mark > :last
 .body ol { margin: 0; padding: 0; list-style: none; }
 .item { display: flex; align-items: baseline; gap: 8px; width: 100%; padding: 6px 8px; border-radius: 10px; text-align: start; white-space: normal; word-break: auto-phrase; }
 .item > span:not(.state) { flex: 1; }
-.item.bare > span { color: var(--quiet); }
 .item[aria-pressed="true"] { background: var(--fill); font-weight: 600; }
 .flow { padding-left: calc(var(--depth) * 16px); }
 .state { display: grid; flex: none; place-items: center; align-self: start; width: 14px; height: 1.5em; }
@@ -140,24 +134,28 @@ summary:focus-visible .mark > :last-child, details[open] > summary .mark > :last
 .step { display: flex; align-items: baseline; gap: 8px; width: 100%; padding: 4px 8px; border-radius: 9px; text-align: start; white-space: normal; overflow-wrap: anywhere; }
 .step small { min-width: 1.2em; }
 .step.old { color: var(--quiet); }
+.step[aria-current] { background: var(--ink); color: var(--paper); }
+.step[aria-current] small { color: inherit; }
 .step.todo { color: var(--quiet); }
 .step.todo span { text-decoration: underline dashed var(--faint) 1px; text-underline-offset: 4px; }
-.see { display: flex; align-items: center; gap: 6px; padding-left: 28px; color: var(--quiet); font-size: 12px; }
-.see .icon { width: 13px; height: 13px; }
-.see > button:not(.tool) { flex: 1; overflow: hidden; padding: 2px 4px; border-radius: 7px; text-align: start; text-overflow: ellipsis; }
-.see .tool { width: 22px; height: 22px; opacity: 0; }
-.see .tool .icon { width: 10px; height: 10px; }
-.see:is(:hover, :focus-within) .tool { opacity: 1; }
 .steps .why { padding: 2px 8px 4px 28px; font-size: 12px; }
 .steps > .todo { width: 100%; margin: 6px 0; padding: 5px 10px; border-radius: 10px; font-size: 12px; }
 .steps .tool { width: 30px; height: 30px; }
-.steps .see .tool { width: 22px; height: 22px; }
-.row { display: flex; align-items: center; justify-content: end; gap: 4px; }
-.steps .row button:last-child { margin-left: auto; font-size: 12px; color: var(--quiet); }
+.steps .row { display: flex; align-items: center; justify-content: end; gap: 4px; }
+.steps .row small { flex: 1; overflow: hidden; padding-left: 8px; font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
+.broken { margin: 4px 8px 10px; overflow: auto; white-space: pre; font: 11px/1.5 ui-monospace, Menlo, monospace; }
 .make { display: grid; gap: 8px; margin: 2px 2px 12px; padding: 12px; border-radius: 16px; background: var(--fill); }
-.make label { display: flex; align-items: center; gap: 8px; white-space: nowrap; font-size: 12px; }
+select, textarea { padding: 8px 10px; border: 1px solid var(--line); border-radius: 12px; background: light-dark(rgb(255 255 255 / .6), rgb(0 0 0 / .2)); }
+textarea { resize: none; overscroll-behavior: contain; }
 input { padding: 7px 10px; border: 1px solid var(--line); border-radius: 12px; background: light-dark(rgb(255 255 255 / .6), rgb(0 0 0 / .2)); }
 .make :is(input, select) { width: 100%; }
+.comment { display: flex; align-items: baseline; gap: 10px; width: 100%; padding: 8px; border-radius: 12px; text-align: start; white-space: normal; overflow-wrap: anywhere; }
+.comment span { flex: 1; }
+.comment small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.comment .said { color: var(--ink); }
+.comment i { display: grid; flex: none; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: var(--ink); color: var(--paper); font-size: 11px; font-style: normal; font-weight: 650; }
+.comment.done { color: var(--quiet); }
+.comment.done i { background: var(--faint); }
 .small { justify-self: start; margin: 4px 0 0; padding: 4px 11px; background: var(--fill); font-size: 12px; }
 .quiet { margin: 4px 8px; color: var(--quiet); }
 
@@ -188,7 +186,7 @@ input { padding: 7px 10px; border: 1px solid var(--line); border-radius: 12px; b
 @media (prefers-reduced-motion: reduce) { .state.running .icon { animation: none; } }
 @media (max-width: 760px) {
   .tool { width: 40px; height: 40px; }
-  .corner.bottom > :not(:last-child) { display: none; }
+  .corner.bottom > :not(:last-child), .side.open ~ .right, .side:not(.right):has(~ .right.open) { display: none; }
   .side.open { width: calc(100vw - var(--away) * 2); max-height: 50%; }
   :is(.note-card textarea, input, select) { font-size: 16px; }
 }

@@ -1,4 +1,4 @@
-// 要素を指す。コメントを書く・確かめる所を選ぶ・選んだ所を囲む。本物の画面と俯瞰のどちらでも、同じ口（Stage）で動く。
+// 要素を指して、コメントを書く。本物の画面と俯瞰のどちらでも、同じ口（Stage）で動く。
 import { el, type Look } from "./dom.ts";
 import { button } from "./ui.ts";
 import type { Comment, CommentChange, Place, Spot } from "./types.ts";
@@ -10,27 +10,28 @@ export interface Stage {
   sweep(area: DOMRect): Hit[];
   /** その要素が見えている所。state があれば、その状態の枠だけ */
   boxes(spot: Spot, state?: string | null): DOMRect[];
-  /** コメントを付けた所までの操作 */
-  steps(state: string | null): string[];
 }
 interface Hooks {
   stage: () => Stage;
   comments: () => Comment[];
-  send: (change: CommentChange) => Promise<boolean>;
+  /** その画面の名前と、書いたファイル */
+  screen: (state: string | null) => Pick<Comment, "screen" | "file">;
+  /** できなければ、その理由 */
+  send: (change: CommentChange) => Promise<string | null>;
   /** 指すのを始めた・やめた */
   turned: () => void;
   wheel: (e: WheelEvent) => void;
+  /** 欄に隠れない右端 */
+  edge: () => number;
 }
-type Mode = { kind: "comment" } | { kind: "check"; took: (hit: Hit) => void };
 
 /** これより短いドラッグは、押したとみなす */
 const SLOP = 5;
 
 export class Pointing {
   readonly root = el("div", { className: "pointing" });
-  mode: Mode | null = null;
-  /** 塗って見せる要素 */
-  lit: { spot: Spot; state: string }[] = [];
+  /** 指している間 */
+  on = false;
   readonly #hooks: Hooks;
   readonly #rings = el("div");
   readonly #pins = el("div");
@@ -47,7 +48,7 @@ export class Pointing {
     this.root.append(this.#rings, this.#layer, this.#aimed, this.#name, this.#area, this.#pins);
     let from: DOMPoint | null = null;
     const swept = (e: PointerEvent) => {
-      if (!from || this.mode?.kind !== "comment" || Math.hypot(e.clientX - from.x, e.clientY - from.y) < SLOP) return null;
+      if (!from || Math.hypot(e.clientX - from.x, e.clientY - from.y) < SLOP) return null;
       return new DOMRect(Math.min(from.x, e.clientX), Math.min(from.y, e.clientY), Math.abs(e.clientX - from.x), Math.abs(e.clientY - from.y));
     };
     this.#layer.addEventListener("pointerdown", (e) => {
@@ -68,13 +69,11 @@ export class Pointing {
       const pressed = Boolean(from);
       from = null;
       this.#area.hidden = true;
-      const { mode } = this;
-      if (!mode || !pressed) return;
+      if (!pressed) return;
       const one = area ? null : hooks.stage().pick(e.clientX, e.clientY);
       const hits = area ? hooks.stage().sweep(area) : one ? [one] : [];
       if (!hits.length) return;
       this.#show([]);
-      if (mode.kind === "check") { if (one) mode.took(one); return; }
       const places = hits.map(({ spot, state, html }) => ({ ...spot, state, html }));
       if (e.shiftKey && this.#card) this.#add(places); else this.#write(places, new DOMRect(e.clientX, e.clientY));
     });
@@ -103,9 +102,9 @@ export class Pointing {
     this.#name.style.translate = `${Math.max(6, Math.min(innerWidth - this.#name.offsetWidth - 6, Math.min(...hits.map(({ box }) => box.left))))}px ${under ? Math.max(...hits.map(({ box }) => box.bottom)) + 8 : top - this.#name.offsetHeight - 8}px`;
   }
 
-  turn(mode: Mode | null) {
-    this.mode = mode;
-    this.#layer.hidden = !mode;
+  turn(on: boolean) {
+    this.on = on;
+    this.#layer.hidden = !on;
     this.#show([]);
     this.close();
     this.#hooks.turned();
@@ -113,7 +112,7 @@ export class Pointing {
   /** 開いている物を1つ閉じる。何も無ければ false */
   back() {
     if (this.#card) { this.close(); return true; }
-    if (this.mode) { this.turn(null); return true; }
+    if (this.on) { this.turn(false); return true; }
     return false;
   }
   close() {
@@ -124,8 +123,7 @@ export class Pointing {
 
   #draw() {
     const stage = this.#hooks.stage();
-    const lit = [...this.lit, ...this.#places.map((x) => ({ spot: x, state: x.state }))];
-    fill(this.#rings, lit.flatMap(({ spot, state }) => stage.boxes(spot, state)), () => el("div", { className: "box" }), place);
+    fill(this.#rings, this.#places.flatMap((x) => stage.boxes(x, x.state)), () => el("div", { className: "box" }), place);
     const pins = this.#hooks.comments().flatMap((note, i) => { const [first] = note.places; const [box] = first ? stage.boxes(first, first.state) : []; return box ? [{ note, box, no: i + 1 }] : []; });
     fill(this.#pins, pins, () => el("button", { type: "button", className: "pin" }), (pin, { note, box, no }) => {
       pin.style.translate = `${Math.min(innerWidth - 24, box.right - 10)}px ${Math.max(2, box.top - 10)}px`;
@@ -137,7 +135,7 @@ export class Pointing {
     const at = this.#card?.at();
     if (this.#card && at) {
       const { offsetWidth: w, offsetHeight: h } = this.#card.root;
-      this.#card.root.style.translate = `${Math.max(8, Math.min(innerWidth - w - 8, at.right + 14))}px ${Math.max(8, Math.min(innerHeight - h - 8, at.top))}px`;
+      this.#card.root.style.translate = `${Math.max(8, Math.min(this.#hooks.edge() - w - 8, at.right + 14))}px ${Math.max(8, Math.min(innerHeight - h - 8, at.top))}px`;
     }
   }
   #open(at: () => DOMRect | undefined, name: string, save: () => void, ...children: (Node | string)[]) {
@@ -155,8 +153,8 @@ export class Pointing {
     this.#open(() => at, "コメントを書く", async () => {
       const text = area.value.trim();
       if (!text) return;
-      const sent = await this.#hooks.send({ id: crypto.randomUUID(), made: new Date().toISOString(), text, places: this.#places, steps: this.#hooks.stage().steps(this.#places[0]?.state ?? null) });
-      if (sent) this.turn(null); else why.textContent = "保存できませんでした。dev server が動いているか確かめてください";
+      why.textContent = await this.#hooks.send({ id: crypto.randomUUID(), made: new Date().toISOString(), text, places: this.#places, ...this.#hooks.screen(this.#places[0]?.state ?? null) });
+      if (!why.textContent) this.close();
     }, el("small", {}), area, why, el("div", { className: "ends" }, button("やめる", () => this.close()), el("button", { className: "strong" }, "残す")));
     this.#add(places);
   }
@@ -171,7 +169,7 @@ export class Pointing {
   }
   read(note: Comment) {
     const area = el("textarea", { placeholder: "返信", ariaLabel: "返信", rows: 1 });
-    const send = async (change: CommentChange) => { if (await this.#hooks.send(change)) this.close(); };
+    const send = async (change: CommentChange) => { if (await this.#hooks.send(change) === null) this.close(); };
     const [first] = note.places;
     this.#open(() => (first && this.#hooks.stage().boxes(first, first.state)[0]) ?? new DOMRect(innerWidth / 2, innerHeight / 3), "コメント", () => {
       const reply = area.value.trim();

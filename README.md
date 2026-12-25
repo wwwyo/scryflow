@@ -1,6 +1,6 @@
 # debug-mode（試作）
 
-動いているアプリの中で、機能とユーザーフローを俯瞰できる。フローは E2E テストと同じく、要素と操作のデータで持ち、その場で流せる。`vite` と `vite preview` でだけ動き、build した物には入らない。
+動いているアプリの中で、機能とユーザーフローを俯瞰できる。フローは E2E テストの形で書き、俯瞰がそのまま流して、1つの `test` を1枚の画面にする。`vite` と `vite preview` でだけ動き、build した物には入らない。
 
 ```ts
 // vite.config.ts
@@ -12,26 +12,39 @@ export default defineConfig({ plugins: [debugMode()] });
 | --- | --- |
 | 俯瞰と本物の画面の行き来 | Alt+V |
 | コメント（押す・ドラッグで囲む・⇧ で足す） | Alt+C |
-| フローの一覧（俯瞰の間） | Alt+R |
+| フローの一覧 | Alt+R |
 | 図の拡大・縮小・全体（俯瞰の間） | + − 0 |
 
 ## フロー
 
-`design/flows/<機能>.json` に置き、commit する。
+`tests/<機能>.e2e.ts` に書き、commit する。
 
-- `start` は、開くページ（`open`）か、分けた元（`from` のフローの操作を `after` 個した後）
-- `steps` は操作。`at` は要素の CSS パス、`label` は押す物の名前。`at` の先が別の名前になっていたら、同じ名前の要素を探す
-- `sees` は、その画面で見えているはずの要素。`text` があれば字も確かめる
-- `swap` は、API の返事を空・エラー・届かないのどれかに替えて流す
-- `kind: "todo"` は、まだ画面に無い操作。実装したら、本物の操作に書き換えるか、「触って続きを足す」で置き換える
+```ts
+import { describe, expect, test } from "debug-mode/test";
 
-流す時は、空の保存領域で始めから操作し、1つごとに画面を写す。cookie と API は本物なので、書き込みのあるフローは、流すボタンを押した時だけ書き込みを送る。CI で流す口はまだ無い。
+describe("Cloudflare 利用状況", () => {            // 機能
+  describe("請求の見込みを見る", () => {            // フロー
+    test("月末の請求見込みが出る", async ({ app, screen }) => { // 画面
+      await app.open("/cf-usage");
+      await expect(screen.getByText("月末の請求見込み")).toBeVisible();
+    });
+    describe("増えている項目を見分ける", () => {    // すぐ上の画面から分かれたフロー
+      test("KV の推移に替わる", async ({ screen }) => {
+        await screen.getByRole("button", "KV 読み取り").click();
+      });
+    });
+    test.todo("CSV で持ち帰れる");                  // まだ無い画面
+  });
+});
+```
 
-## 記録
-
-- 触った操作は全部記録し、操作1つを1枠にする。フローのとおりに触っている間は増えない。外れた所からは点線の枝になり、名前を付けるとフローになる
-- 画面と `fetch` の返事は、そのブラウザの IndexedDB にだけ置く。フローにすると、打った字は JSON に入る（password の欄は除く）
-- 再現しないもの: サーバーで描く画面のデータ、XHR・WebSocket・SSE、画面側で読む今の時刻と乱数、cookie
+- 名前と引数は [e2e](https://e2e.com) の `@e2e-dev/web` にそろえてある。使える物は [types/test.d.ts](types/test.d.ts)
+- e2e と違い、`test` は前の画面の続きから始まる。このため、同じファイルを `e2e run` でそのまま流すことはできない
+- API の返事は `browser.route()` で替える
+- 俯瞰の「ここから分ける」と「新しいフロー」は、言葉だけの `test.todo` をファイルに足す。agent がその中身を書く
+- 保存領域は空の仮の物で、本人の物は変えない。cookie と API は本物なので、書き込みの通信は、流すボタンを押した時だけ送る
+- 写した画面と `fetch` の返事は、そのブラウザの IndexedDB にだけ置く
+- CI で流す口はまだ無い。サーバーで描く画面のデータ、XHR・WebSocket・SSE、時刻と乱数は、画面を開き直した時に再現しない
 
 ## コメント
 
