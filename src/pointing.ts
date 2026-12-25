@@ -165,11 +165,10 @@ export class Pointing {
     const talk = el("div", { className: "talk" });
     const turn = (on: boolean) => {
       this.#hush?.();
-      this.#hush = on ? listen?.(area, (said) => { turn(false); why.textContent = said; }) : undefined;
-      marks.set("voice", on || null);
+      this.#hush = on ? listen?.(area, (said) => { marks.set("voice", false); turn(false); why.textContent = said; }) : undefined;
       why.textContent = "";
       area.placeholder = on ? "Listening…" : "What should it do?";
-      if (listen) talk.replaceChildren(tool("talk", on ? "Stop" : "Talk", () => turn(!on), { pressed: on }));
+      if (listen) talk.replaceChildren(tool("talk", on ? "Stop" : "Talk", () => { marks.set("voice", !on); turn(!on); }, { pressed: on }));
     };
     const leave = async () => {
       const text = area.value.trim();
@@ -179,11 +178,13 @@ export class Pointing {
       this.close();
       return true;
     };
+    // 打ち始めたら、聞いた言葉が混ざらないように止める
+    for (const type of ["input", "compositionstart"]) area.addEventListener(type, () => { if (this.#hush) turn(false); });
     talk.addEventListener("mousedown", (e) => e.preventDefault());
     this.#open(() => at, "New comment", () => void leave(), el("small", {}), area, why, el("div", { className: "ends" }, talk, el("button", { className: "strong" }, "Comment")));
     if (this.#card) this.#card.leave = leave;
     this.#add(places);
-    turn(Boolean(marks.get("voice")));
+    turn(Boolean(listen) && (marks.get("voice") ?? true));
   }
   /** 同じコメントに付ける所を足す。もう一度選んだ所は外す */
   #add(places: Place[]) {

@@ -43,7 +43,7 @@ interface Marks {
   /** 左の欄を開いているか */
   board: boolean;
   mode: Mode;
-  /** コメントを声で書くか */
+  /** コメントを声で書くか。無ければ書く */
   voice: boolean;
 }
 const session = window.sessionStorage;

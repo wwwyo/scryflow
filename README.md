@@ -13,7 +13,7 @@ export default defineConfig({ plugins: [debugMode()] });
 | Requirements | 何を作るかを決める。要件とフローを読み、画面・要素・要件を指してコメントを書く |
 | Tests | できているかを確かめる。Run で全部のフローを流し、だめな所を赤く出す |
 
-キーは、俯瞰との行き来が Alt+V、コメントが Alt+C、左の欄が Alt+R。画面の文字は英語でそろえる。
+キーは、俯瞰との行き来が Alt+V、コメントが Alt+C、左の欄が Alt+R。ツールの文字は英語、要件・フロー・画面の名前は日本語で書く。
 
 俯瞰に出るのは、選んだフロー1本。
 
@@ -28,18 +28,18 @@ export default defineConfig({ plugins: [debugMode()] });
 ```ts
 import { describe, expect, test } from "debug-mode/test";
 
-describe("Cloudflare usage", () => {                 // 機能
-  describe("Check this month’s bill", () => {         // フロー
-    test("Shows the expected bill", async ({ app, screen }) => { // 画面
+describe("Cloudflare 利用状況", () => {              // 機能
+  describe("請求の見込みを見る", () => {              // フロー
+    test("月末の請求見込みが出る", async ({ app, screen }) => { // 画面
       await app.open("/cf-usage");
       await expect(screen.getByText("月末の請求見込み"), "bill").toBeVisible(); // 要件 bill を満たす所
     });
-    describe("Spot what keeps growing", () => {       // すぐ上の画面から分かれたフロー
-      test("Switches to KV reads", async ({ screen }) => {
+    describe("増え続けている項目を見分ける", () => {  // すぐ上の画面から分かれたフロー
+      test("KV 読み取りの推移に替わる", async ({ screen }) => {
         await screen.getByRole("button", "KV 読み取り").click();
       });
     });
-    test.todo("Saves a CSV");                         // まだ無い画面
+    test.todo("CSV を保存できる");                    // まだ無い画面
   });
 });
 ```
@@ -56,6 +56,6 @@ describe("Cloudflare usage", () => {                 // 機能
 
 `.debug-mode/comments.json`（commit しない）。`screen` と `file` が、どのフローのどの画面かを指す。`places` が空なら、フロー全体への要望。agent はこれを読み、返信を `replies` に `{ "by": "agent", "text": "…" }` で足し、直したら `"done": true` にする。画面には数秒で出る。
 
-マイクを押すと、話した言葉がコメントに入る。次からは、指した所を押すだけで聞き始める。ブラウザの音声認識を使うので、端末の中で聞き取れる言語でなければ、Chrome は音声を Google に送る。
+所を押すと聞き始め、話した言葉がコメントに入る。打ち始めると止まり、マイクを押すと声を使わない設定になる。ブラウザの音声認識を使うので、Chrome は音声を Google に送る。
 
 Vite を使わないサーバーは、`debugServer()` に `/__debug-mode/` の依頼を渡し、HTML を `inject()` に通す（例は `src/dev.ts`）。

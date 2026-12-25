@@ -173,14 +173,14 @@ export function begin() {
     for (const { flow: { id }, flow: each, of } of stale) {
       if (mine !== round) return;
       running = id;
-      panel.draw();
+      render();
       const verdict: Verdict = { id, of, made: Date.now(), wrong: await run(shadow, wayTo(each), Boolean(asked), (scene, shot) => put({ ...shot, id: scene })) };
       await judge(verdict);
       await draw();
     }
     if (mine !== round) return;
     running = null;
-    panel.draw();
+    render();
   }
 
   async function draw() {
@@ -233,7 +233,16 @@ export function begin() {
     clearTimeout(quiet);
     quiet = window.setTimeout(() => { told = ""; render(); }, 2400);
   }
+  /** 押している間に描き直すと、押した物が入れ替わって click が届かない。離すまで待つ */
+  let [pressing, late] = [false, false];
+  shadow.addEventListener("pointerdown", () => { pressing = true; }, true);
+  for (const type of ["pointerup", "pointercancel"]) window.addEventListener(type, () => setTimeout(() => {
+    pressing = false;
+    if (late) render();
+  }), true);
   function render() {
+    late = pressing;
+    if (late) return;
     said.hidden = !told;
     said.replaceChildren(told);
     const [board, tests] = [opened(), mode() === "tests"];
