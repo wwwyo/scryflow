@@ -1,33 +1,25 @@
 // `vite` と `vite preview` が返す HTML に debug mode を足す。server の hook しか持たないので、build した物には入らない。
 import type { IncomingMessage, OutgoingHttpHeader, OutgoingHttpHeaders, ServerResponse } from "node:http";
-import { fileURLToPath } from "node:url";
-import { build, type Connect, type Plugin } from "vite";
+import { text } from "node:stream/consumers";
+import type { Connect, Plugin } from "vite";
+import { debugServer, inject, PATH, type Options } from "./server.ts";
 
-export const PATH = "/__debug-mode.js";
-export const inject = (html: string) => html.replace(/<head[^>]*>/i, (head) => `${head}<script src="${PATH}"></script>`);
-
-/** アプリの script より先に動かすため、1つの classic script にまとめる */
-export async function script() {
-  const out = await build({
-    configFile: false,
-    logLevel: "warn",
-    build: { write: false, lib: { entry: fileURLToPath(new URL("./src/main.ts", import.meta.url)), formats: ["iife"], name: "debugMode" } },
-  });
-  const [first] = [out].flat();
-  if (!first || !("output" in first)) throw new Error("debug mode の build に失敗しました");
-  return first.output[0].code;
-}
-
-function serve(use: Connect.Server["use"]) {
-  let code: Promise<string> | undefined;
+function serve(use: Connect.Server["use"], root: string, options: Options) {
+  const answer = debugServer(root, options);
   use((req: IncomingMessage, res: ServerResponse, next: Connect.NextFunction) => {
-    if (req.url?.split("?")[0] === PATH) {
-      (code ??= script()).then((js) => res.setHeader("Content-Type", "text/javascript; charset=utf-8").end(js), next);
-      return;
-    }
+    if (req.url?.startsWith(`${PATH}/`)) { reply(req, res, answer).catch(next); return; }
     if (req.headers["sec-fetch-dest"] === "document") rewrite(res);
     next();
   });
+}
+async function reply(req: IncomingMessage, res: ServerResponse, answer: ReturnType<typeof debugServer>) {
+  const { method = "GET", url = "/", headers } = req;
+  const asked = new Request(`http://${headers.host}${url}`, {
+    method, headers: ["content-type", "sec-fetch-site"].flatMap((name) => typeof headers[name] === "string" ? [[name, headers[name]] as [string, string]] : []),
+    ...method === "POST" && { body: await text(req) },
+  });
+  const said = await answer(asked);
+  res.writeHead(said.status, Object.fromEntries(said.headers)).end(await said.text());
 }
 
 /** 応答が HTML なら、全部届いてから script を足して返す */
@@ -61,8 +53,8 @@ function rewrite(res: ServerResponse) {
   });
 }
 
-export const debugMode = (): Plugin => ({
+export const debugMode = (options: Options = {}): Plugin => ({
   name: "debug-mode",
-  configureServer: ({ middlewares }) => serve(middlewares.use.bind(middlewares)),
-  configurePreviewServer: ({ middlewares }) => serve(middlewares.use.bind(middlewares)),
+  configureServer: ({ middlewares, config }) => serve(middlewares.use.bind(middlewares), config.root, options),
+  configurePreviewServer: ({ middlewares, config }) => serve(middlewares.use.bind(middlewares), config.root, options),
 });

@@ -1,7 +1,7 @@
 // 開いた時からの操作と通信の返事を記録し、残した状態なら同じ返事を返して操作をやり直す。アプリの script より先に動かす。
 import { find, labelOf, pathOf, sleep } from "./dom.ts";
 import { scroll, scrolled } from "./snapshot.ts";
-import { marks, readStorages, writeStorages } from "./store.ts";
+import { readStorages, writeStorages } from "./store.ts";
 import type { Exchange, Frame, Reply, Step, Take } from "./types.ts";
 
 /** 人が押した時と同じく、焦点の枠を出さない */
@@ -10,14 +10,19 @@ const NO_BODY = [101, 204, 205, 304];
 const DROPPED = ["content-encoding", "content-length", "set-cookie"];
 const TYPED = "input:not([type=checkbox], [type=radio], [type=button], [type=submit], [type=reset], [type=file]), textarea, select";
 
+/** debug mode 自身の通信に使う。記録に入らない */
+export const realFetch = window.fetch.bind(window);
+
 export class Page {
+  /** 操作の直前と、操作の後に呼ばれる */
+  aim: (target: Element, typing: boolean) => void = () => {};
+  did: (step: Step) => void = () => {};
   /** やり直し終わるまで true */
   restoring: boolean;
   readonly #opened = location.href;
   readonly #storages;
   readonly #exchanges: Exchange[] = [];
   #steps: Step[] = [];
-  #pointer?: Step;
   readonly #host: HTMLElement;
   readonly #frame: Promise<Frame | undefined>;
   readonly #used = new Map<string, number>();
@@ -39,7 +44,7 @@ export class Page {
   take(): Take {
     return {
       opened: this.#opened, storages: this.#storages, scroll: scrolled(),
-      steps: this.#pointer ? [...this.#steps, this.#pointer] : [...this.#steps], exchanges: this.#exchanges.map((x) => ({ ...x })),
+      steps: [...this.#steps], exchanges: this.#exchanges.map((x) => ({ ...x })),
     };
   }
 
@@ -50,16 +55,16 @@ export class Page {
     if (document.readyState === "loading") await new Promise((done) => document.addEventListener("DOMContentLoaded", done, { once: true }));
     // 届かない画像やフォントがあると load は来ないので、長くは待たない
     if (document.readyState !== "complete") await Promise.race([new Promise((done) => addEventListener("load", done, { once: true })), sleep(800)]);
-    await this.#quiet();
+    await this.quiet();
     for (const step of frame?.steps ?? []) {
       const target = await this.#appear(step);
       if (!target) { skipped++; continue; }
       perform(step, target);
-      if (step.kind !== "point") this.#steps.push(step);
-      await this.#quiet();
+      this.#steps.push(step);
+      await this.quiet();
     }
     scroll(frame?.scroll ?? []);
-    await this.#quiet();
+    await this.quiet();
     this.restoring = false;
     return skipped;
   }
@@ -73,12 +78,13 @@ export class Page {
     return null;
   }
   /** 返事が全部届き、画面の変化が止まるまで待つ */
-  async #quiet() {
+  async quiet() {
     let changed = performance.now();
     const watch = new MutationObserver(() => { changed = performance.now(); });
     watch.observe(document, { subtree: true, childList: true, attributes: true, characterData: true });
-    const limit = performance.now() + 2000;
-    while (performance.now() < limit && (this.#busy || performance.now() - changed < 50)) await sleep(10);
+    const start = performance.now();
+    const moving = () => document.getAnimations().some(({ playState, effect }) => playState === "running" && Number.isFinite(effect?.getComputedTiming().endTime));
+    for (let now = start; this.#busy ? now < start + 10_000 : now < start + 2000 && (now - changed < 50 || moving()); now = performance.now()) await sleep(10);
     watch.disconnect();
   }
 
@@ -95,8 +101,8 @@ export class Page {
   }
 
   #watchFetch() {
-    const real = window.fetch.bind(window);
-    window.fetch = async (input, init) => {
+    const real = realFetch;
+    window.fetch = Object.assign(async (input: RequestInfo | URL, init?: RequestInit) => {
       const request = new Request(input, init);
       const { method, url, signal } = request;
       if (request.headers.get("accept") === "text/x-vite-ping") return real(request);
@@ -127,13 +133,16 @@ export class Page {
       } finally {
         this.#busy--;
       }
-    };
+    }, real);
   }
 
   #did(step: Step) {
+    if (this.restoring) return;
+    const last = this.#steps.at(-1);
+    // 続けて打った字は1つにまとめる
+    if (step.kind === "input" && last?.kind === "input" && last.at.join() === step.at.join()) this.#steps.pop();
     this.#steps.push(step);
-    const now = marks.get("now");
-    if (now && !now.cause) marks.set("now", { ...now, cause: { label: step.label, at: step.at } });
+    this.did(step);
   }
   #watchInput() {
     /** この操作の先。debug mode 自身と、script が起こした物は除く */
@@ -144,6 +153,7 @@ export class Page {
     const on = <K extends keyof WindowEventMap>(type: K, take: (e: WindowEventMap[K], at: Element) => void) =>
       window.addEventListener(type, (e) => { const at = target(e); if (at) take(e, at); }, { capture: true, passive: true });
 
+    on("pointerdown", (_, at) => { if (!this.restoring) this.aim(at, false); });
     let labelled: Element | null = null;
     on("click", (_, at) => {
       // label を押すと、中の入力欄にも click が届く。やり直す時も同じことが起きるので、label の方だけ残す
@@ -155,28 +165,19 @@ export class Page {
     });
     on("input", (_, at) => {
       if (!isField(at) || !at.matches(TYPED) || at.matches("[type=password]")) return;
-      const step: Step = { kind: "input", at: pathOf(at), label: labelOf(at), value: at.value };
-      const last = this.#steps.at(-1);
-      // 続けて打った字は1つにまとめる
-      if (last?.kind === "input" && last.at.join() === step.at.join()) this.#steps[this.#steps.length - 1] = step;
-      else this.#did(step);
+      this.#did({ kind: "input", at: pathOf(at), label: labelOf(at), value: at.value });
     });
     on("keydown", ({ key, code, ctrlKey, metaKey, altKey, shiftKey, isComposing }, at) => {
       if (isComposing || ["Shift", "Control", "Alt", "Meta", "Tab"].includes(key) || shortcut({ altKey, code })) return;
-      if (at.matches(TYPED) && (key.length === 1 || ["Backspace", "Delete"].includes(key))) return;
+      const typing = at.matches(TYPED) && (key.length === 1 || ["Backspace", "Delete"].includes(key));
+      if (!this.restoring) this.aim(at, typing);
+      if (typing) return;
       this.#did({ kind: "key", at: pathOf(at), label: `${key} キー`, key, code, mods: { ctrlKey, metaKey, altKey, shiftKey } });
     });
-    on("pointermove", ({ clientX, clientY, pointerType }, at) => {
-      if (pointerType !== "mouse") return;
-      const box = at.getBoundingClientRect();
-      this.#pointer = { kind: "point", at: pathOf(at), label: labelOf(at), x: (clientX - box.left) / box.width, y: (clientY - box.top) / box.height };
-    });
-    document.addEventListener("pointerleave", () => { this.#pointer = undefined; });
-    window.addEventListener("pointerover", (e) => { if (e.composedPath().includes(this.#host)) this.#pointer = undefined; }, { capture: true, passive: true });
   }
 }
 
-export const shortcut = ({ altKey, code }: { altKey: boolean; code: string }) => altKey && code === "KeyS" ? "keep" : altKey && code === "KeyV" ? "overview" : null;
+export const shortcut = ({ altKey, code }: { altKey: boolean; code: string }) => !altKey ? null : code === "KeyV" ? "overview" : code === "KeyC" ? "comment" : code === "KeyR" ? "panel" : null;
 
 type Field = HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement;
 const isField = (node: Element): node is Field => node instanceof HTMLInputElement || node instanceof HTMLTextAreaElement || node instanceof HTMLSelectElement;
@@ -189,8 +190,7 @@ function respond({ status, statusText, headers, body }: Extract<Reply, { kind: "
 
 function perform(step: Step, target: Element) {
   const box = target.getBoundingClientRect();
-  const [x, y] = step.kind === "point" ? [step.x, step.y] : [0.5, 0.5];
-  const at = { bubbles: true, cancelable: true, composed: true, view: window, clientX: box.left + box.width * x, clientY: box.top + box.height * y };
+  const at = { bubbles: true, cancelable: true, composed: true, view: window, clientX: box.left + box.width / 2, clientY: box.top + box.height / 2 };
   const pointer = { ...at, pointerId: 1, isPrimary: true, pointerType: "mouse" };
   switch (step.kind) {
     case "click":
@@ -210,10 +210,6 @@ function perform(step: Step, target: Element) {
       return;
     case "key":
       for (const type of ["keydown", "keyup"]) target.dispatchEvent(new KeyboardEvent(type, { ...at, ...step.mods, key: step.key, code: step.code }));
-      return;
-    case "point":
-      for (const type of ["pointerover", "pointermove"]) target.dispatchEvent(new PointerEvent(type, pointer));
-      for (const type of ["mouseover", "mousemove"]) target.dispatchEvent(new MouseEvent(type, at));
       return;
     default: {
       const never: never = step;

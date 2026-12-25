@@ -1,4 +1,5 @@
 import type { snapshot } from "rrweb-snapshot";
+import type { Grid } from "./grid.ts";
 
 export type Html = NonNullable<ReturnType<typeof snapshot>>;
 
@@ -10,9 +11,9 @@ export type Step = { at: Path; label: string } & (
   | { kind: "click" }
   | { kind: "input"; value: string }
   | { kind: "key"; key: string; code: string; mods: { ctrlKey: boolean; metaKey: boolean; altKey: boolean; shiftKey: boolean } }
-  /** 指している所。x・y は要素の中の割合 */
-  | { kind: "point"; x: number; y: number }
 );
+/** 線に添える操作。やり直しには使わない */
+export type Did = Pick<Step, "label" | "at">;
 
 export type Reply =
   | { kind: "response"; status: number; statusText: string; headers: [string, string][]; body: Blob }
@@ -36,12 +37,46 @@ export interface Take {
   scroll: { at: Path; x: number; y: number }[];
 }
 
-export interface Shot { title: string; url: string; size: { w: number; h: number }; html: Html; look: string }
-
-/** 残した状態1つ */
-export interface Frame extends Take, Shot {
+/** 記録した状態の、一覧と図の形を決めるのに要る所 */
+export interface State {
   id: string;
-  /** どの状態の次か。step は操作して進んだ先、reply は同じ操作で返事だけを替えた物 */
-  link: { from: string; label: string } & ({ kind: "step"; at?: Path } | { kind: "reply" }) | null;
   made: number;
+  title: string;
+  /** pathname */
+  page: string;
+  size: { w: number; h: number };
+  grid: Grid;
+  /** 直前の操作で、見えている範囲のどれだけが変わったか（0〜1） */
+  change: number;
+  /** どの状態の次か。step は操作して進んだ先、reply は同じ操作で返事だけを替えた物 */
+  link: { from: string } & ({ kind: "step"; steps: Did[] } | { kind: "reply"; label: string }) | null;
 }
+export interface Frame extends State, Take { html: Html }
+
+/** 画面の中の要素1つ */
+export interface Spot { page: string; at: Path; label: string }
+
+export interface Comment {
+  id: string;
+  made: string;
+  text: string;
+  /** どの状態に付けたか。記録が消えていれば、同じ画面に出す */
+  state: string | null;
+  spot: Spot;
+  /** agent が探せるように、その要素の HTML の始め */
+  html: string;
+  /** そこまでの操作 */
+  steps: string[];
+  done?: boolean;
+  replies?: { by: "agent" | "person"; text: string }[];
+}
+/** 送る変更。id 以外は変える所だけ */
+export type CommentChange = { id: string } & (Partial<Omit<Comment, "id" | "replies">> & { reply?: string } | { gone: true });
+
+export interface Feature {
+  id: string;
+  docs: { title: string; blocks: string[] }[];
+  /** 要件の名前ごとの、つないだ要素 */
+  links: Record<string, Spot[]>;
+}
+export interface Design { features: Feature[]; comments: Comment[] }

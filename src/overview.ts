@@ -1,40 +1,55 @@
 // 残した状態を1枚の図に並べる。操作で進んだ先は右へ、返事だけを替えた物は下へ置く。
 import { Camera } from "./camera.ts";
-import { el, find } from "./dom.ts";
+import { el, find, hitIn, spotOf } from "./dom.ts";
 import { empty, failing, type Edit } from "./reply.ts";
-import { show } from "./snapshot.ts";
-import type { Exchange, Frame } from "./types.ts";
+import { scrolled, show } from "./snapshot.ts";
+import type { Hit, Stage } from "./pointing.ts";
+import type { Shown } from "./story.ts";
+import type { Exchange, Frame, Spot } from "./types.ts";
 
-interface Card { frame: Frame; root: HTMLElement; x: number; y: number; /** つながる元の、押した所 */ source?: DOMRect }
+type Link = Shown["link"];
+interface Card { frame: Frame; link: Link; root: HTMLElement; x: number; y: number; /** つながる元の、押した所 */ source?: DOMRect }
+export interface Scene { shown: { frame: Frame; link: Link }[]; standing: Map<string, string>; /** 今の画面が、どの枠か */ now: string | null }
 export interface Actions {
   open(frame: Frame): void;
-  keep(): void;
   remove(frame: Frame): void;
   edit(frame: Frame, edit: Edit): void;
   retake(): void;
+  clear(): void;
   close(): void;
+  /** 左の欄の幅。隠れない所に図を出す */
+  inset(): number;
 }
+/** 2回押した時だけ行う */
+const twice = (label: string, sure: string, act: () => void) => {
+  const node = button(label, () => {
+    if (node.textContent === sure) { act(); return; }
+    node.textContent = sure;
+    setTimeout(() => { node.textContent = label; }, 3000);
+  });
+  return node;
+};
 const SVG = "http://www.w3.org/2000/svg";
 const button = (label: string, onclick: () => void, className = "") => el("button", { type: "button", className, onclick }, label);
 
-export class Overview {
+export class Overview implements Stage {
   readonly root = el("div", { className: "overview", tabIndex: -1 });
   readonly #world = el("div", { className: "world" });
   readonly #lines = document.createElementNS(SVG, "svg");
   readonly #camera: Camera;
   readonly #act: Actions;
   #cards: Card[] = [];
+  #scene: Scene = { shown: [], standing: new Map(), now: null };
 
-  /** live は、まだ残していない今の画面の id */
-  constructor(act: Actions, live: string | null) {
+  /** tools は、帯の先頭に置く物 */
+  constructor(act: Actions, ...tools: HTMLElement[]) {
     this.#act = act;
     this.#lines.classList.add("lines");
-    const bar = el("div", { className: "bar float" },
+    const bar = el("div", { className: "bar float" }, ...tools,
       button("全体", () => this.whole()), button("−", () => this.#camera.zoom(1 / 1.5)), button("＋", () => this.#camera.zoom(1.5)),
-      button("全部撮り直す", act.retake), button("閉じる", act.close, "strong"));
+      twice("全部消す", "本当に消す", act.clear), button("全部撮り直す", act.retake), button("閉じる", act.close, "strong"));
     this.root.append(this.#world, this.#lines, bar);
     this.#camera = new Camera(this.root, () => this.#moved());
-    this.#live = live;
     this.root.addEventListener("scroll", () => this.root.scrollTo(0, 0));
     this.root.addEventListener("click", (e) => { if (this.#camera.dragged && e.detail) { e.preventDefault(); e.stopPropagation(); } }, true);
     this.root.addEventListener("focusin", (e) => {
@@ -42,25 +57,25 @@ export class Overview {
       if (card && e.target instanceof Element && e.target.matches(":focus-visible")) void this.#camera.glide(this.#centered(card));
     });
   }
-  readonly #live: string | null;
-
-  draw(frames: Frame[]) {
-    this.#cards = frames.map((frame) => ({ frame, root: this.#card(frame), x: 0, y: 0 }));
+  draw(scene: Scene) {
+    this.#scene = scene;
+    this.#cards = scene.shown.map(({ frame, link }) => ({ frame, link, root: this.#card(frame, link), x: 0, y: 0 }));
     this.#world.replaceChildren(...this.#cards.map(({ root }) => root));
     this.#place();
     for (const card of this.#cards) {
       const { frame, root } = card;
       const stage = root.querySelector<HTMLElement>(".stage");
-      if (stage) show(stage, frame);
+      // 今の画面は、今のスクロールの位置から引く
+      if (stage) show(stage, frame.id === scene.now && frame.page === location.pathname ? { ...frame, scroll: scrolled() } : frame);
     }
     requestAnimationFrame(() => {
       for (const card of this.#cards) {
-        const { link } = card.frame;
+        const { link } = card;
         if (!link) continue;
         const from = this.#cards.find(({ frame }) => frame.id === link.from);
         const doc = from?.root.querySelector("iframe")?.contentDocument;
-        const at = doc && link.kind === "step" && link.at ? find(link.at, doc)?.getBoundingClientRect() : undefined;
-        if (from && at && at.bottom > 0 && at.top < from.frame.size.h) card.source = at;
+        const at = doc && link.kind === "step" ? find(link.steps.at(-1)?.at ?? [], doc)?.getBoundingClientRect() : undefined;
+        if (from && at?.width && at.bottom > 0 && at.top < from.frame.size.h) card.source = at;
       }
       this.#moved();
     });
@@ -77,16 +92,20 @@ export class Overview {
   async into(id: string) { const pose = this.fill(id); if (pose) await this.#camera.glide(pose); }
   whole(now = false) {
     const { w, h } = this.#camera.size;
-    const { clientWidth, clientHeight } = this.root;
+    const { clientHeight } = this.root;
+    const { left, width } = this.#room();
     const z = this.#fit(w, h);
-    const pose = { x: (clientWidth - w * z) / 2, y: Math.max(64, (clientHeight - h * z - 24) / 2), z };
+    const pose = { x: left + (width - w * z) / 2, y: Math.max(64, (clientHeight - h * z - 24) / 2), z };
     if (now) this.#camera.set(pose);
     else void this.#camera.glide(pose);
   }
-  #fit(w: number, h: number) { return Math.min(0.6, (this.root.clientWidth - 72) / w, (this.root.clientHeight - 150) / h); }
+  #room() { const left = this.#act.inset(); this.root.style.setProperty("--inset", `${left}px`); return { left, width: this.root.clientWidth - left }; }
+  /** 枠が多い時は、読める大きさで止めて、動かして見る */
+  #fit(w: number, h: number) { return Math.max(0.09, Math.min(0.6, (this.#room().width - 72) / w, (this.root.clientHeight - 150) / h)); }
   #centered({ frame, x, y }: Card) {
-    const z = Math.min((this.root.clientWidth * 0.8) / frame.size.w, (this.root.clientHeight * 0.72) / frame.size.h);
-    return { x: this.root.clientWidth / 2 - (x + frame.size.w / 2) * z, y: this.root.clientHeight / 2 - (y + frame.size.h / 2) * z, z };
+    const { left, width } = this.#room();
+    const z = Math.min((width * 0.8) / frame.size.w, (this.root.clientHeight * 0.72) / frame.size.h);
+    return { x: left + width / 2 - (x + frame.size.w / 2) * z, y: this.root.clientHeight / 2 - (y + frame.size.h / 2) * z, z };
   }
 
   /** 見出しと線は画面での大きさが変わらないので、間は全体を入れた時の倍率から決める */
@@ -95,13 +114,13 @@ export class Overview {
     for (let i = 0; i < 6; i++) {
       const { w, h } = this.#arrange(56 / z, 62 / z);
       this.#camera.size = { w, h };
-      z = Math.max(0.06, this.#fit(w, h));
+      z = this.#fit(w, h);
     }
     for (const { root, x, y } of this.#cards) root.style.translate = `${x}px ${y}px`;
   }
   #arrange(gapX: number, gapY: number) {
     let width = 0;
-    const next = (id: string, kind: "step" | "reply") => this.#cards.filter(({ frame: { link } }) => link?.from === id && link.kind === kind);
+    const next = (id: string, kind: "step" | "reply") => this.#cards.filter(({ link }) => link?.from === id && link.kind === kind);
     const put = (card: Card, x: number, y: number): number => {
       Object.assign(card, { x, y });
       const { id, size } = card.frame;
@@ -114,21 +133,19 @@ export class Overview {
     };
     let y = 0;
     const known = new Set(this.#cards.map(({ frame }) => frame.id));
-    for (const card of this.#cards) if (!card.frame.link || !known.has(card.frame.link.from)) y = put(card, 0, y) + gapY;
+    for (const card of this.#cards) if (!card.link || !known.has(card.link.from)) y = put(card, 0, y) + gapY;
     return { w: Math.max(1, width), h: Math.max(1, y - gapY) };
   }
 
-  #card(frame: Frame) {
-    const live = frame.id === this.#live;
-    const { size, title, link, exchanges } = frame;
-    const tools = live
-      ? [button("残す", this.#act.keep, "strong")]
-      : [...exchanges.length ? [button("返事を替える", () => this.#edit(frame))] : [], button("消す", () => this.#act.remove(frame))];
-    const root = el("section", { className: live ? "card live" : "card" },
+  #card(frame: Frame, link: Link) {
+    const { size, title, exchanges } = frame;
+    const tools = [...exchanges.length ? [button("返事を替える", () => this.#edit(frame))] : [], button("消す", () => this.#act.remove(frame))];
+    const how = !link ? title : link.kind === "reply" ? link.label : link.steps.map(({ label }) => label).join(" → ");
+    const root = el("section", { className: frame.id === this.#scene.now ? "card live" : "card" },
       el("header", {},
-        el("div", { className: "name" }, el("b", {}, live ? "今の画面" : title), el("span", {}, link ? link.kind === "step" ? `「${link.label}」の後` : link.label : new URL(frame.url).pathname)),
+        el("div", { className: "name", title: how }, el("b", {}, how), el("span", {}, link ? title : frame.page)),
         el("div", { className: "tools" }, ...tools)),
-      el("div", { className: "stage", inert: true }),
+      el("div", { className: "stage" }),
       el("button", { type: "button", className: "face", ariaLabel: `${title} を開く`, onclick: () => this.#act.open(frame) }));
     root.style.setProperty("--w", `${size.w}px`);
     root.style.setProperty("--h", `${size.h}px`);
@@ -143,7 +160,7 @@ export class Overview {
     this.#lines.replaceChildren(...this.#cards.flatMap((card) => this.#line(card)));
   }
   /** 押した所の高さから次の画面へ、角を丸めた線を引く */
-  #line({ frame: { link, size }, x, y, source }: Card): SVGElement[] {
+  #line({ frame: { size }, link, x, y, source }: Card): SVGElement[] {
     const from = link && this.#cards.find(({ frame }) => frame.id === link.from);
     if (!from) return [];
     const { pose } = this.#camera;
@@ -163,6 +180,48 @@ export class Overview {
     }
     return parts;
   }
+
+  // ---- 指す
+  #standing(state: string) { return this.#scene.standing.get(state) ?? state; }
+  pick(x: number, y: number): Hit | null {
+    const { pose } = this.#camera;
+    const card = this.#cards.findLast(({ frame: { size }, ...at }) => inside((x - pose.x) / pose.z - at.x, (y - pose.y) / pose.z - at.y, size));
+    const doc = card?.root.querySelector("iframe")?.contentDocument;
+    const node = doc && hitIn(doc, (x - pose.x) / pose.z - card.x, (y - pose.y) / pose.z - card.y);
+    return node ? { ...spotOf(node, card.frame.page), state: card.frame.id, box: this.#onScreen(card, within(node.getBoundingClientRect(), card.frame.size)) } : null;
+  }
+  boxes(spot: Spot, state?: string | null) {
+    const only = state ? this.#cards.filter(({ frame }) => frame.id === this.#standing(state)) : [];
+    return (only.length ? only : this.#cards).flatMap((card) => {
+      const box = this.#has(card, spot)?.getBoundingClientRect();
+      const { w, h } = card.frame.size;
+      if (!box || box.bottom < 8 || box.top > h - 8 || box.right < 0 || box.left > w) return only.length ? [this.#onScreen(card, new DOMRect(w - 40, 40))] : [];
+      return [this.#onScreen(card, within(box, card.frame.size))];
+    });
+  }
+  steps(state: string | null) { return this.#cards.find(({ frame }) => frame.id === state)?.frame.steps.map(({ label }) => label) ?? []; }
+  #onScreen({ x, y }: Card, box: DOMRect) {
+    const { pose } = this.#camera;
+    return new DOMRect((x + box.x) * pose.z + pose.x, (y + box.y) * pose.z + pose.y, box.width * pose.z, box.height * pose.z);
+  }
+  #has({ frame, root }: Card, spot: Spot) {
+    const doc = frame.page === spot.page && root.querySelector("iframe")?.contentDocument;
+    const node = doc ? find(spot.at, doc) : null;
+    return node?.getBoundingClientRect().width ? node : null;
+  }
+  count(spot: Spot) { return this.#cards.filter((card) => this.#has(card, spot)).length; }
+  /** その要素のある枠を真ん中に出す。枠の中も、要素が見える所まで動かす */
+  bring(spot: Spot, state?: string | null) {
+    const only = state && this.#cards.find(({ frame }) => frame.id === this.#standing(state));
+    const cards = only ? [only] : this.#cards.filter((card) => this.#has(card, spot));
+    for (const card of cards) {
+      const node = this.#has(card, spot);
+      const box = node?.getBoundingClientRect();
+      if (box && (box.top < 0 || box.bottom > card.frame.size.h)) node?.scrollIntoView({ block: "center", behavior: "instant" });
+    }
+    if (cards[0]) void this.#camera.glide(this.#centered(cards[0]));
+  }
+  wheel(e: WheelEvent) { this.root.dispatchEvent(new WheelEvent("wheel", e)); }
 
   /** 返事を替えて、別の状態を作る */
   #edit(frame: Frame) {
@@ -201,6 +260,12 @@ export class Overview {
   }
 }
 
+const inside = (x: number, y: number, { w, h }: { w: number; h: number }) => x >= 0 && y >= 0 && x <= w && y <= h;
+/** 枠からはみ出さない所だけ */
+const within = ({ left, top, right, bottom }: DOMRect, { w, h }: { w: number; h: number }) => {
+  const [x, y] = [Math.max(0, left), Math.max(0, top)];
+  return new DOMRect(x, y, Math.min(w, right) - x, Math.min(h, bottom) - y);
+};
 const draw = (tag: string, attributes: Record<string, string | number>) => {
   const node = document.createElementNS(SVG, tag);
   for (const [k, v] of Object.entries(attributes)) node.setAttribute(k, String(v));
