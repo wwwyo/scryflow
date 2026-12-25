@@ -1,6 +1,7 @@
 // 左の欄。機能ごとの要件と、それを満たす画面、コメントの一覧。どれも閉じて始まる。
 import { letter, type Files } from "./design.ts";
 import { el } from "./dom.ts";
+import { button, icon, tool, type IconName } from "./ui.ts";
 import type { Pointing, Stage } from "./pointing.ts";
 import type { Comment, Feature, Spot } from "./types.ts";
 
@@ -12,7 +13,6 @@ interface Hooks {
   bring: (spot: Spot, state?: string | null) => void;
   close: () => void;
 }
-const button = (label: string, onclick: () => void, className = "") => el("button", { type: "button", className, onclick }, label);
 
 export class Panel {
   readonly root = el("aside", { className: "panel float", ariaLabel: "要件とコメント" });
@@ -30,7 +30,7 @@ export class Panel {
     const { features, comments } = files.now;
     const top = this.root.scrollTop;
     this.root.replaceChildren(
-      el("header", {}, el("h1", {}, "要件"), button("閉じる", close)),
+      el("header", {}, el("h1", {}, "要件"), tool("panel", "欄を畳む", close, { expanded: true })),
       ...features.length ? features.map((feature) => this.#feature(feature)) : [el("p", { className: "quiet" }, "design/screens/<機能>/requirements.md を置くと、ここに出ます")],
       this.#comments(comments));
     this.root.scrollTop = top;
@@ -41,8 +41,8 @@ export class Panel {
     const [feature = "", item = ""] = this.#chosen.split("/");
     this.#hooks.pointing.lit = spots ?? this.#hooks.files.now.features.find(({ id }) => id === feature)?.links[item] ?? [];
   }
-  #fold(id: string, name: string, tail: string, ...inside: (Node | string)[]): HTMLElement {
-    const root = el("details", { open: this.#open.has(id) }, el("summary", {}, el("span", {}, name), el("small", {}, tail)), ...inside);
+  #fold(id: string, mark: IconName, name: string, tail: string, ...inside: (Node | string)[]): HTMLElement {
+    const root = el("details", { open: this.#open.has(id) }, el("summary", {}, el("span", { className: "mark" }, icon(mark), icon("next")), el("b", {}, name), el("small", {}, tail)), el("div", { className: "inside" }, ...inside));
     root.addEventListener("toggle", () => { if (root.open) this.#open.add(id); else this.#open.delete(id); });
     return root;
   }
@@ -57,7 +57,7 @@ export class Panel {
     const items = bodies.flatMap((body) => [...body.querySelectorAll<HTMLElement>("li[data-item]")]);
     for (const li of items) this.#item(feature, li);
     const met = items.filter(({ dataset }) => links[dataset.item ?? ""]?.length).length;
-    return this.#fold(id, id, items.length ? `${met} / ${items.length}` : "", ...bodies.length > 1 ? bodies.map((body, i) => this.#fold(`${id}:${i}`, docs[i]?.title ?? "", "", body)) : bodies);
+    return this.#fold(id, "feature", id, items.length ? `${met} / ${items.length}` : "", ...bodies.length > 1 ? bodies.map((body, i) => this.#fold(`${id}:${i}`, "link", docs[i]?.title ?? "", "", body)) : bodies);
   }
   #item({ id, links }: Feature, li: HTMLElement) {
     const { files, pointing, stage, bring } = this.#hooks;
@@ -77,12 +77,12 @@ export class Panel {
     row.addEventListener("pointerleave", () => this.#light());
     li.replaceChildren(row, ...chosen ? [el("div", { className: "spots" },
       ...spots.map((spot) => el("div", {}, button(spot.label, () => bring(spot)), button("外す", () => void files.link(id, item, spots.filter((x) => x !== spot))))),
-      button("画面の要素とつなぐ", () => pointing.turn({ kind: "link", took: (spot) => void files.link(id, item, [...spots, spot]) }), "line"))] : []);
+      button("画面の要素とつなぐ", () => pointing.turn({ kind: "link", took: (spot) => void files.link(id, item, [...spots, spot]) }), "small"))] : []);
   }
   #comments(comments: Comment[]) {
     const left = comments.filter(({ done }) => !done).length;
-    const copy = button("まとめてコピー", async () => { await navigator.clipboard.writeText(letter(this.#hooks.files.now)); copy.textContent = "コピーしました"; }, "line");
-    return this.#fold("comments", "コメント", left ? String(left) : "", el("ol", { className: "comments" }, ...comments.map((note) => {
+    const copy = button("まとめてコピー", async () => { await navigator.clipboard.writeText(letter(this.#hooks.files.now)); copy.textContent = "コピーしました"; }, "small");
+    return this.#fold("comments", "comment", "コメント", left ? String(left) : "", el("ol", { className: "comments" }, ...comments.map((note) => {
       const row = el("button", { type: "button", className: "item", onclick: () => { this.#hooks.bring(note.spot, note.state); this.#hooks.pointing.read(note); } }, el("span", {}, note.text), el("small", {}, note.done ? "対応済み" : note.replies?.at(-1)?.by === "agent" ? "返信あり" : ""));
       row.classList.toggle("bare", Boolean(note.done));
       return el("li", {}, row);

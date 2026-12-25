@@ -2,7 +2,7 @@
 import type { Did, Frame, State, Storages } from "./types.ts";
 
 const PREFIX = "debug-mode:";
-/** これより増えたら、変化の小さい物から消す */
+/** これより増えたら、古い物から消す */
 const MOST = 200;
 
 const asked = <T>(request: IDBRequest<T>) => new Promise<T>((done, fail) => {
@@ -26,15 +26,14 @@ const store = async (name: "states" | "frames", mode: IDBTransactionMode) => {
 
 export const states = async (): Promise<State[]> => (await asked<State[]>((await store("states", "readonly")).getAll())).sort((a, b) => a.made - b.made);
 export const get = async (id: string): Promise<Frame | undefined> => asked<Frame | undefined>((await store("frames", "readonly")).get(id));
-const save = async ({ id, made, title, page, size, grid, change, link }: State) => {
-  await asked((await store("states", "readwrite")).put({ id, made, title, page, size, grid, change, link } satisfies State));
+const save = async ({ id, made, title, page, size, grid, link }: State) => {
+  await asked((await store("states", "readwrite")).put({ id, made, title, page, size, grid, link } satisfies State));
 };
 export const put = async (frame: Frame) => {
   await asked((await store("frames", "readwrite")).put(frame));
   await save(frame);
   const all = await states();
-  const spare = all.filter(({ id }) => id !== frame.id).sort((a, b) => a.change - b.change || a.made - b.made)[0];
-  if (all.length > MOST && spare) await remove(spare);
+  if (all.length > MOST && all[0]) await remove(all[0]);
 };
 /** 消した状態の次にあった物は、前の状態につなぎ直す */
 export const remove = async (gone: Pick<State, "id" | "link">) => {
@@ -56,10 +55,9 @@ interface Marks {
   restore: { id: string; url: string; storages: Storages; retake: string[] };
   /** 状態に戻す前の、本人の保存領域 */
   before: Storages;
-  /** 俯瞰に出す枠の細かさ */
-  fineness: number;
-  /** 要件の欄を開いているか */
-  panel: true;
+  /** 左の欄を開いているか。俯瞰では開いて、本物の画面では畳んで始まる */
+  board: boolean;
+  live: boolean;
 }
 export const marks = {
   get: <K extends keyof Marks>(key: K): Marks[K] | null => JSON.parse(sessionStorage.getItem(PREFIX + key) ?? "null"),

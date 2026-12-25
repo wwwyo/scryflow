@@ -36,7 +36,7 @@ export function find(path: Path, doc: Document = document): Element | null {
 }
 
 /** 押すと何かが起きるはずの要素 */
-export const controlOf = (target: Element) => target.closest("a, button, summary, label, [role=button], [role=tab], [role=menuitem], input, select, textarea");
+export const controlOf = (target: Element) => target.closest<HTMLElement>("a, button, summary, label, [role=button], [role=tab], [role=menuitem], input, select, textarea");
 
 /** 押した物の名前。見えている字を優先する */
 export function labelOf(target: Element) {

@@ -46,8 +46,6 @@ export interface State {
   page: string;
   size: { w: number; h: number };
   grid: Grid;
-  /** 直前の操作で、見えている範囲のどれだけが変わったか（0〜1） */
-  change: number;
   /** どの状態の次か。step は操作して進んだ先、reply は同じ操作で返事だけを替えた物 */
   link: { from: string } & ({ kind: "step"; steps: Did[] } | { kind: "reply"; label: string }) | null;
 }

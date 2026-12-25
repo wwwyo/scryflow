@@ -15,7 +15,7 @@ export const realFetch = window.fetch.bind(window);
 
 export class Page {
   /** 操作の直前と、操作の後に呼ばれる */
-  aim: (target: Element, typing: boolean) => void = () => {};
+  aim: (going: boolean) => void = () => {};
   did: (step: Step) => void = () => {};
   /** やり直し終わるまで true */
   restoring: boolean;
@@ -153,7 +153,7 @@ export class Page {
     const on = <K extends keyof WindowEventMap>(type: K, take: (e: WindowEventMap[K], at: Element) => void) =>
       window.addEventListener(type, (e) => { const at = target(e); if (at) take(e, at); }, { capture: true, passive: true });
 
-    on("pointerdown", (_, at) => { if (!this.restoring) this.aim(at, false); });
+    on("pointerdown", () => { if (!this.restoring) this.aim(false); });
     let labelled: Element | null = null;
     on("click", (_, at) => {
       // label を押すと、中の入力欄にも click が届く。やり直す時も同じことが起きるので、label の方だけ残す
@@ -167,10 +167,10 @@ export class Page {
       if (!isField(at) || !at.matches(TYPED) || at.matches("[type=password]")) return;
       this.#did({ kind: "input", at: pathOf(at), label: labelOf(at), value: at.value });
     });
-    on("keydown", ({ key, code, ctrlKey, metaKey, altKey, shiftKey, isComposing }, at) => {
+    on("keydown", ({ key, code, ctrlKey, metaKey, altKey, shiftKey, isComposing, repeat }, at) => {
       if (isComposing || ["Shift", "Control", "Alt", "Meta", "Tab"].includes(key) || shortcut({ altKey, code })) return;
       const typing = at.matches(TYPED) && (key.length === 1 || ["Backspace", "Delete"].includes(key));
-      if (!this.restoring) this.aim(at, typing);
+      if (!this.restoring) this.aim(typing || repeat);
       if (typing) return;
       this.#did({ kind: "key", at: pathOf(at), label: `${key} キー`, key, code, mods: { ctrlKey, metaKey, altKey, shiftKey } });
     });

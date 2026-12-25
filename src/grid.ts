@@ -12,7 +12,7 @@ const hash = (text: string) => {
   for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 16777619);
   return h;
 };
-export interface Clip { left: number; top: number; right: number; bottom: number }
+interface Clip { left: number; top: number; right: number; bottom: number }
 const CLEAR = "rgba(0, 0, 0, 0)";
 
 export function gridOf(): Grid {
@@ -58,21 +58,10 @@ export function gridOf(): Grid {
   return { cols, rows, cells };
 }
 
-const screenful = ({ w, h }: { w: number; h: number }) => Math.ceil(w / CELL) * Math.ceil(h / CELL);
-
-/** 違う升の数を、画面1つ分を1として返す。rows を渡せば、その行だけを見る */
-export function differ(a: Grid, b: Grid, size: { w: number; h: number }, only?: { from: number; to: number }) {
+/** 違う升の数を、画面1つ分を1として返す */
+export function differ(a: Grid, b: Grid, { w, h }: { w: number; h: number }) {
   if (a.cols !== b.cols) return 1;
   let count = 0;
-  const end = Math.max(a.cells.length, b.cells.length);
-  for (let i = only ? Math.max(0, only.from * a.cols) : 0; i < (only ? Math.min(end, only.to * a.cols) : end); i++) if ((a.cells[i] ?? 0) !== (b.cells[i] ?? 0)) count++;
-  return count / screenful(size);
+  for (let i = 0; i < Math.max(a.cells.length, b.cells.length); i++) if ((a.cells[i] ?? 0) !== (b.cells[i] ?? 0)) count++;
+  return count / (Math.ceil(w / CELL) * Math.ceil(h / CELL));
 }
-/** 見なくて良い所を消した物。箱はページの中の位置 */
-export function without({ cols, rows, cells }: Grid, boxes: Clip[]): Grid {
-  const left = cells.slice();
-  for (const box of boxes) for (let y = Math.floor(box.top / CELL); y < Math.min(rows, Math.ceil(box.bottom / CELL)); y++) left.fill(0, y * cols + Math.floor(box.left / CELL), y * cols + Math.min(cols, Math.ceil(box.right / CELL)));
-  return { cols, rows, cells: left };
-}
-/** いま見えている行 */
-export const visible = () => ({ from: Math.floor(scrollY / CELL), to: Math.ceil((scrollY + innerHeight) / CELL) });

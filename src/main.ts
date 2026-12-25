@@ -10,25 +10,22 @@ import { alike, Recorder } from "./recorder.ts";
 import { edited } from "./reply.ts";
 import { shoot, show } from "./snapshot.ts";
 import { clear, get, marks, put, readStorages, remove, states, writeStorages } from "./store.ts";
-import { tell } from "./story.ts";
+import { button, tool } from "./ui.ts";
 import css from "./style.css?inline";
 import type { Frame } from "./types.ts";
 
-/** 1回の操作で画面のどれだけが変わったら枠にするか。右へ行くほど細かく出す */
-const FINENESS = [0.4, 0.2, 0.1, 0.03, 0.01, 0.003];
-const USUAL = 3;
-
 const host = document.createElement(TAG);
 const shadow = host.attachShadow({ mode: "open" });
-const dock = el("div", { className: "dock" });
+/** 本物の画面でも俯瞰でも、同じ場所にある帯 */
+const bar = el("div", { className: "modes float" });
+const note = el("div", { className: "note float", role: "status", hidden: true });
+
 
 const mark = marks.get("restore");
 const restore = mark?.url === location.href ? mark : null;
 if (!restore) marks.set("restore", null);
 const frame = restore ? get(restore.id) : Promise.resolve(undefined);
 
-const button = (label: string, onclick: () => void, props: Partial<HTMLButtonElement> = {}) => el("button", { type: "button", onclick, ...props }, label);
-const fine = () => FINENESS[marks.get("fineness") ?? USUAL] ?? 0;
 
 // 操作の記録より先に受け取り、debug mode への操作を記録にもアプリにも渡さない
 window.addEventListener("keydown", (e) => {
@@ -38,6 +35,13 @@ window.addEventListener("keydown", (e) => {
     e.preventDefault();
     e.stopImmediatePropagation();
     if (!back) close();
+    return;
+  }
+  const zoom = overview && !(e.composedPath()[0] instanceof HTMLElement && (e.composedPath()[0] as HTMLElement).matches("input, textarea, select")) && !e.metaKey && !e.ctrlKey ? { "+": 1.25, "=": 1.25, "-": 0.8, "0": 0 }[e.key] : undefined;
+  if (zoom !== undefined) {
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    if (zoom) overview?.zoom(zoom); else overview?.whole();
     return;
   }
   const asked = shortcut(e);
@@ -51,7 +55,7 @@ window.addEventListener("keydown", (e) => {
   else void look();
 }, true);
 for (const type of ["pointerdown", "mousedown", "pointerup", "mouseup", "click", "keydown", "keyup", "input", "change"]) host.addEventListener(type, (e) => e.stopPropagation());
-dock.addEventListener("mousedown", (e) => e.preventDefault());
+bar.addEventListener("mousedown", (e) => e.preventDefault());
 
 const page = new Page(host, restore && { storages: restore.storages, frame });
 const recorder = new Recorder(page, () => void render());
@@ -81,19 +85,26 @@ const pointing = new Pointing({
   turned: () => { host.toggleAttribute("data-pointing", Boolean(pointing.mode)); void render(); },
   wheel: (e) => { if (overview) overview.wheel(e); else scrollBy({ left: e.deltaX, top: e.deltaY, behavior: "instant" }); },
 });
-shadow.append(el("style", {}, css), dock, pointing.root);
+shadow.append(el("style", {}, css), bar, note, pointing.root);
 
 const comment = () => pointing.turn(pointing.mode ? null : { kind: "comment" });
+/** 左の欄を出し入れする。俯瞰と本物の画面で、別々に覚える */
 function fold(open = !panel) {
+  marks.set(overview ? "board" : "live", open);
+  settle();
+  overview?.whole();
+}
+function settle() {
+  const open = marks.get(overview ? "board" : "live") ?? Boolean(overview && innerWidth > 760);
+  if (open === Boolean(panel)) { panel?.draw(); return; }
   panel?.root.remove();
   panel = open ? new Panel({
     files, pointing, stage: () => overview ?? live, close: () => fold(false),
     bring: (spot, state) => { if (overview) overview.bring(spot, state); else if (spot.page === location.pathname) find(spot.at)?.scrollIntoView({ block: "center", behavior: "smooth" }); },
   }) : null;
-  marks.set("panel", open || null);
-  if (panel) shadow.insertBefore(panel.root, pointing.root);
+  if (panel) shadow.insertBefore(panel.root, bar);
   else pointing.lit = [];
-  overview?.whole();
+  void render();
 }
 
 /** その状態の本物を開く。retake があれば、撮り直して次へ進む */
@@ -120,10 +131,8 @@ function leave() {
 
 async function look(start?: "whole") {
   await recorder.flush();
-  const { shown, standing } = tell(await states(), fine());
-  const frames = (await Promise.all(shown.map(async ({ state, link }) => { const frame = await get(state.id); return frame && { frame, link }; }))).filter((x) => x !== undefined);
-  const id = marks.get("now")?.id;
-  const now = id ? standing.get(id) ?? null : null;
+  const frames = (await Promise.all((await states()).map(({ id }) => get(id)))).filter((x) => x !== undefined);
+  const now = marks.get("now")?.id ?? null;
   overview?.root.remove();
   overview = new Overview({
     open: async (to) => {
@@ -132,13 +141,10 @@ async function look(start?: "whole") {
       else open(to);
     },
     close,
-    inset: () => panel && innerWidth > 760 ? panel.root.offsetWidth + 12 : 0,
+    inset: () => panel && innerWidth > 760 ? panel.root.offsetWidth + 10 : 0,
     remove: async (gone) => {
-      // 枠が代わりに見せている、小さな変化の状態も一緒に消す
-      for (const state of await states()) if (standing.get(state.id) === gone.id && state.id !== gone.id) await remove(state);
-      const state = (await states()).find((x) => x.id === gone.id);
-      if (state) await remove(state);
-      if (now === gone.id) marks.set("now", state?.link ? { id: state.link.from, since: [] } : null);
+      await remove(gone);
+      if (now === gone.id) marks.set("now", gone.link ? { id: gone.link.from, since: [] } : null);
       await look("whole");
     },
     clear: async () => {
@@ -149,17 +155,18 @@ async function look(start?: "whole") {
       await recorder.arrive();
     },
     edit: async (from, edit) => {
-      const next: Frame = { ...from, id: crypto.randomUUID(), made: Date.now(), change: 1, link: { from: from.id, kind: "reply", label: edit.label }, exchanges: edited(from.exchanges, edit) };
+      const next: Frame = { ...from, id: crypto.randomUUID(), made: Date.now(), link: { from: from.id, kind: "reply", label: edit.label }, exchanges: edited(from.exchanges, edit) };
       await put(next);
       await retake([next.id]);
     },
-    retake: () => void retake(shown.map(({ state }) => state.id)),
-  }, button("要件", () => fold(), { title: "Alt+R" }), button("コメント", comment, { title: "Alt+C", className: "comment" }), slider(frames.length));
-  shadow.insertBefore(overview.root, dock);
+    shown: () => panel?.draw(),
+    retake: () => void retake(frames.map(({ id }) => id)),
+  });
+  shadow.insertBefore(overview.root, bar);
   overview.root.focus({ preventScroll: true });
-  overview.draw({ shown: frames, standing, now });
+  settle();
+  overview.draw({ frames, now });
   void render();
-  panel?.draw();
   if (start || !now) { overview.whole(true); return; }
   overview.from(now);
   overview.whole();
@@ -167,19 +174,8 @@ async function look(start?: "whole") {
 function close() {
   overview?.root.remove();
   overview = null;
+  settle();
   void render();
-  panel?.draw();
-}
-/** 枠にする変化の大きさを変える */
-function slider(count: number) {
-  const range = el("input", { type: "range", min: "0", max: String(FINENESS.length - 1), value: String(marks.get("fineness") ?? USUAL), ariaLabel: "枠の細かさ" });
-  range.onchange = async () => {
-    marks.set("fineness", Number(range.value));
-    await look("whole");
-    void render();
-    shadow.querySelector<HTMLElement>(".fine input")?.focus();
-  };
-  return el("label", { className: "fine", title: "右へ動かすと、小さな変化も枠に出す" }, `枠 ${count}`, range);
 }
 
 let quiet = 0;
@@ -190,14 +186,17 @@ function say(text: string) {
   quiet = window.setTimeout(() => { told = ""; void render(); }, 1600);
 }
 async function render() {
-  const count = tell(await states(), fine()).shown.length;
-  const note = pointing.mode ? pointing.mode.kind === "comment" ? "コメントする要素を押してください" : "要件とつなぐ要素を押してください" : told || (restore ? "残した返事で動いています" : "");
-  const action = pointing.mode ? button("やめる", () => pointing.turn(null)) : restore && !told ? button("今のデータに戻す", leave) : null;
-  dock.replaceChildren(
-    ...note ? [el("div", { className: "note float", role: "status" }, note, ...action ? [action] : [])] : [],
-    ...overview ? [] : [el("div", { className: "bar float" },
-      button("要件", () => fold(), { title: "Alt+R" }), button("コメント", comment, { title: "Alt+C" }),
-      button(`俯瞰 ${count || ""}`, () => void look(), { title: "Alt+V", className: "strong" }))]);
+  const count = (await states()).length;
+  const words = pointing.mode ? pointing.mode.kind === "comment" ? "コメントする要素を押してください" : "要件とつなぐ要素を押してください" : told || (restore ? "残した返事で動いています" : "");
+  const act = pointing.mode ? button("やめる", () => pointing.turn(null)) : restore && !told ? button("今のデータに戻す", leave) : null;
+  note.hidden = !words;
+  note.replaceChildren(words, ...act ? [act] : []);
+  const view = (name: string, on: boolean, go: () => void) => { const root = button(name, () => { if (!on) go(); }); root.ariaPressed = String(on); return root; };
+  bar.replaceChildren(
+    tool("panel", "要件とコメントの欄", () => fold(), { key: "⌥R", expanded: Boolean(panel) }),
+    tool("cursor", "触る", () => pointing.turn(null), { pressed: !pointing.mode }),
+    tool("comment", "コメント", comment, { key: "⌥C", pressed: pointing.mode?.kind === "comment" }),
+    el("div", { className: "views", role: "group", ariaLabel: "見方" }, view("本物", !overview, close), view(`俯瞰 ${count || ""}`, Boolean(overview), () => void look())));
 }
 
 async function start() {
@@ -222,7 +221,7 @@ async function start() {
   } else await recorder.arrive();
   cover.remove();
   await render();
-  if (marks.get("panel")) fold(true);
+  settle();
   if (retaken) await look("whole");
 }
 void start();

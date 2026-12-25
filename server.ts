@@ -15,7 +15,8 @@ async function script() {
   const out = await build({
     configFile: false,
     logLevel: "warn",
-    build: { write: false, lib: { entry: fileURLToPath(new URL("./src/main.ts", import.meta.url)), formats: ["iife"], name: "debugMode" } },
+    // 縮めると、Chrome に要る接頭辞の無い backdrop-filter が消える
+    build: { write: false, cssMinify: false, lib: { entry: fileURLToPath(new URL("./src/main.ts", import.meta.url)), formats: ["iife"], name: "debugMode" } },
   });
   const [first] = [out].flat();
   if (!first || !("output" in first)) throw new Error("debug mode の build に失敗しました");

@@ -1,5 +1,6 @@
 // 要素を指す。コメントを書く・要件とつなぐ・つないだ所を囲む。本物の画面と俯瞰のどちらでも、同じ口（Stage）で動く。
 import { el } from "./dom.ts";
+import { button } from "./ui.ts";
 import type { Comment, CommentChange, Spot } from "./types.ts";
 
 export interface Hit { spot: Spot; state: string | null; html: string; box: DOMRect }
@@ -21,7 +22,6 @@ interface Hooks {
   wheel: (e: WheelEvent) => void;
 }
 type Mode = { kind: "comment" } | { kind: "link"; took: (spot: Spot) => void };
-const button = (label: string, onclick: () => void, className = "") => el("button", { type: "button", className, onclick }, label);
 
 export class Pointing {
   readonly root = el("div", { className: "pointing" });
