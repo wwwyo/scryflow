@@ -19,9 +19,11 @@ import type { Check, Feature, Frame, Verdict } from "./types.ts";
 export function begin() {
   const host = document.createElement(TAG);
   const shadow = host.attachShadow({ mode: "open" });
-  /** 左上にまとめた道具。俯瞰では、下に欄が続く */
+  /** 画面をどう触るか。本物の画面でも俯瞰でも、下の真ん中の同じ場所にある */
+  const modes = el("div", { className: "modes float", role: "toolbar", ariaLabel: "触り方" });
+  /** 俯瞰の左上の、フローの一覧 */
   const tools = el("div", { className: "tools" });
-  const side = el("aside", { className: "side float", ariaLabel: "debug mode" }, tools);
+  const side = el("aside", { className: "side float", ariaLabel: "フロー", hidden: true }, tools);
   const note = el("div", { className: "note float", role: "status", hidden: true });
 
   const mark = marks.get("restore");
@@ -58,7 +60,7 @@ export function begin() {
     else void look();
   }, true);
   for (const type of ["pointerdown", "mousedown", "pointerup", "mouseup", "click", "keydown", "keyup", "input", "change"]) host.addEventListener(type, (e) => e.stopPropagation());
-  tools.addEventListener("mousedown", (e) => e.preventDefault());
+  for (const bar of [tools, modes]) bar.addEventListener("mousedown", (e) => e.preventDefault());
 
   const page = new Page(host, restore && { storages: restore.storages, frame });
   let overview: Overview | null = null;
@@ -119,7 +121,7 @@ export function begin() {
     ring: (id, check) => { pointing.lit = check ? [{ spot: { page: "", at: check.at, label: check.label }, state: id }] : []; },
     read: (comment) => { const [first] = comment.places; if (first) overview?.bring(first, first.state); pointing.read(comment); },
   });
-  shadow.append(el("style", {}, css), side, note, pointing.root);
+  shadow.append(el("style", {}, css), side, modes, note, pointing.root);
 
   /** 選んでいるフローか、全体が見える所へ動かす */
   function aimed() {
@@ -281,9 +283,6 @@ export function begin() {
     });
     shadow.insertBefore(overview.root, side);
     overview.root.focus({ preventScroll: true });
-    // 押した所に来た別の道具の名前を、動かすまで出さない
-    tools.classList.add("still");
-    addEventListener("pointermove", () => tools.classList.remove("still"), { once: true });
     render();
     await draw();
     if (now) overview.from(now);
@@ -314,13 +313,16 @@ export function begin() {
     note.replaceChildren(words, ...pointing.mode ? [button("やめる", () => pointing.turn(null))] : []);
     const open = Boolean(overview) && opened();
     side.classList.toggle("open", open);
-    const talk = tool("comment", "コメント", comment, { key: "⌥C", pressed: pointing.mode?.kind === "comment" });
-    tools.replaceChildren(...overview ? [
-      tool("panel", "欄", () => fold(), { key: "⌥R", expanded: open }), el("span", { className: "gap" }),
-      talk, tool("run", "全部流す", () => runAll()), tool("more", "新しいフロー", () => { fold(true); panel.ask({ title: "新しく作る", open: location.pathname + location.search + location.hash }); }),
-    ] : [
-      tool("board", "俯瞰", () => void look(), { key: "⌥V" }), talk, ...restore ? [tool("again", "今のデータで開き直す", () => leave())] : [],
-    ]);
+    side.hidden = !overview;
+    tools.replaceChildren(
+      tool("panel", "フローの一覧", () => fold(), { key: "⌥R", expanded: open }),
+      ...open ? [el("span", { className: "gap" }), tool("run", "全部流す", () => runAll()), tool("more", "新しいフロー", () => panel.ask({ title: "新しく作る", open: location.pathname + location.search + location.hash }))] : []);
+    modes.replaceChildren(
+      overview ? tool("hand", "図を動かす", () => pointing.turn(null), { pressed: !pointing.mode }) : tool("cursor", "触る", () => pointing.turn(null), { pressed: !pointing.mode }),
+      tool("comment", "コメント", comment, { key: "⌥C", pressed: pointing.mode?.kind === "comment" }),
+      el("span", { className: "bar" }),
+      tool("board", overview ? "触っていた画面に戻る" : "俯瞰", () => { if (overview) close(); else void look(); }, { key: "⌥V", expanded: Boolean(overview) }),
+      ...restore ? [tool("again", "今のデータで開き直す", () => leave())] : []);
     if (open) { if (!panel.root.isConnected) side.append(panel.root); } else panel.root.remove();
   }
   const runAll = () => void flow(files.now.features.flatMap((feature) => feature.flows.map(({ name }) => `${feature.id}/${name}`)));

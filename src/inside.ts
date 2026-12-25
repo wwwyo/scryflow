@@ -1,5 +1,5 @@
 // フローを流す iframe の中の側。保存領域を仮の物に替え、外から頼まれた操作をして、画面を写す。
-import { find, reveal, sleep, textOf, words } from "./dom.ts";
+import { el, find, reveal, sleep, textOf, words } from "./dom.ts";
 import { gridOf } from "./grid.ts";
 import { Page } from "./page.ts";
 import { shoot } from "./snapshot.ts";
@@ -53,6 +53,8 @@ export function hired(): boolean {
   const job = (window.frameElement as Seat | null)?.debugJob;
   if (!job) return false;
   for (const [name, kept] of [["localStorage", job.local], ["sessionStorage", job.session]] as const) Object.defineProperty(window, name, { configurable: true, value: storage(kept) });
+  // なめらかに動くスクロールの途中を写さない
+  document.documentElement.append(el("style", {}, "* { scroll-behavior: auto !important; }"));
   let upset: string | null = null;
   window.addEventListener("error", ({ message }) => { upset ??= `エラーが出ました: ${message}`; });
   window.addEventListener("unhandledrejection", ({ reason }) => { upset ??= `エラーが出ました: ${reason instanceof Error ? reason.message : String(reason)}`; });

@@ -23,7 +23,7 @@ export interface Actions {
 /** 枠と枠の間（画面での px） */
 const GAP = { x: 52, y: 58 };
 /** 上と下の道具に隠れない所（画面での px） */
-const [TOP, BOTTOM] = [98, 56];
+const [TOP, BOTTOM] = [98, 72];
 /** 機能と機能の間（画面での px） */
 const BETWEEN = { x: 40, y: 40 };
 /** 図を全部見せる時の倍率。小さい方は、何の画面かが分かる所で止める */
