@@ -176,7 +176,6 @@ button.mark > :last-child { opacity: 0; }
 .state.running .icon { animation: turn 1s linear infinite; }
 @keyframes turn { to { rotate: 1turn; } }
 .list .why { padding: 2px 8px 6px 31px; font-size: 12px; }
-.list .row .why { padding: 0 6px 0 0; color: var(--bad); white-space: nowrap; }
 .step { padding: 4px 8px; }
 .step small { flex: none; min-width: 1.2em; color: var(--quiet); font-size: 12px; font-variant-numeric: tabular-nums; }
 .step.old { color: var(--quiet); }

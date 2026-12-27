@@ -101,24 +101,27 @@ export class Panel {
       this.#hooks.draw();
     }}>${line(html`<ui-collapsible-trigger><button type="button" class="mark" aria-label=${name}>${mark}${icon("next")}</button></ui-collapsible-trigger>`)}<ui-collapsible-panel>${inside}</ui-collapsible-panel></ui-collapsible>`;
   }
+  #state(state: keyof typeof MARKS) {
+    const [mark, name] = MARKS[state];
+    return html`<span class="state ${state}" role="img" aria-label=${name}>${mark ? icon(mark) : nothing}</span>`;
+  }
   #feature({ id, title, flows }: Feature) {
     const { files, mode, verdict } = this.#hooks;
     const tests = mode() === "tests";
-    const wrong = tests && flows.filter((flow) => stateOf(verdict(flow.id)) === "wrong").length;
+    const wrong = tests && flows.some((flow) => stateOf(verdict(flow.id)) === "wrong");
     const [first] = flows;
     const here = flows.some((x) => x.id === this.chosen);
     const visit = () => { if (first) this.#visit(here ? this.chosen ?? first.id : first.id); };
-    return this.#folds(id, `Flows: ${title}`, icon("feature"), html`
+    return this.#folds(id, `Flows: ${title}`, wrong ? this.#state("wrong") : icon("feature"), html`
       <ui-button .disabled=${!first} @action=${visit}><button type="button" class="go feature ${here ? "here" : ""}"><span>${title}</span></button></ui-button>
-      ${tests ? html`${wrong ? html`<small class="why">${wrong} failed</small>` : nothing}${tool("run", "Run", () => { visit(); this.#hooks.run(flows.map((x) => x.id)); }, { side: "right" })}`
+      ${tests ? tool("run", "Run", () => { visit(); this.#hooks.run(flows.map((x) => x.id)); }, { side: "right" })
         : files.docs[id] ? tool("page", "Requirements", () => { this.#spec = id; if (here) { this.#hooks.draw(); this.#hooks.look(); } else visit(); }, { side: "right" }) : nothing}`,
     first ? html`<ul aria-label=${title}>${flows.map((flow) => html`<li>${this.#flow(flow)}</li>`)}</ul>` : nothing);
   }
   #flow(flow: Flow) {
     const { verdict, running, mode } = this.#hooks;
     const state = running() === flow.id ? "running" : stateOf(verdict(flow.id));
-    const [mark, name] = MARKS[state];
-    return this.#folds(flow.id, `Screens: ${flow.name}`, mode() === "tests" ? html`<span class="state ${state}" role="img" aria-label=${name}>${mark ? icon(mark) : nothing}</span>` : icon("flow"),
+    return this.#folds(flow.id, `Screens: ${flow.name}`, mode() === "tests" ? this.#state(state) : icon("flow"),
       html`<ui-button @action=${this.#press(flow.name, flow.id)}><button type="button" class="go" aria-current=${this.chosen === flow.id ? "true" : nothing}><span>${flow.name}</span></button></ui-button>`,
       html`<ol aria-label=${flow.name}>${wayTo(flow).map((scene, i) => this.#scene(flow.id, scene, i))}</ol>`, this.chosen === flow.id);
   }
