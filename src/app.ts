@@ -1,4 +1,6 @@
 // 本物の画面と俯瞰を行き来する所。
+import "@ui-sdk/web/toast";
+import { createToaster } from "@ui-sdk/web";
 import { html, nothing, render as paint } from "lit";
 import { boardOf } from "./board.ts";
 import { Files } from "./design.ts";
@@ -13,7 +15,7 @@ import { Pointing, type Hit, type Stage } from "./pointing.ts";
 import { run } from "./run.ts";
 import { show } from "./snapshot.ts";
 import { frames, get, judge, marks, prune, put, verdicts } from "./store.ts";
-import { inBar, tool } from "./ui.ts";
+import { inBar, scroll, tool } from "./ui.ts";
 import css from "./style.css?inline";
 import type { Comment, Frame, Mode, Verdict } from "./types.ts";
 
@@ -57,24 +59,25 @@ export function begin() {
     if (!asked) return;
     stop();
     if (page.restoring) return;
-    if (asked === "comment") { if (mode() === "tests") turn("requirements"); pointing.turn(!pointing.on); }
+    if (asked === "comment") pointing.turn(!pointing.on);
     else if (asked === "panel") fold();
     else if (overview) close();
     else void look();
   }, true);
   for (const type of ["pointerdown", "mousedown", "pointerup", "mouseup", "click", "keydown", "keyup", "input", "change"]) host.addEventListener(type, (e) => e.stopPropagation());
-  shell.addEventListener("mousedown", (e) => e.preventDefault());
+  // 左右の欄を押しても、書いている欄の焦点を外さない
+  shell.addEventListener("mousedown", (e) => { if (e.target instanceof Element && !e.target.closest(".modes")) e.preventDefault(); });
 
   const page = new Page(restore && { storages: restore.storages, frame });
   let overview: Overview | null = null;
-  let told = "";
+  const toaster = createToaster({ duration: 2400 });
   let judged = new Map<string, Verdict>();
   let running: string | null = null;
 
   const mode = (): Mode => marks.get("mode") ?? "requirements";
   function turn(to: Mode) {
     marks.set("mode", to);
-    pointing.turn(false);
+    pointing.close();
     void draw();
   }
   // ---- 左右の欄。アプリの上に浮かせる
@@ -102,7 +105,7 @@ export function begin() {
   const files = new Files((fresh) => { render(); if (overview && fresh) void draw().then(() => flow()); });
   const pointing = new Pointing({
     stage: () => overview ?? live,
-    comments: () => mode() === "requirements" ? files.comments : [],
+    comments: () => files.comments,
     blank: () => Boolean(overview),
     screen: (id) => {
       const at = placeOf(files.features, id);
@@ -121,7 +124,8 @@ export function begin() {
     verdict: (id) => judged.get(id),
     running: () => running,
     now: () => marks.get("now"),
-    need: (text, box) => { if (pointing.on) pointing.about(text, box); },
+    about: (label, node, state) => { if (pointing.on) pointing.about(label, node, state); },
+    run: (ids) => void flow(ids),
     draw: render,
     look: () => void look(),
     show: async (id) => {
@@ -156,6 +160,8 @@ export function begin() {
   }
   // ---- フローを流す
   let round = 0;
+  /** 流している画面が焦点を取るので、コメントを書く間と、アプリを触る間は待つ */
+  const free = async () => { while (!overview || pointing.busy) await sleep(100); };
   /** 指定が無ければ、まだ流していない物と、書き換わった物だけ流す */
   async function flow(asked?: string[]) {
     if (files.wrong) return;
@@ -170,7 +176,7 @@ export function begin() {
       if (mine !== round) return;
       running = id;
       render();
-      const verdict: Verdict = { id, of, made: Date.now(), wrong: await run(shadow, wayTo(each), Boolean(asked), (scene, shot) => put({ ...shot, id: scene })) };
+      const verdict: Verdict = { id, of, made: Date.now(), wrong: await run(shadow, wayTo(each), Boolean(asked), free, (scene, shot) => put({ ...shot, id: scene })) };
       await judge(verdict);
       await draw();
     }
@@ -223,25 +229,21 @@ export function begin() {
   }
 
   const unbuilt = () => say("This screen isn’t built yet");
-  let quiet = 0;
   function say(text: string) {
-    told = text;
-    render();
-    clearTimeout(quiet);
-    quiet = window.setTimeout(() => { told = ""; render(); }, 2400);
+    toaster.dismiss();
+    toaster(text);
   }
   function render() {
-    const [board, tests] = [opened(), mode() === "tests"];
+    const board = opened();
     paint(html`
-      <aside class="side float ${board ? "open" : ""}" aria-label="Flows">${board ? panel.draw() : tool("panel", "Flows", fold, { key: "⌥R", expanded: false, side: "right" })}</aside>
-      ${pointing.on && files.comments.length ? html`<aside class="side right open float" aria-label="Comments"><ol class="body">${files.comments.map((note, i) => html`
-        <li><button type="button" class="comment ${note.done ? "done" : ""}" @click=${({ currentTarget }: Event) => { if (currentTarget instanceof Element) void read(note, currentTarget.getBoundingClientRect()); }}><i>${i + 1}</i><span>${note.text}${note.replies?.length ? html`<small>${note.replies.at(-1)?.text}</small>` : nothing}</span></button></li>`)}</ol></aside>` : nothing}
+      <aside class="side float ${board ? "open" : ""}" aria-label="Flows">${board ? panel.draw() : html`${tool("panel", "Flows", fold, { key: "⌥R", expanded: false, side: "right" })}${panel.title ? html`<ui-button @action=${fold}><button type="button" class="opened">${panel.title}</button></ui-button>` : nothing}`}</aside>
+      ${pointing.on && files.comments.length ? html`<aside class="side right open float" aria-label="Comments">${scroll("Comments", html`<ol>${files.comments.map((note, i) => html`
+        <li><ui-button @action=${({ currentTarget }: Event) => { const row = currentTarget instanceof Element && currentTarget.firstElementChild; if (row) void read(note, row.getBoundingClientRect()); }}><button type="button" class="comment ${note.done ? "done" : ""}"><i>${i + 1}</i><span>${note.text}${note.replies?.length ? html`<small>${note.replies.at(-1)?.text}</small>` : nothing}</span></button></ui-button></li>`)}</ol>`)}</aside>` : nothing}
       <ui-toolbar class="modes float" aria-label="Tools">
-        ${tests ? inBar(tool("run", "Run", () => void flow(flowsOf(files.features).map(({ id }) => id)), { named: true }))
-          : inBar(tool("comment", "Comment", () => pointing.turn(!pointing.on), { key: "⌥C", pressed: pointing.on, named: true }))}
+        ${inBar(tool("comment", "Comment", () => pointing.turn(!pointing.on), { key: "⌥C", pressed: pointing.on, named: true }))}
         ${inBar(tool(overview ? "cursor" : "board", overview ? "Back to app" : "Overview", () => { if (overview) close(); else void look(); }, { key: "⌥V", named: true }))}
       </ui-toolbar>
-      ${told ? html`<div class="note float" role="status">${told}</div>` : nothing}`, shell);
+      <ui-toast-region .toaster=${toaster} side="top" align="center"><template><ui-toast class="note float"><ui-toast-title></ui-toast-title></ui-toast></template></ui-toast-region>`, shell);
   }
 
   async function start() {

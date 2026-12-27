@@ -10,8 +10,10 @@ export default defineConfig({ plugins: [debugMode()] });
 
 | モード | する事 |
 | --- | --- |
-| Requirements | 何を作るかを決める。要件とフローを読み、画面・要素・要件を指してコメントを書く |
-| Tests | できているかを確かめる。Run で全部のフローを流し、だめな所を赤く出す |
+| Requirements | 何を作るかを決める。要件とフローを読む |
+| Tests | できているかを確かめる。機能の右端の ▶ でフローを流し、だめな所を赤く出す |
+
+コメントはどちらでも書ける。画面と要素のほか、Requirements では要件の文、Tests ではテストケースの行も押せる。
 
 キーは、俯瞰との行き来が Alt+V、コメントが Alt+C、左の欄が Alt+R。ツールの文字は英語、要件・フロー・画面の名前は日本語で書く。
 
@@ -28,10 +30,13 @@ export default defineConfig({ plugins: [debugMode()] });
 ```ts
 import { describe, expect, test } from "debug-mode/test";
 
-describe("Cloudflare 利用状況", () => {              // 機能
-  describe("請求の見込みを見る", () => {              // フロー
-    test("月末の請求見込みが出る", async ({ app, screen }) => { // 画面
-      await app.open("/cf-usage");
+describe("Cloudflare の請求を抑える", () => {        // 機能
+  describe("請求が増えそうかを見る", () => {          // フロー
+    test("行き先の一覧が出る", async ({ app }) => {     // 画面
+      await app.open("/");
+    });
+    test("月末の請求見込みが出る", async ({ screen }) => {
+      await screen.getByRole("link", /^Cloudflare 利用状況/).click();
       await expect(screen.getByText("月末の請求見込み"), "bill").toBeVisible(); // 要件 bill を満たす所
     });
     describe("増え続けている項目を見分ける", () => {  // すぐ上の画面から分かれたフロー
@@ -44,11 +49,12 @@ describe("Cloudflare 利用状況", () => {              // 機能
 });
 ```
 
+- いちばん上の `describe` は、ページではなく、使う人がやりたい事にする。1つのフローは、要るだけページをまたぐ
 - 名前と引数は [e2e](https://e2e.com) の `@e2e-dev/web` にそろえてある。使える物は [types/test.d.ts](types/test.d.ts)
 - e2e と違い、`test` は前の画面の続きから始まる。このため、同じファイルを `e2e run` でそのまま流すことはできない
 - API の返事は `browser.route()` で替える
 - フローは agent が書く。コメントで頼まれた画面を、まず `test.todo` で足し、できたら中身を書く。`test.todo` は Requirements にだけ点線で出る
-- 保存領域は空の仮の物で、本人の物は変えない。cookie と API は本物なので、書き込みの通信は、Run を押した時だけ送る
+- 保存領域は空の仮の物で、本人の物は変えない。cookie と API は本物なので、書き込みの通信は、▶ を押した時だけ送る
 - 写した画面と `fetch` の返事は、そのブラウザの IndexedDB にだけ置く
 - CI で流す口はまだ無い。サーバーで描く画面のデータ、XHR・WebSocket・SSE、時刻と乱数は、画面を開き直した時に再現しない
 

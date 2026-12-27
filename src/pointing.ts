@@ -4,7 +4,7 @@ import "@ui-sdk/web/textarea";
 import { html, nothing, render, type TemplateResult } from "lit";
 import { el, type Look } from "./dom.ts";
 import { marks } from "./store.ts";
-import { tool } from "./ui.ts";
+import { button, tool } from "./ui.ts";
 import { listen } from "./voice.ts";
 import type { Comment, CommentChange, Place, Spot } from "./types.ts";
 
@@ -86,7 +86,7 @@ export class Pointing {
       const places = hits.map(({ spot, state, html }) => ({ ...spot, state, html }));
       if (e.shiftKey && this.#card) this.#add(places);
       // 書いたまま次の所を押したら、送ってから次へ移る
-      else if (await this.#card?.leave?.() ?? true) this.#write(places, new DOMRect(e.clientX, e.clientY));
+      else if (await this.#card?.leave?.() ?? true) this.#write(places, () => new DOMRect(e.clientX, e.clientY));
     });
     this.#layer.addEventListener("wheel", (e) => { e.preventDefault(); hooks.wheel(e); }, { passive: false });
     const tick = () => { this.#draw(); requestAnimationFrame(tick); };
@@ -113,6 +113,8 @@ export class Pointing {
     this.#name.style.translate = `${Math.max(6, Math.min(innerWidth - this.#name.offsetWidth - 6, Math.min(...hits.map(({ box }) => box.left))))}px ${under ? Math.max(...hits.map(({ box }) => box.bottom)) + 8 : top - this.#name.offsetHeight - 8}px`;
   }
 
+  /** 吹き出しを開いている */
+  get busy() { return Boolean(this.#card); }
   turn(on: boolean) {
     this.on = on;
     this.#layer.hidden = !on;
@@ -138,13 +140,23 @@ export class Pointing {
     const stage = this.#hooks.stage();
     fill(this.#rings, this.#places.flatMap((x) => stage.boxes(x, x.state)), () => el("div", { className: "box" }), place);
     const pins = this.#hooks.comments().flatMap((note, i) => { const [first] = note.places; const [box] = first ? stage.boxes(first, first.state) : []; return box ? [{ note, box, no: i + 1 }] : []; });
-    fill(this.#pins, pins, () => el("button", { type: "button", className: "pin" }), (pin, { note, box, no }) => {
+    fill(this.#pins, pins, () => el("span"), (seat, { note, box, no }) => {
+      const pin = seat.querySelector("button") ?? this.#pin(seat);
+      this.#pinned.set(pin, () => this.read(note, box));
       pin.style.translate = `${Math.min(innerWidth - 24, box.right - 10)}px ${Math.max(2, box.top - 10)}px`;
       if (pin.textContent !== String(no)) pin.textContent = String(no);
       pin.classList.toggle("done", Boolean(note.done));
       pin.ariaLabel = `Comment ${no}: ${note.text}`;
-      pin.onclick = () => this.read(note, box);
     });
+  }
+  /** 番号の印。どのコメントを開くかは、描くたびに替わる */
+  readonly #pinned = new WeakMap<HTMLButtonElement, () => void>();
+  #pin(seat: HTMLElement) {
+    const outer = button({ className: "pin" }, () => { if (pin) this.#pinned.get(pin)?.(); });
+    const pin = outer.querySelector("button");
+    if (!pin) throw new Error("no pin");
+    seat.append(outer);
+    return pin;
   }
   /** at の横に、吹き出しを開く */
   #open(at: () => DOMRect | undefined, name: string, save: () => void, inside: () => TemplateResult, leave?: () => Promise<boolean>) {
@@ -162,9 +174,9 @@ export class Pointing {
     if (!area) throw new Error("no textarea");
     return area;
   }
-  /** 要件の文へのコメント */
-  about(label: string, box: DOMRect) { this.#write([{ page: "", at: [], label, state: null, html: "" }], box); }
-  #write(places: Place[], at: DOMRect) {
+  /** 左の欄の、要件の文かテストケースへのコメント。state はテストケースの画面 */
+  about(label: string, node: Element, state: string | null = null) { this.#write([{ page: "", at: [], label, state, html: "" }], () => node.getBoundingClientRect()); }
+  #write(places: Place[], at: () => DOMRect) {
     let [on, why] = [false, ""];
     const turn = (to: boolean) => {
       this.#hush?.();
@@ -182,11 +194,11 @@ export class Pointing {
     };
     // 打ち始めたら、聞いた言葉が混ざらないように止める
     const typed = () => { if (on) turn(false); };
-    const area = this.#open(() => at, "New comment", () => void leave(), () => html`
+    const area = this.#open(at, "New comment", () => void leave(), () => html`
       <small>${names(this.#places)}</small>
       <ui-textarea auto-resize><textarea aria-label="Comment" placeholder=${on ? "Listening…" : "What should it do?"} @input=${typed} @compositionstart=${typed}></textarea></ui-textarea>
       ${why ? html`<p class="why">${why}</p>` : nothing}
-      <div class="ends">${listen ? html`<span class="talk" @mousedown=${(e: Event) => e.preventDefault()}>${tool("talk", on ? "Stop" : "Talk", () => { marks.set("voice", !on); turn(!on); }, { pressed: on })}</span>` : nothing}<button class="strong">Comment</button></div>`, leave);
+      <div class="ends">${listen ? html`<span class="talk" @mousedown=${(e: Event) => e.preventDefault()}>${tool("talk", on ? "Stop" : "Talk", () => { marks.set("voice", !on); turn(!on); }, { pressed: on })}</span>` : nothing}<ui-button><button type="submit" class="strong">Comment</button></ui-button></div>`, leave);
     this.#add(places);
     turn(Boolean(listen) && (marks.get("voice") ?? true));
   }
@@ -209,7 +221,7 @@ export class Pointing {
       <small>${names(note.places)}</small><p>${note.text}</p>
       ${(note.replies ?? []).map(({ by, text }) => html`<p><small>${by === "agent" ? "Agent" : "You"}</small>${text}</p>`)}
       <ui-textarea auto-resize><textarea aria-label="Reply" placeholder="Reply" rows="1"></textarea></ui-textarea>
-      <div class="ends"><button type="button" @click=${() => void send({ id: note.id, gone: true })}>Delete</button><button type="button" @click=${() => void send({ id: note.id, done: !note.done })}>${note.done ? "Reopen" : "Resolve"}</button></div>`);
+      <div class="ends"><ui-button @action=${() => void send({ id: note.id, gone: true })}><button type="button">Delete</button></ui-button><ui-button @action=${() => void send({ id: note.id, done: !note.done })}><button type="button">${note.done ? "Reopen" : "Resolve"}</button></ui-button></div>`);
     this.#places = note.places;
   }
 }

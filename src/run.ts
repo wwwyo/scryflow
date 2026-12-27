@@ -50,10 +50,13 @@ class Driver {
   readonly #root: ParentNode & Node;
   readonly #routes: { pattern: Pattern; handler: Handler }[] = [];
   readonly #job: Job;
+  /** 次の操作をしてよくなるまで待つ */
+  readonly #turn: () => Promise<void>;
   #seat?: Seat;
 
-  constructor(root: ParentNode & Node, writes: boolean) {
+  constructor(root: ParentNode & Node, writes: boolean, turn: () => Promise<void>) {
     this.#root = root;
+    this.#turn = turn;
     this.#job = {
       local: new Map(), session: new Map(), writes,
       answer: async (request, body, real) => {
@@ -65,6 +68,7 @@ class Driver {
   route(pattern: Pattern, handler: Handler) { this.#routes.push({ pattern, handler }); }
   /** 開き直しても、保存領域は残る */
   async open(path: string) {
+    await this.#turn();
     this.close();
     const seat: Seat = el("iframe", { className: "seat", tabIndex: -1, ariaHidden: "true" });
     seat.debugJob = this.#job;
@@ -94,6 +98,7 @@ class Driver {
     }
   }
   async act(step: Step) {
+    await this.#turn();
     const page = this.here;
     let found: boolean | undefined;
     void page.act(step).then((x) => { found = x; });
@@ -232,8 +237,8 @@ export function expect(target: LocatorFixture | BrowserFixture, need?: string): 
   throw new Error("expect takes a locator or browser");
 }
 
-export async function run(root: ParentNode & Node, scenes: Scene[], writes: boolean, took: (id: string, shot: ReturnType<Driver["shot"]>) => Promise<void>): Promise<Verdict["wrong"]> {
-  const driver = new Driver(root, writes);
+export async function run(root: ParentNode & Node, scenes: Scene[], writes: boolean, turn: () => Promise<void>, took: (id: string, shot: ReturnType<Driver["shot"]>) => Promise<void>): Promise<Verdict["wrong"]> {
+  const driver = new Driver(root, writes, turn);
   const fixtures: Fixtures = { app: { open: (path = "/") => driver.open(path) }, screen: new Finder(driver), browser: new Browser(driver) };
   const wrong: Verdict["wrong"] = {};
   try {

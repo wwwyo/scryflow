@@ -5,7 +5,7 @@ import { Camera } from "./camera.ts";
 import { el, find, hitIn, spotOf, within } from "./dom.ts";
 import { scrolled, show } from "./snapshot.ts";
 import type { Hit, Stage } from "./pointing.ts";
-import { inBar, tool } from "./ui.ts";
+import { button, inBar, tool } from "./ui.ts";
 import type { Frame, Path, Spot } from "./types.ts";
 
 interface Card extends Tile { root: HTMLElement; x: number; y: number; /** 中身を出し終えた記録の時刻 */ shown?: number; /** 前の画面の中の、押した所 */ source: DOMRect[] }
@@ -189,7 +189,7 @@ export class Overview implements Stage {
     for (const node of [...root.children]) if (node !== stage) node.remove();
     root.prepend(el("header", { title: label }, label));
     if (!frame) root.append(el("p", { className: "blank" }, todo ? label : ""));
-    root.append(el("button", { type: "button", className: "face", ariaLabel: `Open ${label}`, onclick: () => { if (frame) act.open(frame); else act.bare(); } }));
+    root.append(button({ className: "face", ariaLabel: `Open ${label}` }, () => { if (frame) act.open(frame); else act.bare(); }));
     if (needs.length) root.append(el("ul", { className: "needs" }, ...needs.map(({ text, at }) => el("li", {
       onpointerenter: () => { this.#lit = { card, at }; this.#moved(); }, onpointerleave: () => { this.#lit = undefined; this.#moved(); },
     }, text))));
