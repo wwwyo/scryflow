@@ -50,7 +50,9 @@ kbd { font: inherit; }
 .modes { position: absolute; z-index: 4; left: 50%; bottom: max(var(--away), env(safe-area-inset-bottom)); translate: -50%; display: flex; align-items: center; gap: 2px; padding: 5px; border-radius: 99px; pointer-events: auto; }
 .side { position: absolute; z-index: 3; top: max(var(--away), env(safe-area-inset-top)); left: var(--away); display: flex; flex-direction: column; max-height: calc(100% - var(--away) * 2); border-radius: 22px; pointer-events: auto; }
 .side:not(.open) { padding: 5px; }
+/* 左の欄は、中身が増減しても高さを変えない */
 .side.open { width: var(--side); }
+.side.open:not(.right) { height: calc(100% - var(--away) * 2); }
 .side > header { display: flex; flex: none; align-items: center; gap: 4px; padding: 6px 6px 6px 8px; }
 /* 要件の題。押すと一覧へ戻る */
 .up { display: flex; flex: 1; align-items: center; gap: 4px; min-height: 34px; padding: 4px 10px 4px 4px; border-radius: 12px; text-align: start; }
@@ -107,8 +109,8 @@ output { min-width: 40px; font-size: 12px; font-variant-numeric: tabular-nums; t
 .list :is(ul, ol) { position: relative; margin: 0; padding: 0; list-style: none; }
 .list ul { margin: 2px 0 8px; padding-left: 24px; }
 .list ul::before { content: ""; position: absolute; inset: 0 auto 0 15.5px; width: 1px; background: var(--line); }
-.list li { padding-left: calc(var(--depth, 0) * 14px); }
-.list ol { padding: 2px 0 6px 22px; }
+/* 番号は、フローの icon の真下に置く */
+.list ol { padding: 2px 0 6px; }
 .row { display: flex; align-items: center; border-radius: 10px; }
 .row.on { background: var(--fill); font-weight: 600; }
 .row small { padding-right: 10px; color: var(--quiet); font-weight: 400; font-variant-numeric: tabular-nums; }
@@ -164,7 +166,7 @@ button.mark > :last-child { opacity: 0; }
 .state.none::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--faint); }
 .state.running .icon { animation: turn 1s linear infinite; }
 @keyframes turn { to { rotate: 1turn; } }
-.list .why { padding: 2px 8px 6px 28px; font-size: 12px; }
+.list .why { padding: 2px 8px 6px 31px; font-size: 12px; }
 .step { padding: 4px 8px; }
 .step small { flex: none; min-width: 1.2em; color: var(--quiet); font-size: 12px; font-variant-numeric: tabular-nums; }
 .step.old { color: var(--quiet); }

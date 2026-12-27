@@ -19,10 +19,10 @@ export interface Hooks {
   running: () => string | null;
   /** 今開いている画面 */
   now: () => string | null;
-  /** 選んだフローが替わった */
-  chose: () => void;
-  /** その画面を見せる */
-  show: (id: string) => void;
+  /** 俯瞰に移る。もう俯瞰なら何もしない */
+  look: () => void;
+  /** 俯瞰に移って、選んでいるフローか、id の画面を見せる */
+  show: (id?: string) => void;
   /** 要件の文を押した。コメントを書く間だけ働く */
   need: (text: string, box: DOMRect) => void;
   /** 描き直す */
@@ -43,16 +43,20 @@ export class Panel {
 
   constructor(hooks: Hooks) { this.#hooks = hooks; }
   choose(id: string) {
-    // 画面の一覧は、選んだフローの物だけ開く
-    if (this.chosen !== id) this.#opened.delete(this.chosen ?? "");
     this.chosen = id;
     const feature = this.#hooks.files.features.find(({ flows }) => flows.some((x) => x.id === id));
     if (feature) this.#opened.add(feature.id);
-    this.#opened.add(id);
+    this.#open(id);
     // 要件を開いている間は、見ているフローの機能の要件にする
     if (this.#spec) this.#spec = feature?.id ?? null;
     this.#hooks.draw();
-    this.#hooks.chose();
+  }
+  #visit(flow: string, screen?: string) { this.choose(flow); this.#hooks.show(screen); }
+  /** 画面の一覧は、1本のフローだけ開く */
+  #open(key: string) {
+    const flows = this.#hooks.files.features.flatMap((x) => x.flows.map(({ id }) => id));
+    if (flows.includes(key)) for (const id of flows) this.#opened.delete(id);
+    this.#opened.add(key);
   }
   #turnTo(spec: string | null) { this.#spec = spec; this.#hooks.draw(); }
 
@@ -84,7 +88,7 @@ export class Panel {
     if (inside === nothing) return line(html`<span class="mark">${mark}</span>`);
     return html`<ui-collapsible .open=${this.#opened.has(key)} @openchange=${(e: CustomEvent<{ value: boolean }>) => {
       e.stopPropagation();
-      if (e.detail.value) this.#opened.add(key); else this.#opened.delete(key);
+      if (e.detail.value) this.#open(key); else this.#opened.delete(key);
       this.#hooks.draw();
     }}>${line(html`<ui-collapsible-trigger><button type="button" class="mark" aria-label=${name}>${mark}${icon("next")}</button></ui-collapsible-trigger>`)}<ui-collapsible-panel>${inside}</ui-collapsible-panel></ui-collapsible>`;
   }
@@ -93,24 +97,24 @@ export class Panel {
     const tests = mode() === "tests";
     const [first] = flows;
     const here = flows.some((x) => x.id === this.chosen);
-    const visit = () => { if (first && !here) this.choose(first.id); };
+    const visit = () => { if (first) this.#visit(here ? this.chosen ?? first.id : first.id); };
     return this.#folds(id, `Flows: ${title}`, icon("feature"), html`
       <button type="button" class="go feature ${here ? "here" : ""}" ?disabled=${!first} @click=${visit}><span>${title}</span></button>
       ${tests ? html`<small>${flows.filter((flow) => stateOf(verdict(flow.id)) === "ok").length} / ${flows.length}</small>`
-        : files.docs[id] ? tool("page", "Requirements", () => { this.#spec = id; visit(); this.#hooks.draw(); }, { side: "right" }) : nothing}`,
-    first ? html`<ul aria-label=${title}>${flows.map((flow) => html`<li style="--depth: ${flow.path.length - 1}">${this.#flow(flow)}</li>`)}</ul>` : nothing);
+        : files.docs[id] ? tool("page", "Requirements", () => { this.#spec = id; if (here) { this.#hooks.draw(); this.#hooks.look(); } else visit(); }, { side: "right" }) : nothing}`,
+    first ? html`<ul aria-label=${title}>${flows.map((flow) => html`<li>${this.#flow(flow)}</li>`)}</ul>` : nothing);
   }
   #flow(flow: Flow) {
     const { verdict, running, mode } = this.#hooks;
     const state = running() === flow.id ? "running" : stateOf(verdict(flow.id));
     const [mark, name] = MARKS[state];
     return this.#folds(flow.id, `Screens: ${flow.name}`, mode() === "tests" ? html`<span class="state ${state}" role="img" aria-label=${name}>${mark ? icon(mark) : nothing}</span>` : icon("flow"),
-      html`<button type="button" class="go" aria-current=${this.chosen === flow.id ? "true" : nothing} @click=${() => this.choose(flow.id)}><span>${flow.name}</span></button>`,
-      html`<ol aria-label=${flow.name}>${wayTo(flow).map((scene, i) => this.#scene(scene, i, verdict(flow.id)))}</ol>`, this.chosen === flow.id);
+      html`<button type="button" class="go" aria-current=${this.chosen === flow.id ? "true" : nothing} @click=${() => this.#visit(flow.id)}><span>${flow.name}</span></button>`,
+      html`<ol aria-label=${flow.name}>${wayTo(flow).map((scene, i) => this.#scene(flow.id, scene, i))}</ol>`, this.chosen === flow.id);
   }
-  #scene({ id, k, own, screen }: Scene, i: number, verdict: Verdict | undefined) {
-    const why = own && this.#hooks.mode() === "tests" ? verdict?.wrong[k] : undefined;
-    return html`<li><button type="button" class="go step ${own ? "" : "old"} ${screen.body ? "" : "todo"}" aria-current=${id === this.#hooks.now() ? "true" : nothing} @click=${() => this.#hooks.show(id)}><small>${i + 1}</small><span>${screen.title}</span></button>${why ? html`<p class="why">${why}</p>` : nothing}</li>`;
+  #scene(flow: string, { id, k, own, screen }: Scene, i: number) {
+    const why = own && this.#hooks.mode() === "tests" ? this.#hooks.verdict(flow)?.wrong[k] : undefined;
+    return html`<li><button type="button" class="go step ${own ? "" : "old"} ${screen.body ? "" : "todo"}" aria-current=${id === this.#hooks.now() ? "true" : nothing} @click=${() => this.#visit(flow, id)}><small>${i + 1}</small><span>${screen.title}</span></button>${why ? html`<p class="why">${why}</p>` : nothing}</li>`;
   }
 }
 

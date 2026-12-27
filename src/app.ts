@@ -121,13 +121,13 @@ export function begin() {
     verdict: (id) => judged.get(id),
     running: () => running,
     now: () => marks.get("now"),
-    chose: () => void draw().then(() => overview?.whole()),
     need: (text, box) => { if (pointing.on) pointing.about(text, box); },
     draw: render,
+    look: () => void look(),
     show: async (id) => {
-      if (overview) { overview.one(id); return; }
-      const to = await get(id);
-      if (to) open(to); else unbuilt();
+      if (!overview) { await look(id); return; }
+      await draw();
+      if (id) overview.one(id); else overview.whole();
     },
   });
   shadow.append(el("style", {}, css), shell, pointing.root);
@@ -189,7 +189,8 @@ export function begin() {
     }
     render();
   }
-  async function look() {
+  /** 俯瞰に移る。id があれば、その画面を大きく出す */
+  async function look(id?: string) {
     await files.ready;
     if (overview) return;
     overview = new Overview({
@@ -210,7 +211,7 @@ export function begin() {
     if (first && first.id !== panel.chosen) panel.choose(first.id);
     await draw();
     const began = overview.start(marks.get("now"));
-    overview.whole(!began);
+    if (id) overview.one(id); else overview.whole(!began);
     await flow();
   }
   function close() {
