@@ -42,3 +42,8 @@ bun run lint:md
 - TypeScript・Bun・Vite 8
 - 画面側: Lit、[UI SDK](https://ui-sdk.dev)（beta）、rrweb-snapshot
 - テスト: bun test、playwright-core
+
+## 公開
+
+- README は英語が正本。`docs/README.ja.md` も同じ変更で直す
+- `package.json` の `version` を上げて main に入れ、`v<version>` の tag を push すると、`release.yml` が tgz を Release に付ける。README の URL も同じ version にする

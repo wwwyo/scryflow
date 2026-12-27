@@ -1,0 +1,39 @@
+name: dependabot-lockfile
+# pull_request_target は公開 repo では GitHub が既定で止める。dependabot 起動の pull_request は
+# token が既定で read-only だが、permissions で contents: write に上げられる。
+# PR head の workflow 定義で動くので、github_actions の更新 PR（この job の action を差し替えうる）
+# では write token を持たせないよう、bun の更新 PR だけで動かす。
+on:
+  pull_request:
+    types: [opened, synchronize]
+permissions:
+  contents: write
+concurrency:
+  group: dependabot-lockfile-${{ github.event.pull_request.number }}
+  cancel-in-progress: false
+jobs:
+  regenerate:
+    if: github.actor == 'dependabot[bot]' && github.event.pull_request.head.repo.full_name == github.repository && startsWith(github.head_ref, 'dependabot/bun/')
+    runs-on: ubuntu-latest
+    steps:
+      # Resolve tools from the base branch before loading the Dependabot manifest.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+      - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.ref }}
+      - run: bun install --lockfile-only --ignore-scripts
+      - name: Commit a changed lockfile
+        env:
+          PR_HEAD_REF: ${{ github.event.pull_request.head.ref }}
+        run: |
+          if git diff --quiet -- bun.lock; then
+            exit 0
+          fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add bun.lock
+          git commit -m 'build(deps): regenerate lockfile'
+          git push origin "HEAD:${PR_HEAD_REF}"

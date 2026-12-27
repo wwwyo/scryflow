@@ -1,6 +1,9 @@
 {
   "name": "debug-mode",
   "version": "0.1.0",
+  "description": "See your running app as user flows, then point and say what to change",
+  "license": "MIT",
+  "repository": "github:wwwyo/debug-mode",
   "type": "module",
   "files": [
     "dist",
