@@ -1,0 +1,48 @@
+body {
+  max-width: 480px;
+  margin: 48px auto;
+  padding: 0 20px;
+  color: #1b1b1b;
+  background: #fff;
+  font:
+    16px/1.6 system-ui,
+    sans-serif;
+}
+h1 {
+  font-size: 24px;
+}
+ul {
+  padding: 0;
+  list-style: none;
+}
+li label {
+  display: flex;
+  gap: 12px;
+  padding: 14px 0;
+  border-bottom: 1px solid #e6e6e6;
+}
+:checked + span {
+  color: #767676;
+  text-decoration: line-through;
+}
+input:not([type="checkbox"]) {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 10px;
+  font: inherit;
+}
+button,
+.button {
+  display: inline-block;
+  margin-top: 16px;
+  padding: 8px 18px;
+  border: 0;
+  border-radius: 8px;
+  color: #fff;
+  background: #1b1b1b;
+  font: inherit;
+  text-decoration: none;
+}
+[role="alert"] {
+  color: #b3261e;
+}

@@ -4,12 +4,23 @@ import { realFetch } from "./page.ts";
 import { expect } from "./run.ts";
 import type { Comment, CommentChange, Design, Feature } from "./types.ts";
 
-declare global { interface Window { debugTests?: { file: typeof file; describe: typeof describe; test: typeof test; expect: typeof expect } } }
+declare global {
+  interface Window {
+    debugTests?: {
+      file: typeof file;
+      describe: typeof describe;
+      test: typeof test;
+      expect: typeof expect;
+    };
+  }
+}
 
 /** テストのファイルを読み込んで、機能とフローにする */
 async function loaded(version: string): Promise<Feature[]> {
   window.debugTests = { file, describe, test, expect };
-  const script = Object.assign(document.createElement("script"), { src: `${PATH}/tests.js?${version}` });
+  const script = Object.assign(document.createElement("script"), {
+    src: `${PATH}/tests.js?${version}`,
+  });
   let why: string | undefined;
   const upset = (e: ErrorEvent) => {
     if (e.filename !== script.src) return;
@@ -18,7 +29,10 @@ async function loaded(version: string): Promise<Feature[]> {
     e.preventDefault();
   };
   window.addEventListener("error", upset, true);
-  await new Promise((done) => { script.onload = script.onerror = done; document.documentElement.append(script); });
+  await new Promise((done) => {
+    script.onload = script.onerror = done;
+    document.documentElement.append(script);
+  });
   window.removeEventListener("error", upset, true);
   script.remove();
   delete window.debugTests;
@@ -42,23 +56,49 @@ export class Files {
   constructor(changed: (fresh: boolean) => void) {
     this.#changed = changed;
     this.ready = this.#ask();
-    setInterval(() => { if (!document.hidden) void this.#ask(); }, 2000);
+    setInterval(() => {
+      if (!document.hidden) void this.#ask();
+    }, 2000);
   }
   /** できなければ、その理由を返す */
   async #ask(to = "design", body?: unknown): Promise<string | null> {
-    const answer = await realFetch(`${PATH}/${to}`, body ? { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) } : {}).catch(() => null);
-    if (!answer?.ok) return await answer?.text() || "Couldn’t save. Is the dev server running?";
+    const answer = await realFetch(
+      `${PATH}/${to}`,
+      body
+        ? {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify(body),
+          }
+        : {},
+    ).catch(() => null);
+    if (!answer?.ok)
+      return (
+        (await answer?.text()) || "Couldn’t save. Is the dev server running?"
+      );
     const { tests, comments, docs }: Design = await answer.json();
     const fresh = tests !== this.#tests;
     if (fresh) {
       this.#tests = tests;
-      try { this.features = await loaded(tests); this.wrong = ""; } catch (e) { this.wrong = e instanceof Error ? e.message : String(e); }
+      try {
+        this.features = await loaded(tests);
+        this.wrong = "";
+      } catch (e) {
+        this.wrong = e instanceof Error ? e.message : String(e);
+      }
     }
-    if (!fresh && JSON.stringify([comments, docs]) === JSON.stringify([this.comments, this.docs])) return null;
+    if (
+      !fresh &&
+      JSON.stringify([comments, docs]) ===
+        JSON.stringify([this.comments, this.docs])
+    )
+      return null;
     this.comments = comments;
     this.docs = docs;
     this.#changed(fresh);
     return null;
   }
-  comment(change: CommentChange) { return this.#ask("comment", change); }
+  comment(change: CommentChange) {
+    return this.#ask("comment", change);
+  }
 }

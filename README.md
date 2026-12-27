@@ -1,12 +1,22 @@
-# debug-mode（試作）
+# debug-mode
 
-動いているアプリの中で、機能とユーザーフローを俯瞰できる。フローは E2E テストの形で書き、俯瞰がそのまま流して、1つの `test` を1枚の画面にする。`vite` と `vite preview` でだけ動き、build した物には入らない。
+動いているアプリの中で、機能とユーザーフローを俯瞰し、画面を指して話すと agent への直しの依頼になる。フローは E2E テストの形で書き、1つの `test` が1枚の画面として並ぶ。`vite` と `vite preview` でだけ動き、build した物には入らない。
+
+試作中で、書き方は変わることがある。
+
+## QuickStart
 
 ```ts
 // vite.config.ts
 import { debugMode } from "debug-mode/vite";
+import { defineConfig } from "vite";
+
 export default defineConfig({ plugins: [debugMode()] });
 ```
+
+`vite` を起動して、画面の下の Overview を押す。書き方の見本は [example](example)。
+
+## 使い方
 
 | モード | する事 |
 | --- | --- |
@@ -19,32 +29,32 @@ export default defineConfig({ plugins: [debugMode()] });
 
 俯瞰に出るのは、選んだフロー1本。
 
-## 要件
+### 要件
 
-テストの隣の `tests/<機能>.md` に、[proto](https://github.com/wwwyo/skills/tree/main/plugins/core/skills/proto) と同じ書き方で書く。`- limit: 文` のように名前を付けた要件は、`expect(要素, "limit")` で指すと、その画面の下に文が出る。左の欄では、機能の右の紙の印から読める。
+テストの隣の `tests/<機能>.md` に書く。`- empty: 文` のように名前を付けた要件は、`expect(要素, "empty")` で指すと、その画面の下に文が出る。左の欄では、機能の右の紙の印から読める。
 
-## フロー
+### フロー
 
 `tests/<機能>.e2e.ts` に書き、commit する。
 
 ```ts
 import { describe, expect, test } from "debug-mode/test";
 
-describe("Cloudflare の請求を抑える", () => {        // 機能
-  describe("請求が増えそうかを見る", () => {          // フロー
-    test("行き先の一覧が出る", async ({ app }) => {     // 画面
+describe("買い忘れを無くす", () => {                   // 機能
+  describe("思い出した物を足す", () => {              // フロー
+    test("買う物の一覧が出る", async ({ app }) => {     // 画面
       await app.open("/");
     });
-    test("月末の請求見込みが出る", async ({ screen }) => {
-      await screen.getByRole("link", /^Cloudflare 利用状況/).click();
-      await expect(screen.getByText("月末の請求見込み"), "bill").toBeVisible(); // 要件 bill を満たす所
+    test("足す画面が開く", async ({ screen }) => {
+      await screen.getByRole("link", "足す").click();
     });
-    describe("増え続けている項目を見分ける", () => {  // すぐ上の画面から分かれたフロー
-      test("KV 読み取りの推移に替わる", async ({ screen }) => {
-        await screen.getByRole("button", "KV 読み取り").click();
+    describe("名前が無ければ断る", () => {            // すぐ上の画面から分かれたフロー
+      test("理由が出る", async ({ screen }) => {
+        await screen.getByRole("button", "保存").click();
+        await expect(screen.getByRole("alert"), "empty").toBeVisible(); // 要件 empty を満たす所
       });
     });
-    test.todo("CSV を保存できる");                    // まだ無い画面
+    test.todo("店の売り場の順に並ぶ");                // まだ無い画面
   });
 });
 ```
@@ -58,14 +68,10 @@ describe("Cloudflare の請求を抑える", () => {        // 機能
 - 写した画面と `fetch` の返事は、そのブラウザの IndexedDB にだけ置く
 - CI で流す口はまだ無い。サーバーで描く画面のデータ、XHR・WebSocket・SSE、時刻と乱数は、画面を開き直した時に再現しない
 
-## コメント
+### コメント
 
 `.debug-mode/comments.json`（commit しない）。`screen` と `file` が、どのフローのどの画面かを指す。`places` が空なら、フロー全体への要望。agent はこれを読み、返信を `replies` に `{ "by": "agent", "text": "…" }` で足し、直したら `"done": true` にする。画面には数秒で出る。
 
 所を押すと聞き始め、話した言葉がコメントに入る。打ち始めると止まり、マイクを押すと声を使わない設定になる。ブラウザの音声認識を使うので、Chrome は音声を Google に送る。
 
-Vite を使わないサーバーは、`debugServer()` に `/__debug-mode/` の依頼を渡し、HTML を `inject()` に通す（例は `src/dev.ts`）。
-
-## 作り
-
-画面の部品は [UI SDK](https://ui-sdk.dev) と [Lit](https://lit.dev)、icon は [Phosphor](https://phosphoricons.com)。
+Vite を使わないサーバーは、`debug-mode/server` の `debugServer()` に `/__debug-mode/` の依頼を渡し、HTML を `inject()` に通す。

@@ -1,0 +1,44 @@
+# debug-mode
+
+## Story
+
+作る人が、動いている自分のアプリを触りながら要件を決め、直してほしい所を指して話すだけで、agent に直してもらえる。
+
+Core actions:
+
+- 1つの機能の画面を、流れの順に見渡す — 作る・直すたび
+- 画面や要件を指して、話してコメントする — 気付くたび
+- 直った所を、フローを流して確かめる — agent が直すたび
+
+## セットアップ
+
+ツールは mise で管理している。
+
+```bash
+mise install
+bun install
+bun run dev      # example を http://localhost:5173 で開く
+bun run test     # build してから、単体と、Chrome で example を触るテスト
+bun run check    # 型検査。dist の型は types/ に手で書く
+bun fmt
+bun lint
+bun run lint:md
+```
+
+- 素の `bun test` は build しない。ブラウザのテストは手元の Chrome を使い、別の場所なら `CHROME_PATH` で渡す
+- `dist/` は commit しない。`bun pm pack` が build して、配る tgz を作る
+
+## 決まり
+
+- 入れたアプリの本番に何も残さない。plugin は dev と preview の server の hook だけを持つ
+- 画面側の依存は `dist/script.js` にまとめ、入れる側の依存は `vite` だけに保つ。足したら `build.ts` の `bundled` にも足す
+- 画面の部品は UI SDK、icon は Phosphor の bold を使う。UI は shadow root に閉じ、アプリの見た目を変えない
+- ツールの文字は英語、要件・フロー・画面の名前は書いた人の言葉のまま出す
+- 写した画面と通信の返事は、そのブラウザにだけ置く。書き込みの通信は、本人が ▶ を押した時だけ送る
+- 特定のアプリや repo の都合を持ち込まない
+
+## 技術スタック
+
+- TypeScript・Bun・Vite 8
+- 画面側: Lit、[UI SDK](https://ui-sdk.dev)（beta）、rrweb-snapshot
+- テスト: bun test、playwright-core

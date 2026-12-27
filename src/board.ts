@@ -16,14 +16,40 @@ export interface Tile {
   /** この画面で満たす要件 */
   needs: { text: string; at: Path }[];
 }
-export interface Board { title: string; tiles: Tile[]; now: string | null }
+export interface Board {
+  title: string;
+  tiles: Tile[];
+  now: string | null;
+}
 
-export function boardOf(flow: Flow, frames: Map<string, Frame>, verdict: Verdict | undefined, now: string | null, size: Frame["size"], needs?: Map<string, string>): Board {
+export function boardOf(
+  flow: Flow,
+  frames: Map<string, Frame>,
+  verdict: Verdict | undefined,
+  now: string | null,
+  size: Frame["size"],
+  needs?: Map<string, string>,
+): Board {
   return {
-    title: flow.name, now,
+    title: flow.name,
+    now,
     tiles: wayTo(flow).map(({ id, own, k, screen }) => {
       const frame = screen.body ? frames.get(id) : undefined;
-      return { id, pressed: frame?.pressed ?? [], label: screen.title, todo: !screen.body, wrong: own ? verdict?.wrong[k] : undefined, size: frame?.size ?? size, frame, needs: needs ? (frame?.meets ?? []).map(({ name, at }) => ({ text: needs.get(name) ?? name, at })) : [] };
+      return {
+        id,
+        pressed: frame?.pressed ?? [],
+        label: screen.title,
+        todo: !screen.body,
+        wrong: own ? verdict?.wrong[k] : undefined,
+        size: frame?.size ?? size,
+        frame,
+        needs: needs
+          ? (frame?.meets ?? []).map(({ name, at }) => ({
+              text: needs.get(name) ?? name,
+              at,
+            }))
+          : [],
+      };
     }),
   };
 }

@@ -20,7 +20,12 @@ export interface Screen {
   getByTestId(id: TextMatch): Locator;
 }
 export interface Locator extends Screen {
-  filter(options: { hasText?: TextMatch; hasNotText?: TextMatch; has?: Locator; hasNot?: Locator }): Locator;
+  filter(options: {
+    hasText?: TextMatch;
+    hasNotText?: TextMatch;
+    has?: Locator;
+    hasNot?: Locator;
+  }): Locator;
   first(): Locator;
   last(): Locator;
   nth(index: number): Locator;
@@ -32,14 +37,33 @@ export interface Locator extends Screen {
   check(): Promise<void>;
   uncheck(): Promise<void>;
   selectOption(value: string): Promise<void>;
-  waitFor(options?: { state?: "visible" | "hidden"; timeout?: number }): Promise<void>;
+  waitFor(options?: {
+    state?: "visible" | "hidden";
+    timeout?: number;
+  }): Promise<void>;
 }
-export interface App { open(path?: string): Promise<void> }
+export interface App {
+  open(path?: string): Promise<void>;
+}
 export interface Route {
-  readonly request: { readonly url: string; readonly method: string; readonly postData?: string };
+  readonly request: {
+    readonly url: string;
+    readonly method: string;
+    readonly postData?: string;
+  };
   /** 本物の返事を読む */
-  fetch(): Promise<{ readonly status: number; json(): Promise<any>; text(): Promise<string> }>;
-  fulfill(response: { status?: number; headers?: Record<string, string>; contentType?: string; json?: unknown; body?: string }): Promise<void>;
+  fetch(): Promise<{
+    readonly status: number;
+    json(): Promise<any>;
+    text(): Promise<string>;
+  }>;
+  fulfill(response: {
+    status?: number;
+    headers?: Record<string, string>;
+    contentType?: string;
+    json?: unknown;
+    body?: string;
+  }): Promise<void>;
   continue(): Promise<void>;
   abort(): Promise<void>;
 }
@@ -48,12 +72,21 @@ export interface Browser {
   back(): Promise<void>;
   forward(): Promise<void>;
   /** 通信の返事を替える。`*` は1区切り、`**` は `/` もまたぐ */
-  route(pattern: string | RegExp | { method: string; url: string | RegExp }, handler: (route: Route) => void | Promise<void>): Promise<void>;
+  route(
+    pattern: string | RegExp | { method: string; url: string | RegExp },
+    handler: (route: Route) => void | Promise<void>,
+  ): Promise<void>;
   readonly keyboard: { press(key: string): Promise<void> };
 }
-export interface Fixtures { app: App; screen: Screen; browser: Browser }
+export interface Fixtures {
+  app: App;
+  screen: Screen;
+  browser: Browser;
+}
 
-interface Wait { timeout?: number }
+interface Wait {
+  timeout?: number;
+}
 export interface LocatorExpectation {
   readonly not: LocatorExpectation;
   toBeVisible(options?: Wait): Promise<void>;

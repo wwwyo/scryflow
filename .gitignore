@@ -1,0 +1,8 @@
+node_modules/
+dist/
+.debug-mode/
+*.tgz
+.DS_Store
+.env
+.env.local
+*.log

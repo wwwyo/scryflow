@@ -10,5 +10,5 @@
     "allowImportingTsExtensions": true,
     "types": ["vite/client", "bun"]
   },
-  "include": ["src", "server.ts", "vite.ts"]
+  "include": ["src", "test", "tools", "*.ts"]
 }

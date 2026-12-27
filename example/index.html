@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width" />
+    <title>買い物リスト</title>
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <h1>買い物リスト</h1>
+    <label><input type="checkbox" id="hide" /> 買った物を隠す</label>
+    <ul id="list"></ul>
+    <a class="button" href="/add.html">足す</a>
+    <script type="module">
+      const items = JSON.parse(
+        localStorage.items ?? '[{"name":"牛乳"},{"name":"卵","done":true}]',
+      );
+      const [list, hide] = ["list", "hide"].map((id) =>
+        document.getElementById(id),
+      );
+      const draw = () => {
+        list.replaceChildren(
+          ...items
+            .filter(({ done }) => !done || !hide.checked)
+            .map((item) => {
+              const row = document.createElement("li");
+              row.innerHTML =
+                '<label><input type="checkbox" /><span></span></label>';
+              const box = row.querySelector("input");
+              box.checked = Boolean(item.done);
+              box.onchange = () => {
+                item.done = box.checked;
+                localStorage.items = JSON.stringify(items);
+                draw();
+              };
+              row.querySelector("span").textContent = item.name;
+              return row;
+            }),
+        );
+      };
+      hide.onchange = draw;
+      draw();
+    </script>
+  </body>
+</html>

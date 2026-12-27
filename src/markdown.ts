@@ -2,27 +2,62 @@
 // 「- limit: 文」のように頭に名前を付けた項目は、テストの `expect(要素, "limit")` から指せる
 const ITEM = /^([a-z][\w-]*):\s+(.+)$/;
 const KINDS = [
-  ["code", /^```/], ["heading", /^#{1,6}\s/], ["table", /^\s*\|/], ["quote", /^>/], ["ol", /^\d+[.)]\s/], ["ul", /^[-*]\s/],
+  ["code", /^```/],
+  ["heading", /^#{1,6}\s/],
+  ["table", /^\s*\|/],
+  ["quote", /^>/],
+  ["ol", /^\d+[.)]\s/],
+  ["ul", /^[-*]\s/],
 ] as const;
-const kindOf = (line: string) => KINDS.find(([, test]) => test.test(line))?.[0] ?? "p";
-const escape = (text: string) => text.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
-const inline = (text: string) => escape(text)
-  .replace(/`([^`]+)`/g, "<code>$1</code>").replace(/\*\*(.+?)\*\*/g, "<b>$1</b>")
-  .replace(/\[([^\]]+)\]\((https?:[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>');
+const kindOf = (line: string) =>
+  KINDS.find(([, test]) => test.test(line))?.[0] ?? "p";
+const escape = (text: string) =>
+  text.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
+const inline = (text: string) =>
+  escape(text)
+    .replace(/`([^`]+)`/g, "<code>$1</code>")
+    .replace(/\*\*(.+?)\*\*/g, "<b>$1</b>")
+    .replace(
+      /\[([^\]]+)\]\((https?:[^\s)]+)\)/g,
+      '<a href="$2" target="_blank" rel="noopener">$1</a>',
+    );
 // 行の端が日本語なら、つなぐ時に空白を入れない
-const join = (lines: string[]) => lines.map((l) => l.trim()).reduce((a, b) => a + (/[\x21-\x7e]$/.test(a) && /^[\x21-\x7e]/.test(b) ? " " : "") + b, "");
-const cells = (line: string) => line.trim().replace(/^\||\|$/g, "").split("|").map((c) => inline(c.trim()));
+const join = (lines: string[]) =>
+  lines
+    .map((l) => l.trim())
+    .reduce(
+      (a, b) =>
+        a + (/[\x21-\x7e]$/.test(a) && /^[\x21-\x7e]/.test(b) ? " " : "") + b,
+      "",
+    );
+const cells = (line: string) =>
+  line
+    .trim()
+    .replace(/^\||\|$/g, "")
+    .split("|")
+    .map((c) => inline(c.trim()));
 
 /** ``` で始まるコードの終わりか。中に短い ``` があっても、始めと同じ長さが来るまでは中身 */
-const closes = (opening: string) => { const ticks = opening.match(/^`+/)?.[0].length ?? 0; return (line: string) => (line.match(/^(`+)\s*$/)?.[1]?.length ?? 0) >= ticks; };
+const closes = (opening: string) => {
+  const ticks = opening.match(/^`+/)?.[0].length ?? 0;
+  return (line: string) => (line.match(/^(`+)\s*$/)?.[1]?.length ?? 0) >= ticks;
+};
 export const markdown = (text: string): string[] => {
   const lines = text.split(/\r?\n/);
   const out: string[] = [];
   while (lines.length) {
     const line = lines[0] ?? "";
-    if (!line.trim()) { lines.shift(); continue; }
+    if (!line.trim()) {
+      lines.shift();
+      continue;
+    }
     const kind = kindOf(line);
-    const take = (more: (line: string) => boolean) => { const got = lines.splice(0, 1); while (lines[0] !== undefined && more(lines[0])) got.push(...lines.splice(0, 1)); return got; };
+    const take = (more: (line: string) => boolean) => {
+      const got = lines.splice(0, 1);
+      while (lines[0] !== undefined && more(lines[0]))
+        got.push(...lines.splice(0, 1));
+      return got;
+    };
     const same = (l: string) => l.trim() !== "" && kindOf(l) === kind;
     if (kind === "code") {
       const end = closes(line);
@@ -33,10 +68,16 @@ export const markdown = (text: string): string[] => {
       lines.shift();
       out.push(`<h3>${inline(line.replace(/^#+\s+/, "").trim())}</h3>`);
     } else if (kind === "table") {
-      const [head = [], ...rows] = take(same).filter((l) => !/^[\s|:-]+$/.test(l)).map(cells);
-      out.push(`<table><tr>${head.map((c) => `<th>${c}</th>`).join("")}</tr>${rows.map((r) => `<tr>${r.map((c) => `<td>${c}</td>`).join("")}</tr>`).join("")}</table>`);
+      const [head = [], ...rows] = take(same)
+        .filter((l) => !/^[\s|:-]+$/.test(l))
+        .map(cells);
+      out.push(
+        `<table><tr>${head.map((c) => `<th>${c}</th>`).join("")}</tr>${rows.map((r) => `<tr>${r.map((c) => `<td>${c}</td>`).join("")}</tr>`).join("")}</table>`,
+      );
     } else if (kind === "quote") {
-      out.push(`<blockquote>${inline(join(take(same).map((l) => l.replace(/^>\s?/, ""))))}</blockquote>`);
+      out.push(
+        `<blockquote>${inline(join(take(same).map((l) => l.replace(/^>\s?/, ""))))}</blockquote>`,
+      );
     } else if (kind === "p") {
       out.push(`<p>${inline(join(take(same)))}</p>`);
     } else {
@@ -46,15 +87,25 @@ export const markdown = (text: string): string[] => {
         if (mark.test(l)) items.push([l.replace(mark, "")]);
         else items.at(-1)?.push(l.replace(/^\s+([-*]|\d+[.)])\s/, "• "));
       }
-      out.push(`<${kind}>${items.map((item) => {
-        const text = join(item);
-        const [, id = "", body = text] = text.match(ITEM) ?? [];
-        return `<li${id ? ` data-need="${id}"` : ""}>${inline(body)}</li>`;
-      }).join("")}</${kind}>`);
+      out.push(
+        `<${kind}>${items
+          .map((item) => {
+            const text = join(item);
+            const [, id = "", body = text] = text.match(ITEM) ?? [];
+            return `<li${id ? ` data-need="${id}"` : ""}>${inline(body)}</li>`;
+          })
+          .join("")}</${kind}>`,
+      );
     }
   }
   return out;
 };
 
 /** 名前を付けた項目。名前から文を引く */
-export const needsOf = (text: string) => new Map(text.split(/\r?\n/).flatMap((line) => { const [, id, body] = line.replace(/^[-*]\s/, "").match(ITEM) ?? []; return id && body && /^[-*]\s/.test(line) ? [[id, body] as const] : []; }));
+export const needsOf = (text: string) =>
+  new Map(
+    text.split(/\r?\n/).flatMap((line) => {
+      const [, id, body] = line.replace(/^[-*]\s/, "").match(ITEM) ?? [];
+      return id && body && /^[-*]\s/.test(line) ? [[id, body] as const] : [];
+    }),
+  );

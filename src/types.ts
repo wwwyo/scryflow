@@ -13,13 +13,26 @@ export type Path = readonly string[];
 export type Step = { at: Path; label: string } & (
   | { kind: "click" }
   | { kind: "input"; value: string }
-  | { kind: "key"; key: string; code: string; mods: { ctrlKey: boolean; metaKey: boolean; altKey: boolean; shiftKey: boolean } }
+  | {
+      kind: "key";
+      key: string;
+      code: string;
+      mods: {
+        ctrlKey: boolean;
+        metaKey: boolean;
+        altKey: boolean;
+        shiftKey: boolean;
+      };
+    }
   /** ブラウザの戻る・進む */
   | { kind: "history"; by: number }
 );
 
 /** 画面1つ。`test` がそのまま入る。body が無ければ、まだ無い画面（`test.todo`） */
-export interface Screen { title: string; body: ((fixtures: Fixtures) => Promise<void>) | null }
+export interface Screen {
+  title: string;
+  body: ((fixtures: Fixtures) => Promise<void>) | null;
+}
 /** ユーザーフロー1つ。機能の中の `describe` */
 export interface Flow {
   id: string;
@@ -31,7 +44,12 @@ export interface Flow {
   screens: Screen[];
 }
 /** 機能1つ。テストのファイル1つ。of は、中身が変わったかを見る印 */
-export interface Feature { id: string; title: string; of: string; flows: Flow[] }
+export interface Feature {
+  id: string;
+  title: string;
+  of: string;
+  flows: Flow[];
+}
 
 /** フローを流した結果 */
 export interface Verdict {
@@ -48,17 +66,38 @@ export interface Verdict {
 export type Mode = "requirements" | "tests";
 
 /** server が返す物。tests は、テストのファイルの中身が変わると替わる */
-export interface Design { tests: string; comments: Comment[]; /** 要件の文章。テストのファイルの path から引く */ docs: Record<string, string> }
+export interface Design {
+  tests: string;
+  comments: Comment[];
+  /** 要件の文章。テストのファイルの path から引く */ docs: Record<
+    string,
+    string
+  >;
+}
 export type Reply =
-  | { kind: "response"; status: number; statusText: string; headers: [string, string][]; body: Blob }
+  | {
+      kind: "response";
+      status: number;
+      statusText: string;
+      headers: [string, string][];
+      body: Blob;
+    }
   | { kind: "failed" }
   /** まだ届いていない */
   | { kind: "waiting" };
 
-export interface Exchange { method: string; url: string; body: string; reply: Reply }
+export interface Exchange {
+  method: string;
+  url: string;
+  body: string;
+  reply: Reply;
+}
 
 type Entries = Record<string, string>;
-export interface Storages { local: Entries; session: Entries }
+export interface Storages {
+  local: Entries;
+  session: Entries;
+}
 
 /** ページを開いてから今までの、もう一度同じ画面にするのに要る物 */
 export interface Take {
@@ -88,7 +127,11 @@ export interface Frame extends Take {
 }
 
 /** 画面の中の要素1つ */
-export interface Spot { page: string; at: Path; label: string }
+export interface Spot {
+  page: string;
+  at: Path;
+  label: string;
+}
 
 /** コメントを付けた所 */
 export interface Place extends Spot {
@@ -111,4 +154,7 @@ export interface Comment {
   replies?: { by: "agent" | "person"; text: string }[];
 }
 /** 送る変更。id 以外は変える所だけ */
-export type CommentChange = { id: string } & (Partial<Omit<Comment, "id" | "replies">> & { reply?: string } | { gone: true });
+export type CommentChange = { id: string } & (
+  | (Partial<Omit<Comment, "id" | "replies">> & { reply?: string })
+  | { gone: true }
+);

@@ -30,7 +30,9 @@ export interface Inside {
   /** node が見える所まで動かして写す */
   shot(node?: Element): Shot;
 }
-export interface Seat extends HTMLIFrameElement { debugJob?: Job }
+export interface Seat extends HTMLIFrameElement {
+  debugJob?: Job;
+}
 
 /** フローを流す iframe の中なら、その役をして true を返す */
 export function hired(): boolean {
@@ -38,10 +40,16 @@ export function hired(): boolean {
   if (!job) return false;
   pretend(job.local, job.session);
   // なめらかに動くスクロールの途中を写さない
-  document.documentElement.append(el("style", {}, "* { scroll-behavior: auto !important; }"));
+  document.documentElement.append(
+    el("style", {}, "* { scroll-behavior: auto !important; }"),
+  );
   let upset: string | null = null;
-  window.addEventListener("error", ({ message }) => { upset ??= `Page error: ${message}`; });
-  window.addEventListener("unhandledrejection", ({ reason }) => { upset ??= `Page error: ${reason instanceof Error ? reason.message : String(reason)}`; });
+  window.addEventListener("error", ({ message }) => {
+    upset ??= `Page error: ${message}`;
+  });
+  window.addEventListener("unhandledrejection", ({ reason }) => {
+    upset ??= `Page error: ${reason instanceof Error ? reason.message : String(reason)}`;
+  });
   const page = new Page(null, job);
   const inside: Inside = {
     ready: false,
@@ -51,10 +59,17 @@ export function hired(): boolean {
     act: (step) => page.act(step),
     held: () => page.held,
     upset: () => upset,
-    shot: (node) => { reveal(node); return { ...page.take(), ...shoot(), grid: gridOf(), made: Date.now() }; },
+    shot: (node) => {
+      reveal(node);
+      return { ...page.take(), ...shoot(), grid: gridOf(), made: Date.now() };
+    },
   };
-  addEventListener("beforeunload", () => { inside.leaving = true; });
+  addEventListener("beforeunload", () => {
+    inside.leaving = true;
+  });
   job.page = inside;
-  void page.replay().then(() => { inside.ready = true; });
+  void page.replay().then(() => {
+    inside.ready = true;
+  });
   return true;
 }
