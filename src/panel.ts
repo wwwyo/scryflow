@@ -178,7 +178,7 @@ export class Panel {
       `Flows: ${title}`,
       wrong ? this.#state("wrong") : icon("feature"),
       html` <ui-button .disabled=${!first} @action=${visit}
-          ><button type="button" class="go feature ${here ? "here" : ""}">
+          ><button type="button" class="go ${here ? "here" : ""}">
             <span>${title}</span>
           </button></ui-button
         >
