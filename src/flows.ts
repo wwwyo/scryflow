@@ -185,6 +185,9 @@ export interface Source {
   /** export した物 */
   made: Record<string, unknown>;
 }
+/** id は `/` でつなぐので、名前の中の `/` は別の字にする */
+const idIn = (parent: string, name: string) =>
+  `${parent}/${name.replace(/[%/]/g, encodeURIComponent)}`;
 /** 読み込んだファイルを、機能とフローにする */
 export function featuresOf(sources: Source[]) {
   // 別のファイルの sf.flow は、書いてあるファイルの物として扱う
@@ -218,7 +221,7 @@ export function featuresOf(sources: Source[]) {
         throw new Error(
           `${sheet.path}: add flow “${name}” to flows of sf.spec. Another flow starts from it`,
         );
-      const id = `${from?.flow.id ?? feature}/${name}`;
+      const id = idIn(from?.flow.id ?? feature, name);
       if ([...made.values()].some((x) => x.id === id))
         throw new Error(
           `${sheet.path}: two flows are named “${name}”. Rename one`,
@@ -258,8 +261,7 @@ export function featuresOf(sources: Source[]) {
     const made = sheets.map((sheet) => {
       const one = feature(sheet.text, source.path);
       // 1つのファイルに何個も書いた時は、題で見分ける
-      const id =
-        sheets.length > 1 ? `${source.path}/${one.title}` : source.path;
+      const id = sheets.length > 1 ? idIn(source.path, one.title) : source.path;
       return { ...one, id, flows: flowsIn(sheet, source, id) };
     });
     for (const [i, { id, title }] of made.entries())
@@ -304,11 +306,16 @@ export const shown = (features: Feature[], mode: Mode): Feature[] =>
           flows: x.flows
             .map((flow) => ({
               ...flow,
-              screens: flow.screens.slice(0, playable(flow)),
+              screens: flow.screens.slice(0, playable(flow, x.flows)),
             }))
             .filter(({ screens }) => screens.length),
         }))
         .filter(({ flows }) => flows.length);
-/** 後ろに作った画面のある todo は、流せない理由を出すために残す */
-const playable = ({ screens }: Flow) =>
-  screens.findLastIndex(({ act }) => act) + 1;
+/** 流せる画面の数。後ろか、分けた先に作った画面のある todo は、流せない理由を出すために残す */
+const playable = ({ id, screens }: Flow, flows: Flow[]): number =>
+  Math.max(
+    screens.findLastIndex(({ act }) => act) + 1,
+    ...flows.map((x) =>
+      x.from?.flow.id === id && playable(x, flows) ? x.from.after : 0,
+    ),
+  );

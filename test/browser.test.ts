@@ -50,6 +50,14 @@ const SLOW = { timeout: 10_000 };
 const press = (name: string) =>
   page.getByRole("button", { name, exact: true }).click();
 
+/** 残したコメント */
+const comment = async (text: string) => {
+  const all: { text: string }[] = await Bun.file(
+    join(root, ".scryflow/comments.json"),
+  ).json();
+  return all.find((x) => x.text === text);
+};
+
 test("spec のフローを全部並べ、仕様と note を画面の周りと左の欄に出す", async () => {
   await page.goto(server.resolvedUrls?.local[0] ?? "");
   await press("Overview");
@@ -87,10 +95,20 @@ test("spec のフローを全部並べ、仕様と note を画面の周りと左
   await press("Overview");
 
   await press("Open 一覧に足した物が出る");
-  await page
+  const said = page
     .getByRole("region", { name: "Spec" })
-    .getByText("足した物がすぐ一覧に出る")
-    .waitFor();
+    .getByText("足した物がすぐ一覧に出る");
+  await said.waitFor();
+  // 画面に書いた物へのコメントは、その画面に付く
+  await press("Comment");
+  await said.click();
+  await page.getByRole("textbox", { name: "Comment" }).fill("数も出して");
+  await page.keyboard.press("Enter");
+  await page.getByText("数も出して").waitFor();
+  expect(await comment("数も出して")).toMatchObject({
+    file: "specs/shopping.flow.ts",
+    screen: ["買い忘れを無くす", "思い出した物を足す", "一覧に足した物が出る"],
+  });
 }, 60_000);
 
 test("フローを流し、テストケースにコメントを書ける", async () => {
@@ -105,7 +123,7 @@ test("フローを流し、テストケースにコメントを書ける", async
   await page.getByRole("textbox", { name: "Comment" }).fill("売り場の順にして");
   await page.keyboard.press("Enter");
   await page.getByText("売り場の順にして").waitFor();
-  const [note] = await Bun.file(join(root, ".scryflow/comments.json")).json();
+  const note = await comment("売り場の順にして");
   expect(existsSync(join(root, ".scryflow/.gitignore"))).toBe(true);
   expect(note).toMatchObject({
     text: "売り場の順にして",

@@ -316,7 +316,8 @@ export class Overview implements Stage {
       }),
       sleep(500),
     ]);
-    this.#act.read(page);
+    // 近づく間に俯瞰を閉じていたら、出さない
+    if (this.root.isConnected) this.#act.read(page);
   }
   /** 広げた紙を閉じたら、元の位置に戻す */
   fold() {

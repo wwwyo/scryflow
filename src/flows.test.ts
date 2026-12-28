@@ -169,13 +169,16 @@ test("書き方が違えば、どこをどう直すかを言う", () => {
 test("始めにするフローが替わったら、続きのフローも替わった物になる", () => {
   const base = flow("元").step("1", { act });
   const branch = flow("枝", { from: base.at("1") }).step("2", { act });
-  const [of] = ["old", "new"].map((version) =>
+  const of = ["old", "new"].map((version) =>
     featuresOf([
       { ...source({ base }, "base"), of: version },
       source({ a: spec(text, { flows: [base, branch] }) }),
     ])[0]?.flows.map((x) => x.of),
   );
-  expect(of).toEqual(["old", "old+a"]);
+  expect(of).toEqual([
+    ["old", "old+a"],
+    ["new", "new+a"],
+  ]);
 });
 test("同じ flow を2つのファイルから出したら、場所を伝えて止める", () => {
   const base = flow("元").step("1", { act });
@@ -197,4 +200,29 @@ test("Tests では、終わりの todo だけを外す。間の todo は、後�
     ["間にある", 3],
     ["終わりにある", 1],
   ]);
+});
+test("作った画面へ分けるフローは、todo だけでも Tests に残る", () => {
+  const base = flow("元").todo("1").todo("2");
+  const branch = flow("枝", { from: base.at("1") }).step("3", { act });
+  const made = feature(base, branch);
+  const [tests] = shown(made ? [made] : [], "tests");
+  expect(
+    inTree(tests?.flows ?? []).map(({ name, screens }) => [
+      name,
+      screens.length,
+    ]),
+  ).toEqual([
+    ["元", 1],
+    ["枝", 1],
+  ]);
+});
+test("名前に / があっても、別のフローと id が重ならない", () => {
+  const made = featuresOf([
+    source({
+      a: spec("A", { flows: [flow("B/C").step("1", { act })] }),
+      b: spec("A/B", { flows: [flow("C").step("1", { act })] }),
+    }),
+  ]);
+  const ids = made.flatMap(({ flows }) => flows.map(({ id }) => id));
+  expect(new Set(ids).size).toBe(2);
 });

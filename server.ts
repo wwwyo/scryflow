@@ -54,7 +54,11 @@ const stamp = (text: string) =>
 
 const [ENTRY, API] = ["scryflow:specs", "scryflow:api"];
 /** フローを全部読む script。`scryflow` は、俯瞰の中の物につなぐ */
-const specScript = (root: string, flows: string[]) => {
+const specScript = (
+  root: string,
+  flows: string[],
+  opened: (id: string) => void,
+) => {
   const q = JSON.stringify;
   const entry = [
     ...flows.map(
@@ -69,14 +73,14 @@ const specScript = (root: string, flows: string[]) => {
       // vite は入口の名前を絶対 path に直してから渡す
       resolveId: (id) =>
         id.endsWith(ENTRY) ? ENTRY : id === "scryflow" ? API : undefined,
-      load: (id) =>
-        id === ENTRY
-          ? entry
-          : id === API
-            ? "export const { sf } = window.scryflowSpecs;"
-            : id.endsWith(".md")
-              ? `export default ${q({ path: relative(root, id), text: readFileSync(id, "utf8") })};`
-              : undefined,
+      load: (id) => {
+        if (id === ENTRY) return entry;
+        if (id === API) return "export const { sf } = window.scryflowSpecs;";
+        opened(id);
+        return id.endsWith(".md")
+          ? `export default ${q({ path: relative(root, id), text: readFileSync(id, "utf8") })};`
+          : undefined;
+      },
     },
   ]);
 };
@@ -113,30 +117,25 @@ export function scryflowServer(root: string) {
   const kept = join(root, ".scryflow");
   const noted = join(kept, "comments.json");
 
-  const seen = (paths: string[]) =>
-    stamp(
-      paths
-        .map((path) => {
-          const at = statSync(join(root, path), { throwIfNoEntry: false });
-          return [path, at?.ctimeMs, at?.size].join();
-        })
-        .join("\n"),
-    );
+  const seen = (path: string) => {
+    const at = statSync(join(root, path), { throwIfNoEntry: false });
+    return [path, at?.ctimeMs, at?.size].join();
+  };
+  const signed = (marks: string[]) => stamp(marks.sort().join("\n"));
   const make = async (flows: string[]): Promise<Built> => {
     try {
-      const { code, moduleIds } = await specScript(root, flows);
-      const read = [
-        ...new Set([
-          ...flows,
-          ...moduleIds
-            .map((id) => relative(root, id).replaceAll("\\", "/"))
-            .filter((path) => existsSync(join(root, path))),
-        ]),
-      ].sort();
+      // まとめている間に書き換わっても次に気づけるよう、読む前の印を取る
+      const marks = new Map(flows.map((path) => [path, seen(path)]));
+      const { code } = await specScript(root, flows, (id) => {
+        const path = relative(root, id).replaceAll("\\", "/");
+        if (!marks.has(path) && existsSync(join(root, path)))
+          marks.set(path, seen(path));
+      });
+      const read = [...marks.keys()].sort();
       return {
         code,
         read,
-        of: seen(read),
+        of: signed([...marks.values()]),
         files: read.filter((path) => /\.(md|flow\.ts)$/.test(path)),
       };
     } catch (e) {
@@ -157,7 +156,8 @@ export function scryflowServer(root: string) {
     const flows = flowsIn(root);
     if (
       built === last &&
-      (!old || old.of !== seen([...new Set([...old.read, ...flows])].sort()))
+      (!old ||
+        old.of !== signed([...new Set([...old.read, ...flows])].map(seen)))
     )
       built = make(flows);
     return built ?? make(flows);

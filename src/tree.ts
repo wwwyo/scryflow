@@ -47,10 +47,12 @@ export function tree(
 /** 広げて読む物。path が無ければ、フローに直接書いた要件 */
 export interface Sheet {
   name: string;
+  /** 文から分けた、始めの `# ` */
+  title?: string;
   text: string;
   path?: string;
 }
-export const sheet = ({ name, path, text }: Sheet, close: () => void) =>
+export const sheet = ({ name, title, path, text }: Sheet, close: () => void) =>
   html`<section class="sheet" aria-label=${name}>
     <header>
       ${tool("back", "Close", close, { key: "Esc", side: "bottom" })}
@@ -59,7 +61,9 @@ export const sheet = ({ name, path, text }: Sheet, close: () => void) =>
     ${scroll(
       name,
       !path || path.endsWith(".md")
-        ? html`<article class="prose">${prose(text)}</article>`
+        ? html`<article class="prose">
+            ${prose(title ? `# ${title}\n${text}` : text)}
+          </article>`
         : html`<pre>${text}</pre>`,
     )}
   </section>`;

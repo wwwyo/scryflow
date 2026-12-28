@@ -114,14 +114,14 @@ export class Panel {
         "Features",
         html` ${files.wrong ? html`<p class="why broken">${files.wrong}</p>` : nothing}
         ${features.length || files.wrong ? html`<nav class="list" aria-label="Features">${features.map((feature) => this.#feature(feature))}</nav>` : html`<p class="quiet">No flows yet. Write one in a *.flow.ts file.</p>`}`,
-      )}${notes.length || page ? scroll("Spec", html`<div @click=${this.#asked}>${notes.map((said) => noteOf(said))}${page ? sheetOf(page) : nothing}</div>`, "beside") : nothing}`;
+      )}${notes.length || page ? scroll("Spec", html`${notes.map((said) => html`<div @click=${this.#asked(said.screen)}>${noteOf(said)}</div>`)}${page ? html`<div @click=${this.#asked()}>${sheetOf(page)}</div>` : nothing}`, "beside") : nothing}`;
   }
-  readonly #asked = (e: Event) => {
+  readonly #asked = (screen?: string) => (e: Event) => {
     const said =
       e.target instanceof Element
         ? e.target.closest(".prose li, .prose tr, .prose > *")
         : null;
-    if (said) this.#hooks.about(textOf(said), said);
+    if (said) this.#hooks.about(textOf(said), said, screen);
   };
   /** 行と、その下に畳める物。先頭の icon を指すと矢印に替わる */
   #folds(
@@ -201,7 +201,11 @@ export class Panel {
   }
   #flow(flow: Flow) {
     const { verdict, running, mode } = this.#hooks;
-    const state = running() === flow.id ? "running" : stateOf(verdict(flow.id));
+    const built = flow.screens.some(({ act }) => act);
+    const state =
+      running() === flow.id
+        ? "running"
+        : stateOf(built ? verdict(flow.id) : undefined);
     return this.#folds(
       flow.id,
       `Screens: ${flow.name}`,

@@ -18,6 +18,7 @@ import {
 } from "./dom.ts";
 import {
   flowsOf,
+  type Paper,
   paperOf,
   placeOf,
   sceneId,
@@ -188,6 +189,8 @@ export function begin() {
   // ---- ファイルの一覧。コメントの一覧と同じ所に出す
   let filing = false;
   let reading: Sheet | null = null;
+  /** 読んでいる紙が、papersIn のどれか */
+  let from = "";
   let wanted: string | null = null;
   async function peruse(path: string) {
     wanted = path;
@@ -380,10 +383,8 @@ export function begin() {
     render();
     if (fresh && reading?.path) void peruse(reading.path);
     else if (fresh && reading) {
-      const { name } = reading;
       const feature = chosen();
-      reading =
-        (feature && papersIn(feature).find((x) => x?.name === name)) ?? null;
+      reading = (feature && papersIn(feature).get(from)) ?? null;
       if (!reading) shut();
     }
     if (overview && fresh) void draw().then(() => flow());
@@ -401,11 +402,16 @@ export function begin() {
           ? chosen()
           : undefined;
       const label = place?.label;
-      const flow = feature?.flows.find(({ id, name, notes }) =>
-        label
-          ? name === label || notes.some(({ text }) => text.includes(label))
-          : id === panel.flow,
-      );
+      const picked = feature?.flows.find(({ id }) => id === panel.flow);
+      // 同じ名前のフローが別の枝にもあるので、選んだ物を先に見る
+      const flow =
+        !label || picked?.name === label
+          ? picked
+          : feature?.flows.find(
+              ({ name, notes }) =>
+                name === label ||
+                notes.some(({ text }) => text.includes(label)),
+            );
       const file = (flow ?? feature?.flows[0])?.file;
       return feature && file
         ? { screen: [feature.title, ...(flow?.path ?? [])], file }
@@ -429,15 +435,19 @@ export function begin() {
   });
   const featureOf = (flow?: string) =>
     files.features.find(({ flows }) => flows.some(({ id }) => id === flow));
-  /** 広げて読める物の全部 */
-  const papersIn = (feature: Feature) => [
-    specOf(feature),
-    ...feature.flows.flatMap(({ name, notes, screens }) =>
-      [{ title: name, notes }, ...screens].flatMap((x) =>
-        x.notes.map((note) => paperOf(note, x.title)),
+  /** 広げて読める物の全部を、書いてある所で引けるようにする */
+  const papersIn = (feature: Feature) =>
+    new Map<string, Paper | undefined>([
+      ["", specOf(feature)],
+      ...feature.flows.flatMap(({ id, name, notes, screens }) =>
+        [{ title: name, notes }, ...screens].flatMap((x, k) =>
+          x.notes.map((note, n): [string, Paper] => [
+            [id, k, n].join("#"),
+            paperOf(note, x.title),
+          ]),
+        ),
       ),
-    ),
-  ];
+    ]);
   const panel: Panel = new Panel({
     files,
     mode,
@@ -459,6 +469,7 @@ export function begin() {
           ...notes.map((note) => ({
             note,
             at: title,
+            screen: now,
           })),
           ...flow.notes.map((note) => ({ note, at: flow.name })),
         ],
@@ -639,6 +650,14 @@ export function begin() {
           void peruse(page.path);
           return;
         }
+        const feature = chosen();
+        const same = [...(feature ? papersIn(feature) : [])].find(
+          ([, x]) =>
+            x?.name === page.name &&
+            x.title === page.title &&
+            x.text === page.text,
+        );
+        from = same?.[0] ?? "";
         reading = page;
         render();
       },

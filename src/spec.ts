@@ -34,6 +34,8 @@ export interface Said {
   note: Note;
   /** 書いてある所の名前 */
   at: string;
+  /** 書いてある画面の id。フローに書いた物なら無い */
+  screen?: string;
 }
 /** 長い物は始めだけを出す */
 const isLong = ({ path, text }: Note) =>
