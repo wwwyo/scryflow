@@ -1358,6 +1358,11 @@ textarea:focus-visible {
     animation: none;
   }
 }
+@media (max-width: 1100px) {
+  .side.right ~ .sheet {
+    padding-right: calc(var(--away) * 2);
+  }
+}
 @media (max-width: 760px) {
   .tool {
     width: 40px;
@@ -1365,6 +1370,8 @@ textarea:focus-visible {
   }
   .edge,
   .side.open:not(.right, :has(~ .right)) ~ .corner.top,
+  /* 真ん中の道具と重なる幅。指でつまんで拡大できる */
+  .corner.bottom,
   .side:not(.right):has(~ .right:not([hidden])) {
     display: none;
   }

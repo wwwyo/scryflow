@@ -1,5 +1,6 @@
 // `sf` で書いた物を、機能・フロー・画面にする。
 import type * as Api from "../types/index.d.ts";
+import { plain } from "./markdown.ts";
 import type { Feature, Flow, Screen } from "./types.ts";
 
 export interface Scene {
@@ -74,7 +75,7 @@ class FlowChain implements Api.Flow<string> {
   }
   step(title: string, { act, spec = {} }: Api.StepOptions) {
     const needs = Object.entries(spec).map(([text, element]) => ({
-      text,
+      text: plain(text),
       element,
     }));
     return this.#add({ title, act, needs });
@@ -138,9 +139,16 @@ export interface Source {
 /** 読み込んだファイルを、機能とフローにする */
 export function featuresOf(sources: Source[], texts: Api.Markdown[]) {
   // 別のファイルの sf.flow は、書いてあるファイルの物として扱う
-  const written = new Map(
-    sources.flatMap((x) => Object.values(x.made).map((made) => [made, x])),
-  );
+  const written = new Map<unknown, Source>();
+  for (const source of sources)
+    for (const made of Object.values(source.made)) {
+      const first = written.get(made);
+      if (made instanceof FlowChain && first && first !== source)
+        throw new Error(
+          `Flow “${made.name}” is exported from both ${first.path} and ${source.path}. Export it only where it is written`,
+        );
+      written.set(made, source);
+    }
   const used = new Set<unknown>();
   const flowsIn = ({ flows }: SpecSheet, sheet: Source): Flow[] => {
     const made = new Map<FlowChain, Flow>();
@@ -165,7 +173,8 @@ export function featuresOf(sources: Source[], texts: Api.Markdown[]) {
       const own: Flow = {
         id,
         file,
-        of,
+        // 始めの続きが替わっても、流し直す
+        of: from ? `${from.flow.of}+${of}` : of,
         path: [...(from?.flow.path ?? []), name],
         name,
         from,

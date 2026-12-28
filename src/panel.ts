@@ -196,7 +196,7 @@ export class Panel {
               )
             : nothing
         }`,
-      first?.screens.length
+      flows.some((flow) => wayTo(flow).length)
         ? html`<ul aria-label=${title}>
             ${flows.map((flow) => html`<li>${this.#flow(flow)}</li>`)}
           </ul>`

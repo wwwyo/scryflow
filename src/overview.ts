@@ -125,9 +125,11 @@ export class Overview implements Stage {
       if (h <= tall) return;
     }
   }
+  /** 紙を画面の上に積んだ時の、紙の分の高さ */
+  #top = 0;
   /** 図の倍率が z の時に紙を縮める割合。画面の枠より大きくしない */
   #shrink(z: number) {
-    if (!this.#paper || !this.#wide) return 1;
+    if (!this.#paper || !this.#wide || !this.#cards.length) return 1;
     const frame = Math.max(
       ...this.#cards.map(({ size }) => Math.max(size.w, size.h)),
     );
@@ -234,11 +236,14 @@ export class Overview implements Stage {
   }
   whole(now = false) {
     this.#place();
-    if (!this.#cards.length) return;
-    const { w, h } = this.#camera.size;
+    if (!this.#cards.length && !this.#paper) return;
+    const { w } = this.#camera.size;
+    const h = this.#camera.size.h - this.#top;
     const { clientHeight } = this.root;
     const { left, width } = this.#room();
-    const z = Math.max(LEAST, Math.min(MOST, this.#fit(w, h, width)));
+    const z = this.#cards.length
+      ? Math.max(LEAST, Math.min(MOST, this.#fit(w, h, width)))
+      : 1;
     // 入り切らない時は、今の画面が見える所を出す
     const live = this.#cards.find(({ id }) => id === this.#now);
     const [free, tall] = [
@@ -304,7 +309,9 @@ export class Overview implements Stage {
       if (best.z >= ENOUGH) break;
     }
     const z = best.z || 1;
-    this.#camera.size = this.#arrange(best.columns, z);
+    const { w, h, top } = this.#arrange(best.columns, z);
+    this.#top = top;
+    this.#camera.size = { w, h: h + top };
     this.#spec.style.scale = String(
       ((this.#paper?.scale ?? 1) * this.#shrink(z)) / z,
     );
@@ -339,6 +346,8 @@ export class Overview implements Stage {
         (rows - 1) * stepY + cell.h + foot / z,
         this.#wide ? Math.min(h, tall) / z : 0,
       ),
+      // 狭い窓で、画面の上に積んだ紙の高さ
+      top,
     };
   }
 

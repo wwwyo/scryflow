@@ -19,6 +19,14 @@ const inline = (text: string) =>
       /\[([^\]]+)\]\((https?:[^\s)]+)\)/g,
       '<a href="$2" target="_blank" rel="noopener">$1</a>',
     );
+/** 書式の印を外した、読める文 */
+export const plain = (text: string) =>
+  text
+    .replace(/`([^`]+)`/g, "$1")
+    .replace(/\*\*(.+?)\*\*/g, "$1")
+    .replace(/\[([^\]]+)\]\((https?:[^\s)]+)\)/g, "$1")
+    .replace(/\s+/g, " ")
+    .trim();
 // 行の端が日本語なら、つなぐ時に空白を入れない
 const join = (lines: string[]) =>
   lines

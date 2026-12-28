@@ -147,6 +147,13 @@ test("要件を付けた要素が消えたら、その画面が赤くなる", as
     .getByText("Element not found: 買った物を隠して、残りだけを見られる")
     .first()
     .waitFor();
+
+  // 要素を探す所で止まっても、そのフローの失敗として出す
+  await Bun.write(
+    file,
+    text.replace('getByLabel("買った物を隠す"),', "nothing.here,"),
+  );
+  await page.getByText("残りだけを見られる (").first().waitFor();
 }, 60_000);
 
 test("ファイルの一覧から、要件とフローの中身を開ける", async () => {
@@ -177,4 +184,11 @@ test("要件の Markdown だけを足しても、選んで読める", async () =
   const paper = page.locator(".spec");
   await paper.getByRole("heading", { name: "決めた事" }).waitFor();
   expect(await paper.getByText("一覧は1つだけ").isVisible()).toBe(true);
+  // 画面が無くても、紙は左の欄の右に見えている
+  await expect
+    .poll(async () => {
+      const { x = 0, width = 0 } = (await paper.boundingBox()) ?? {};
+      return x > 304 && x + width < 1280;
+    }, SLOW)
+    .toBe(true);
 }, 60_000);

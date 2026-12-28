@@ -118,8 +118,8 @@ export function scryflowServer(
     stamp(
       all
         .map((path) => {
-          const { mtimeMs, size } = statSync(join(root, path));
-          return [path, mtimeMs, size].join();
+          const { ctimeMs, size } = statSync(join(root, path));
+          return [path, ctimeMs, size].join();
         })
         .join("\n"),
     );

@@ -107,3 +107,31 @@ test("書き方が違えば、どこをどう直すかを言う", () => {
   expect(() => feature(branch)).toThrow("add flow “元” to flows of sf.spec");
   expect(() => feature(base, flow("元"))).toThrow("two flows are named “元”");
 });
+
+test("始めにするフローが替わったら、続きのフローも替わった物になる", () => {
+  const base = flow("元").step("1", { act });
+  const branch = flow("枝", { from: base.at("1") }).step("2", { act });
+  const [of] = ["old", "new"].map((version) =>
+    featuresOf(
+      [
+        { ...source({ base }, "base"), of: version },
+        source({ a: spec(text, { flows: [base, branch] }) }),
+      ],
+      [text],
+    )[0]?.flows.map((x) => x.of),
+  );
+  expect(of).toEqual(["old", "old+a"]);
+});
+test("同じ flow を2つのファイルから出したら、場所を伝えて止める", () => {
+  const base = flow("元").step("1", { act });
+  const sheet = spec(text, { flows: [base] });
+  expect(() =>
+    featuresOf([source({ base }, "a"), source({ base, sheet }, "b")], [text]),
+  ).toThrow("specs/a.flow.ts and specs/b.flow.ts");
+});
+test("spec の文は、Markdown の書式が付いていても紙の文と同じになる", () => {
+  const made = feature(
+    flow("元").step("1", { act, spec: { "**合計**が `0` でない": element } }),
+  );
+  expect(made?.flows[0]?.screens[0]?.needs[0]?.text).toBe("合計が 0 でない");
+});

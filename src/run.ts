@@ -539,8 +539,12 @@ export async function run(
   };
   const wrong: Verdict["wrong"] = {};
   try {
-    for (const { id, own, k, screen } of scenes) {
-      if (!screen.act) return wrong;
+    for (const [i, { id, own, k, screen }] of scenes.entries()) {
+      if (!screen.act) {
+        const next = scenes.slice(i).find((x) => x.own && x.screen.act);
+        if (next) wrong[next.k] = `“${screen.title}” isn’t built yet`;
+        return wrong;
+      }
       driver.pressed = [];
       driver.looked = undefined;
       driver.needs = [];
@@ -553,10 +557,16 @@ export async function run(
       const missing: string[] = [];
       if (own && driver.page && (!failed || failed instanceof Wrong))
         for (const { element, text } of screen.needs) {
-          const node = await met(element(fixtures));
+          let node: Element | null = null;
+          let why = "";
+          try {
+            node = await met(element(fixtures));
+          } catch (e) {
+            why = ` (${e instanceof Error ? e.message : String(e)})`;
+          }
           driver.needs.push(node);
           driver.looked ??= node ?? undefined;
-          if (!node) missing.push(text);
+          if (!node) missing.push(text + why);
         }
       const stop = failed && !(failed instanceof Wrong);
       const why = driver.page?.held()

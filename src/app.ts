@@ -179,15 +179,19 @@ export function begin() {
   // ---- ファイルの一覧。コメントの一覧と同じ所に出す
   let filing = false;
   let reading: Sheet | null = null;
+  let wanted: string | null = null;
   async function peruse(path: string | null) {
+    wanted = path;
     const text = path && (await files.read(path));
+    // 読んでいる間に、別のファイルを選ぶか閉じた
+    if (wanted !== path) return;
     reading = path && typeof text === "string" ? { path, text } : null;
     render();
   }
   function file(on: boolean) {
     if (on && pointing.on) pointing.turn(false);
     filing = on;
-    if (!on) reading = null;
+    if (!on) wanted = reading = null;
     render();
   }
 
@@ -468,7 +472,10 @@ export function begin() {
       await draw();
     }
     // 要件の文なら、その要件を出す
-    const about = files.features.find(({ id }) => id === comment.file);
+    const about = files.features.find(
+      ({ id, flows }) =>
+        id === comment.file || flows.some(({ file }) => file === comment.file),
+    );
     if (first && !first.at.length && !first.state && about)
       if (featureOf(current()?.id) !== about && about.flows[0]) {
         panel.choose(about.flows[0].id);
@@ -688,7 +695,8 @@ export function begin() {
                   "Files",
                   files.paths.length
                     ? tree(files.paths, reading?.path, (path) => {
-                        if (!wide()) filing = false;
+                        // 並べると中身が細くなる幅では、一覧を閉じて見せる
+                        if (innerWidth <= 1100) filing = false;
                         void peruse(path);
                       })
                     : html`<p class="quiet">No files yet</p>`,
