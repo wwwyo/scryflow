@@ -262,7 +262,7 @@ export function begin() {
   }
   /** iframe をやめて、窓の大きさで開き直す */
   async function leave() {
-    marks.set("setting", true);
+    if (setting) marks.set("setting", true);
     const to = await touched();
     if (to) open(to);
     else {
