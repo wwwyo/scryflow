@@ -2,7 +2,7 @@
 
 [日本語](docs/README.ja.md)
 
-See every screen of your running app laid out as user flows, then point at one and say what to change. Your comments go to a file your coding agent reads. You write what the feature is for, its screens and what each element does, and the same file runs as a test. It runs only under `vite` and `vite preview`, so nothing reaches your build.
+See every screen of your running app laid out as user flows, then point at one and say what to change. Your comments go to a file your coding agent reads. You write what the feature must do in Markdown and its screens as flows, and the flows run as tests. It runs only under `vite` and `vite preview`, so nothing reaches your build.
 
 This is an early prototype, and the syntax may change.
 
@@ -26,6 +26,9 @@ Write what the feature is for in `specs/shopping.md` and its steps in `specs/sho
 # Never forget an item
 
 Get everything on the list, every time.
+
+- Adding takes only a name
+- Say why nothing was saved
 ```
 
 ```ts
@@ -39,7 +42,7 @@ const add = sf
   })
   .step("The form opens", {
     act: ({ screen }) => screen.getByRole("link", "Add").click(),
-    spec: { // what must hold on the screen after act
+    spec: { // where the screen meets a line of the Markdown
       "Adding takes only a name": ({ screen }) => screen.getByLabel("Name"),
     },
   })
@@ -67,7 +70,8 @@ Agents that read `.agents/skills` take the same link there.
 
 ## Usage
 
-- **Requirements**: the Markdown and the specs of its elements are shown to the left of the flow, and beside the app once you open a screen. Point at one to highlight its element.
+- **Requirements**: the Markdown is shown to the left of the flow, and beside the app once you open a screen. Point at a line to highlight the element whose `spec` has the same words.
+- **Files**: the folder button at the top right lists everything in `specs/`. Pick a file to read it.
 - **Tests**: press ▶ on a feature to run its flows. A step turns red when its action fails or an element with a spec is gone. Check finer details with `sf.expect` inside `act`.
 - **Branches**: `from: add.at("The form opens")` starts a flow after that step of another one. A step name that doesn’t exist is a type error.
 - **Comments**: press Comment, then a screen, an element, a requirement or a flow, and talk or type. They are kept in `.scryflow/comments.json`, which is not committed.

@@ -120,7 +120,7 @@ export interface Markdown {
 export interface StepOptions {
   /** する操作。前の step の続きから始まり、始めの step は `app.open()` で開く */
   act: (fixtures: Fixtures) => Promise<void>;
-  /** 操作した後の画面で満たす事。文から、それを満たす要素を引く。その要素が見えなければ、だめになる */
+  /** 操作した後の画面で満たす要件。Markdown と同じ文から、それを満たす要素を引く。その要素が見えなければ、だめになる */
   spec?: Record<string, (fixtures: Fixtures) => Locator>;
 }
 /** フローの中の1か所。`flow.at("step の名前")` で作る */

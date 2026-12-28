@@ -31,7 +31,7 @@ export default defineConfig({ plugins: [scryflow()] });
 
 コメントはどちらでも書ける。画面と要素のほか、Requirements では要件の文、Tests ではフローと画面の行も押せる。
 
-右上のボタンで、画面の大きさと theme を選ぶ。俯瞰にもアプリにも効く。theme で替わるのは `prefers-color-scheme` と `color-scheme` で、アプリが自分で持つ切り替えは変わらない。
+右上のフォルダのボタンで、`specs/` の中のファイルを全部並べ、選んで読める。隣のボタンで、画面の大きさと theme を選ぶ。俯瞰にもアプリにも効く。theme で替わるのは `prefers-color-scheme` と `color-scheme` で、アプリが自分で持つ切り替えは変わらない。
 
 キーは、俯瞰との行き来が Alt+V、コメントが Alt+C、左の欄が Alt+R。ツールの文字は英語。要件・フロー・画面の名前は、自分の言葉で書く。
 
@@ -45,6 +45,9 @@ export default defineConfig({ plugins: [scryflow()] });
 # 買い忘れを無くす
 
 店で、買う物を1つも忘れない。
+
+- 思い出した時に、名前だけで足せる
+- 名前が無ければ、保存せずに理由を出す
 ```
 
 ```ts
@@ -58,7 +61,7 @@ const add = sf
   })
   .step("足す画面が開く", {
     act: ({ screen }) => screen.getByRole("link", "足す").click(),
-    spec: { // act の後の画面で満たす事と、その要素
+    spec: { // Markdown の文を、この画面のどこが満たすか
       "思い出した時に、名前だけで足せる": ({ screen }) => screen.getByLabel("名前"),
     },
   })
@@ -73,7 +76,8 @@ const refuse = sf
 export const shopping = sf.spec(text, { flows: [add, refuse] });
 ```
 
-- 要件を付けた要素が見えなければ、その step が赤くなる。文を指すと、要素が青くなる
+- 紙に出るのは Markdown に書いた事だけ。`spec` に同じ文を書くと、その文を指した時に要素が青くなる
+- `spec` の要素が見えなければ、その step が赤くなる
 - `from` には、別の flow のどの step の後から始まるかを書く。無い step の名前は型で止まる
 - 名前と引数は [e2e](https://e2e.com) の `@e2e-dev/web` にそろえてある。使える物は [types/index.d.ts](../types/index.d.ts)
 - 保存領域は空の仮の物で、本人の物は変えない。cookie と API は本物なので、書き込みの通信は、▶ を押した時だけ送る

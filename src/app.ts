@@ -35,6 +35,7 @@ import {
   width,
 } from "./store.ts";
 import { wear } from "./theme.ts";
+import { sheet, tree, type Sheet } from "./tree.ts";
 import { inBar, scroll, tool } from "./ui.ts";
 import css from "./style.css?inline";
 import type { Comment, Frame, Mode, Verdict } from "./types.ts";
@@ -64,10 +65,11 @@ export function begin() {
     if (e.key === "Escape") {
       if (setting) return;
       const back = pointing.back();
-      if (!back && !overview) return;
+      if (!back && !reading && !overview) return;
       stop();
       if (back) return;
-      close();
+      if (reading) void peruse(null);
+      else close();
       return;
     }
     const zoom =
@@ -128,7 +130,7 @@ export function begin() {
   const inset = () => ({
     left: wide() && opened() ? widthOf(".side.open") + 12 : 0,
     right:
-      wide() && pointing.on && files.comments.length
+      wide() && (filing || (pointing.on && files.comments.length))
         ? widthOf(".side.right") + 12
         : 0,
   });
@@ -174,6 +176,21 @@ export function begin() {
         if (by) widen(sideWidth() + by);
       }}
     ></div>`;
+  // ---- ファイルの一覧。コメントの一覧と同じ所に出す
+  let filing = false;
+  let reading: Sheet | null = null;
+  async function peruse(path: string | null) {
+    const text = path && (await files.read(path));
+    reading = path && typeof text === "string" ? { path, text } : null;
+    render();
+  }
+  function file(on: boolean) {
+    if (on && pointing.on) pointing.turn(false);
+    filing = on;
+    if (!on) reading = null;
+    render();
+  }
+
   function fold() {
     marks.set("board", !opened());
     render();
@@ -339,6 +356,7 @@ export function begin() {
   };
   const files = new Files((fresh) => {
     render();
+    if (fresh && reading) void peruse(reading.path);
     if (overview && fresh) void draw().then(() => flow());
   });
   const pointing = new Pointing({
@@ -363,7 +381,8 @@ export function begin() {
     send: (change) => files.comment(change),
     turned: () => {
       host.toggleAttribute("data-pointing", pointing.on);
-      render();
+      if (pointing.on) file(false);
+      else render();
     },
     wheel: (e) => {
       if (overview) overview.wheel(e);
@@ -381,14 +400,16 @@ export function begin() {
     const feature = featureOf(flow);
     return feature && specOf(feature);
   };
-  /** 要素の要件を指したら、その要素を塗る */
+  /** 紙の文を指したら、同じ文を spec に書いた要素を塗る */
   let asked: string | null = null;
   async function light(text: string | null) {
     asked = text;
     const flow = current();
     const now = marks.get("now");
     const scenes = (text && flow ? wayTo(flow) : []).filter(
-      ({ id }) => overview || id === now,
+      ({ id, screen }) =>
+        (overview || id === now) &&
+        screen.needs.some((need) => need.text === text),
     );
     const seen = await Promise.all(
       scenes.map(async ({ id, screen }) => ({ frame: await get(id), screen })),
@@ -615,6 +636,8 @@ export function begin() {
     // 暗いアプリの上に明るい道具を置くと、ガラスが濁る
     host.style.colorScheme = marks.get("theme") ?? "";
     const board = opened();
+    host.toggleAttribute("data-reading", Boolean(reading));
+    host.style.setProperty("--wide", `${sideWidth()}px`);
     paint(
       html` <aside
           class="side float ${board ? "open" : ""}"
@@ -657,20 +680,39 @@ export function begin() {
               </aside>`
             : nothing
         }
-        ${settings(
-          { size: marks.get("size"), theme: marks.get("theme") },
-          (look) => void change(look),
-          (e) => {
-            // 流している画面が焦点を取っても、開いたままにする
-            if (
-              e.detail.reason === "focus-out" &&
-              shadow.activeElement?.matches(".seat")
-            )
-              e.preventDefault();
-            else setting = e.detail.value;
-          },
-          reset,
-        )}
+        ${
+          filing
+            ? html`<aside class="side right open float" aria-label="Files">
+                <h2>Files</h2>
+                ${scroll(
+                  "Files",
+                  files.paths.length
+                    ? tree(files.paths, reading?.path, (path) => {
+                        if (!wide()) filing = false;
+                        void peruse(path);
+                      })
+                    : html`<p class="quiet">No files yet</p>`,
+                )}
+              </aside>`
+            : nothing
+        }
+        ${reading ? sheet(reading, () => void peruse(null)) : nothing}
+        <div class="corner top float">
+          ${tool("folder", "Files", () => file(!filing), { pressed: filing, side: "bottom" })}${settings(
+            { size: marks.get("size"), theme: marks.get("theme") },
+            (look) => void change(look),
+            (e) => {
+              // 流している画面が焦点を取っても、開いたままにする
+              if (
+                e.detail.reason === "focus-out" &&
+                shadow.activeElement?.matches(".seat")
+              )
+                e.preventDefault();
+              else setting = e.detail.value;
+            },
+            reset,
+          )}
+        </div>
         <ui-toolbar class="modes float" aria-label="Tools">
           ${inBar(tool("comment", "Comment", () => pointing.turn(!pointing.on), { key: "⌥C", pressed: pointing.on, named: true }))}
           ${inBar(

@@ -80,9 +80,11 @@ export type Mode = "requirements" | "tests";
 export type Theme = "light" | "dark";
 export type SizeName = "phone" | "tablet" | "desktop";
 
-/** server が返す物。specs は、`*.md` か `*.flow.ts` の中身が変わると替わる */
+/** server が返す物。specs は、フォルダの中のどれかが変わると替わる */
 export interface Design {
   specs: string;
+  /** そのフォルダの中のファイル */
+  files: string[];
   comments: Comment[];
 }
 export type Reply =

@@ -51,11 +51,13 @@ test("要素の要件は、書いた順に step に付く", () => {
   expect(
     made?.flows[0]?.screens.map(({ needs }) => needs.map((x) => x.text)),
   ).toEqual([["a", "b"], ["a"]]);
-  expect(made && specOf(made)).toMatchObject({
+});
+test("紙に出すのは Markdown だけで、step の要件は混ぜない", () => {
+  const made = feature(flow("元").step("1", { act, spec: { a: element } }));
+  expect(made && specOf(made)).toEqual({
     file: "a.md",
     title: "機能",
     text: "\n\n何のためか",
-    needs: ["a", "b"],
   });
 });
 test("別のファイルの flow は、書いてあるファイルの物になる", () => {

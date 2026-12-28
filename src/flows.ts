@@ -48,20 +48,11 @@ export interface Spec {
   file: string;
   title: string;
   text: string;
-  /** 要素の要件。書いた順で、同じ文は1度だけ */
-  needs: string[];
 }
-export const specOf = ({ file, title, text, flows }: Feature): Spec => ({
+export const specOf = ({ file, title, text }: Feature): Spec => ({
   file: file.replace(/^.*\//, ""),
   title,
   text,
-  needs: [
-    ...new Set(
-      flows.flatMap(({ screens }) =>
-        screens.flatMap(({ needs }) => needs.map(({ text }) => text)),
-      ),
-    ),
-  ],
 });
 
 /** `sf.flow` で書いた物。つなぐたびに新しい物を返すので、途中の物から何本でも作れる */

@@ -325,17 +325,14 @@ kbd {
   cursor: default;
   pointer-events: auto;
 }
+.corner > ui-popover {
+  display: contents;
+}
 .corner.top {
   top: max(var(--away), env(safe-area-inset-top));
 }
 .corner.bottom {
   bottom: max(var(--away), env(safe-area-inset-bottom));
-}
-output {
-  min-width: 40px;
-  font-size: 12px;
-  font-variant-numeric: tabular-nums;
-  text-align: center;
 }
 [data-slot="toast-region"] {
   position: fixed;
@@ -519,11 +516,20 @@ output {
   left: 0;
   padding: 0 0 8px;
 }
+/* 画面の枠より大きくしない。読む時は図を拡大する */
 .spec .prose {
-  padding: 24px;
+  padding: 12px 14px;
+  font-size: 11px;
+  line-height: 1.5;
 }
-.spec .prose:has(> .needs) {
-  padding-bottom: 16px;
+.spec .prose :is(h2, h3) {
+  font-size: 12px;
+}
+.spec .prose > * + * {
+  margin-top: 8px;
+}
+.spec .prose li + li {
+  margin-top: 4px;
 }
 /* 画面を開いている間は、一覧の下に要件を出す */
 .side:has(.beside) > [data-slot="scroll-area"]:first-of-type {
@@ -859,6 +865,122 @@ button.mark > :last-child {
   height: 0;
   opacity: 0;
 }
+/* ファイルの一覧と、選んだファイル */
+.side > h2 {
+  flex: none;
+  padding: 12px 16px 4px;
+  font-weight: 600;
+}
+.side ui-tree {
+  display: block;
+  padding: 0 4px 4px;
+}
+[data-slot="tree-item"] {
+  display: block;
+  outline: none;
+}
+[data-slot="tree-label"] {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 8px 0 calc((var(--tree-level, 1) - 1) * 16px + 4px);
+  border-radius: 8px;
+  cursor: pointer;
+}
+[data-slot="tree-label"] > .icon {
+  color: var(--quiet);
+}
+[data-slot="tree-label"] > span:last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+[data-slot="tree-label"] > i {
+  flex: none;
+  width: 14px;
+}
+[data-slot="tree-label"][data-current] {
+  background: var(--fill);
+  font-weight: 600;
+}
+[data-slot="tree-item"]:focus-visible > [data-slot="tree-label"] {
+  outline: 2px solid var(--ink);
+  outline-offset: -2px;
+}
+[data-slot="tree-indicator"] {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 14px;
+  color: var(--quiet);
+  transition: rotate 0.24s var(--spring);
+}
+[data-slot="tree-indicator"] .icon {
+  width: 12px;
+  height: 12px;
+}
+[data-slot="tree-indicator"][data-expanded] {
+  rotate: 90deg;
+}
+@media (hover: hover) {
+  [data-slot="tree-label"]:not([data-current]):hover {
+    background: var(--hover);
+  }
+}
+.sheet {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  /* 左の欄を閉じている間は、題の下から出す */
+  padding: 56px calc(var(--away) * 2) 0;
+  background: var(--ground);
+  pointer-events: auto;
+}
+.side.open:not(.right) ~ .sheet {
+  padding-top: var(--away);
+  padding-left: calc(var(--wide) + var(--away) * 2);
+}
+.side.right ~ .sheet {
+  padding-right: calc(var(--side) + var(--away) * 2);
+}
+.sheet > header {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+}
+.sheet > header h2 {
+  overflow: hidden;
+  color: var(--quiet);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sheet .prose {
+  max-width: 720px;
+  padding: 16px 8px 80px;
+}
+.sheet .prose > h3:first-child {
+  font-size: 18px;
+}
+.sheet pre {
+  margin: 0;
+  padding: 16px 8px 80px;
+  font:
+    12px/1.7 ui-monospace,
+    Menlo,
+    monospace;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  tab-size: 2;
+}
+:host([data-reading]) .corner.bottom {
+  display: none;
+}
 /* 要件の文章 */
 .prose {
   padding: 0 16px 16px;
@@ -894,32 +1016,11 @@ button.mark > :last-child {
 .prose li + li {
   margin-top: 8px;
 }
-.prose .needs {
-  padding: 0;
-  list-style: none;
-}
-/* 指した時の塗りは字の外へ少し出し、間の線は字の幅にそろえる */
-.prose .needs li {
-  position: relative;
-  margin: 0 -8px;
-  padding: 8px;
-  border-radius: 8px;
-}
-.prose .needs li + li::before {
-  content: "";
-  position: absolute;
-  inset: 0 8px auto;
-  height: 1px;
-  background: var(--line);
-}
 :host([data-pointing]) .side .prose > :not(ul, ol),
 :host([data-pointing]) .side .prose li {
   cursor: crosshair;
 }
 @media (hover: hover) {
-  .prose .needs li:hover {
-    background: var(--hover);
-  }
   :host([data-pointing]) .side .prose > :not(ul, ol):hover,
   :host([data-pointing]) .side .prose li:hover {
     background: var(--blue);
@@ -1263,10 +1364,12 @@ textarea:focus-visible {
     height: 40px;
   }
   .edge,
-  .side.open ~ .corner.top,
-  .corner.bottom > :not(:last-child),
+  .side.open:not(.right, :has(~ .right)) ~ .corner.top,
   .side:not(.right):has(~ .right:not([hidden])) {
     display: none;
+  }
+  .side.side ~ .sheet.sheet {
+    padding: 56px var(--away) 0;
   }
   .side.open {
     width: calc(100vw - var(--away) * 2);

@@ -145,6 +145,24 @@ test("要件を付けた要素が消えたら、その画面が赤くなる", as
     .waitFor();
 }, 60_000);
 
+test("ファイルの一覧から、要件とフローの中身を開ける", async () => {
+  await press("Files");
+  const files = page.getByRole("tree", { name: "Files" });
+  await files.getByRole("treeitem", { name: "shopping.md" }).click();
+  const doc = page.getByRole("region", { name: "specs/shopping.md" }).first();
+  await doc.getByRole("listitem").getByText("名前だけで足せる").waitFor();
+  await Bun.write(
+    join(root, "specs/shopping.md"),
+    "# 買い忘れを無くす\n\n書き直した",
+  );
+  await doc.getByText("書き直した").waitFor();
+
+  await files.getByRole("treeitem", { name: "shopping.flow.ts" }).click();
+  await page.getByText('.flow("思い出した物を足す")').waitFor();
+  await press("Close file");
+  await press("Files");
+}, 60_000);
+
 test("要件の Markdown だけを足しても、選んで読める", async () => {
   await Bun.write(
     join(root, "specs/share.md"),

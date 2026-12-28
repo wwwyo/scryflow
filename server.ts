@@ -5,6 +5,7 @@ import {
   mkdirSync,
   readdirSync,
   readFileSync,
+  statSync,
   writeFileSync,
 } from "node:fs";
 import { join, relative } from "node:path";
@@ -102,26 +103,37 @@ export function scryflowServer(
   const kept = join(root, ".scryflow");
   const noted = join(kept, "comments.json");
 
+  /** 隠しファイルを除いた全部 */
   const files = () =>
     !existsSync(join(root, specs))
       ? []
-      : readdirSync(join(root, specs), { recursive: true, encoding: "utf8" })
-          .filter((name) => /\.(md|flow\.ts)$/.test(name))
-          .sort()
-          .map((name) => join(specs, name));
-  const version = () =>
+      : readdirSync(join(root, specs), { recursive: true, withFileTypes: true })
+          .filter((x) => x.isFile())
+          .map((x) =>
+            relative(root, join(x.parentPath, x.name)).replaceAll("\\", "/"),
+          )
+          .filter((path) => !/(^|\/)\./.test(path))
+          .sort();
+  const version = (all: string[]) =>
     stamp(
-      files()
-        .map((name) => name + readFileSync(join(root, name), "utf8"))
+      all
+        .map((path) => {
+          const { mtimeMs, size } = statSync(join(root, path));
+          return [path, mtimeMs, size].join();
+        })
         .join("\n"),
     );
   /** 読めない時も、理由を画面に出せるように script で返す */
   const specCode = () => {
-    const of = version();
+    const all = files();
+    const of = version(all);
     if (built?.of !== of)
       built = {
         of,
-        code: specScript(root, files()).catch(
+        code: specScript(
+          root,
+          all.filter((path) => /\.(md|flow\.ts)$/.test(path)),
+        ).catch(
           (e: unknown) =>
             `throw new Error(${JSON.stringify(e instanceof Error ? e.message : String(e))});`,
         ),
@@ -163,7 +175,7 @@ export function scryflowServer(
   };
 
   return async (request: Request): Promise<Response> => {
-    const { pathname, hostname } = new URL(request.url);
+    const { pathname, hostname, searchParams } = new URL(request.url);
     // 別のサイトのページから、手元のファイルを読み書きされないようにする
     if (
       !["localhost", "127.0.0.1", "[::1]"].includes(hostname) ||
@@ -181,6 +193,17 @@ export function scryflowServer(
       return new Response(await js, {
         headers: { "content-type": "text/javascript; charset=utf-8" },
       });
+    if (asked === "GET /file") {
+      const path = files().find((x) => x === searchParams.get("path"));
+      return path
+        ? new Response(readFileSync(join(root, path), "utf8"), {
+            headers: {
+              "content-type": "text/plain; charset=utf-8",
+              "cache-control": "no-store",
+            },
+          })
+        : new Response("Not Found", { status: 404 });
+    }
     if (
       request.method === "POST" &&
       request.headers.get("content-type") !== "application/json"
@@ -195,8 +218,13 @@ export function scryflowServer(
         status: 400,
       });
     }
+    const all = files();
     return Response.json(
-      { specs: version(), comments: comments() } satisfies Design,
+      {
+        specs: version(all),
+        files: all,
+        comments: comments(),
+      } satisfies Design,
       { headers: { "cache-control": "no-store" } },
     );
   };

@@ -42,8 +42,8 @@ const [TOP, BOTTOM] = [96, 72];
 const [LEAST, MOST] = [0.075, 0.6];
 /** 1列のまま見せる倍率。これより小さくなるなら折り返す */
 const ENOUGH = 0.15;
-/** 要件の紙の幅（画面での px）。長ければ広げる */
-const PAPER = [340, 460, 580];
+/** 要件の紙の幅（画面での px）。画面の枠より目立たせず、長い時だけ広げる */
+const PAPER = [240, 320];
 /** 続けて描く時間（ms） */
 const BREATH = 12;
 const SVG = "http://www.w3.org/2000/svg";
@@ -100,11 +100,7 @@ export class Overview implements Stage {
   #tools() {
     render(
       html`<ui-toolbar class="corner bottom float" aria-label="Zoom">
-        ${inBar(tool("less", "Zoom out", () => this.zoom(1 / 1.25), { key: "−" }))}<output
-          aria-label="Zoom level"
-          >${Math.round(this.#camera.pose.z * 100)}%</output
-        >
-        ${inBar(tool("more", "Zoom in", () => this.zoom(1.25), { key: "+" }))}${inBar(tool("whole", "Fit", () => this.whole(), { key: "0" }))}</ui-toolbar
+        ${inBar(tool("less", "Zoom out", () => this.zoom(1 / 1.25), { key: "−" }))}${inBar(tool("more", "Zoom in", () => this.zoom(1.25), { key: "+" }))}</ui-toolbar
       >`,
       this.corner,
     );
@@ -389,7 +385,6 @@ export class Overview implements Stage {
     const { x, y, z } = this.#camera.pose;
     this.#world.style.transform = `translate(${x}px, ${y}px) scale(${z})`;
     this.#world.style.setProperty("--z", String(z));
-    this.#tools();
     this.#lines.replaceChildren(
       ...this.#cards.flatMap((card, i) => this.#line(card, this.#cards[i - 1])),
     );

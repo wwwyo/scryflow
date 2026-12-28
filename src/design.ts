@@ -46,6 +46,8 @@ async function loaded(version: string): Promise<Feature[]> {
 export class Files {
   features: Feature[] = [];
   comments: Comment[] = [];
+  /** 要件とフローを置くフォルダの中の、全部のファイル */
+  paths: string[] = [];
   /** `*.flow.ts` が読めない理由。その間は、前に読めた物を出す */
   wrong = "";
   #specs = "";
@@ -76,10 +78,11 @@ export class Files {
       return (
         (await answer?.text()) || "Couldn’t save. Is the dev server running?"
       );
-    const { specs, comments }: Design = await answer.json();
+    const { specs, files, comments }: Design = await answer.json();
     const fresh = specs !== this.#specs;
     if (fresh) {
       this.#specs = specs;
+      this.paths = files;
       try {
         this.features = await loaded(specs);
         this.wrong = "";
@@ -92,6 +95,13 @@ export class Files {
     this.comments = comments;
     this.#changed(fresh);
     return null;
+  }
+  /** ファイルの中身。無くなっていれば null */
+  async read(path: string) {
+    const answer = await realFetch(
+      `${PATH}/file?${new URLSearchParams({ path })}`,
+    ).catch(() => null);
+    return answer?.ok ? answer.text() : null;
   }
   comment(change: CommentChange) {
     return this.#ask("comment", change);
