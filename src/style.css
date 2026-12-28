@@ -768,7 +768,8 @@ output {
   font-weight: 600;
 }
 /* 塗るのは、今いる所の1つだけにする */
-li:has(.step[aria-current]) .row.on {
+ui-collapsible[data-open]
+  > .row.on:has(+ ui-collapsible-panel .step[aria-current]) {
   background: none;
 }
 .row small {
