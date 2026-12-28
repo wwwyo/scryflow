@@ -7,7 +7,7 @@ import { shoot } from "./snapshot.ts";
 import { pretend } from "./store.ts";
 import type { Frame, Step } from "./types.ts";
 
-export type Shot = Omit<Frame, "id" | "pressed" | "needs">;
+export type Shot = Omit<Frame, "id" | "pressed" | "notes">;
 /** iframe に付けて、中に渡す物。ページを移っても残る */
 export interface Job extends Rules {
   local: Map<string, string>;

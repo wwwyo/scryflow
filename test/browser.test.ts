@@ -50,33 +50,37 @@ const SLOW = { timeout: 10_000 };
 const press = (name: string) =>
   page.getByRole("button", { name, exact: true }).click();
 
-test("フローの要件を、俯瞰では左の紙に、画面を開いたら左の欄に出す", async () => {
+test("spec のフローを全部並べ、仕様と note を画面の周りと左の欄に出す", async () => {
   await page.goto(server.resolvedUrls?.local[0] ?? "");
   await press("Overview");
-  const need = page.locator(".spec").getByText("名前だけで足せる");
-  await need.first().waitFor();
+  await page.locator(".spec").getByText("売り場で片手で使う").waitFor();
   expect(await page.getByText("shopping.md").count()).toBe(1);
 
-  await expect.poll(() => page.locator(".stage iframe").count(), SLOW).toBe(3);
+  await expect.poll(() => page.locator(".stage iframe").count(), SLOW).toBe(5);
   // 狭い窓でも、紙は画面の枠の7割までにする
   const wide = async (what: string) =>
     (await page.locator(what).first().boundingBox())?.width ?? 0;
   expect(await wide(".spec")).toBeLessThanOrEqual(
     (await wide(".stage")) * 0.7 + 1,
   );
-  // 画面の要件は、その画面の下に出す
+  // 要素の付いた仕様は、画面の横に置く。文だけの note は下に置く
   await page
-    .locator(".needs")
+    .locator(".card > :is(.left, .right) .must")
     .getByText("開いたら、名前の欄だけが出る")
     .waitFor();
-  // 直接書いた spec も名前で出て、押すと広がる。閉じると俯瞰に戻る
-  await press("Open 足し方");
-  const wideOpen = page.getByRole("region", { name: "足し方" }).first();
-  await wideOpen.getByText("名前だけで足せる").waitFor();
+  const foot = page.locator(".foot .note");
+  await foot.getByText("名前だけで足せる").waitFor();
+  await foot.getByRole("heading", { name: "足し方" }).waitFor();
+  // 要件の紙は、押すと広がる。閉じると俯瞰に戻る
+  await press("Open shopping.md");
+  const wideOpen = page
+    .getByRole("region", { name: "specs/shopping.md" })
+    .first();
+  await wideOpen.getByText("買う物を1つも忘れない").waitFor();
   await page.keyboard.press("Escape");
   await wideOpen.waitFor({ state: "detached" });
   // 広げたままアプリに戻っても、文書は残らない
-  await press("Open 足し方");
+  await press("Open shopping.md");
   await wideOpen.waitFor();
   await press("Back to app");
   await wideOpen.waitFor({ state: "detached" });
@@ -85,7 +89,7 @@ test("フローの要件を、俯瞰では左の紙に、画面を開いたら�
   await press("Open 一覧に足した物が出る");
   await page
     .getByRole("region", { name: "Spec" })
-    .getByText("名前だけで足せる")
+    .getByText("足した物がすぐ一覧に出る")
     .waitFor();
 }, 60_000);
 

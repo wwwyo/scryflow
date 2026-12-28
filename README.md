@@ -2,7 +2,7 @@
 
 [日本語](docs/README.ja.md)
 
-See every screen of your running app laid out as user flows, then point at one and say what to change. Your comments go to a file your coding agent reads. You write user flows with what each flow and screen must do, and the flows run as tests. It runs only under `vite` and `vite preview`, so nothing reaches your build.
+See every screen of your running app laid out as user flows, then point at one and say what to change. Your comments go to a file your coding agent reads. You write user flows with what each screen must do, and the flows run as tests. It runs only under `vite` and `vite preview`, so nothing reaches your build.
 
 This is an early prototype, and the syntax may change.
 
@@ -27,17 +27,18 @@ import { sf } from "scryflow";
 import text from "./shopping.md"; // what the feature is for
 
 const add = sf
-  .flow("Add an item", { spec: "Adding takes only a name" }) // for the whole flow
+  .flow("Add an item", { note: "Used one-handed, in the shop" })
   .step("The list opens", {
     act: ({ app }) => app.open("/"),
   })
   .step("The form opens", {
     act: ({ screen }) => screen.getByRole("link", "Add").click(),
-    spec: { // for this screen, checked against the element
+    expect: { // what this screen must do, checked by the test
       "Only the name is asked": ({ screen }) => screen.getByLabel("Name"),
     },
+    note: "The price is left out on purpose", // anything else worth knowing
   })
-  .todo("Items are sorted by aisle"); // not built yet
+  .todo("Items are sorted by aisle", { expect: "Each shop has its own order" }); // not built yet
 
 const refuse = sf
   .flow("Refuse an empty name", { from: add.at("The form opens") })
@@ -61,10 +62,12 @@ Agents that read `.agents/skills` take the same link there.
 
 ## Usage
 
-- **Specs**: put them on a flow, a step or a todo, as many as you like: `spec: ["A sentence", details, { "Shown at once": ({ screen }) => screen.getByText("Milk") }]`. `details` is an imported Markdown file, and `{ name: "Sorting", text: "…" }` gives a text its own named sheet. A step’s specs appear under its screen, and the rest on sheets to the left of the flow. Click a sheet to read it full screen. Point at one with an element to highlight it.
+- **Specs**: `expect` says what a screen must do. Return an element to check that it is visible, or use `sf.expect` for anything else. A plain sentence is shown but not checked.
+- **Notes**: `note` says anything else, on a flow or a screen: a sentence, `{ name, text }`, an imported Markdown file, or `{ "text": ({ screen }) => element }` to put it on an element. Take an array for several.
+- **Overview**: all flows of a feature at once. Specs and notes sit around the screen, next to their element. Pick a flow on the left to zoom in, and click a document to read it full screen.
 - **Features**: `sf.spec(text, { flows })` takes Markdown or a string, and a file can have several.
 - **Files**: the folder button at the top right lists every `*.flow.ts` and the Markdown it imports. Pick a file to read it.
-- **Tests**: press ▶ on a feature to run its flows. A step turns red when its action fails or an element with a spec is gone. Check finer details with `sf.expect` inside `act`.
+- **Tests**: press ▶ on a feature to run its flows. A step turns red when its action fails or a spec does not hold. Checks inside `act` run too, but are not shown.
 - **Branches**: `from: add.at("The form opens")` starts a flow after that step of another one. A step name that doesn’t exist is a type error.
 - **Comments**: press Comment, then a screen, an element, a requirement or a flow, and talk or type. They are kept in `.scryflow/comments.json`, which is not committed.
 - **Screen size and theme**: the button at the top right sets both, for the overview and the app. The theme changes `prefers-color-scheme` and `color-scheme`, not a switch of your own.

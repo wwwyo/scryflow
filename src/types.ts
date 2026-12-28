@@ -1,5 +1,5 @@
 import type { snapshot } from "rrweb-snapshot";
-import type { Fixtures, Locator } from "../types/index.d.ts";
+import type { Check, Fixtures } from "../types/index.d.ts";
 import type { Grid } from "./grid.ts";
 
 export type { Fixtures } from "../types/index.d.ts";
@@ -28,21 +28,23 @@ export type Step = { at: Path; label: string } & (
   | { kind: "history"; by: number }
 );
 
-/** 要件1つ */
-export interface Need {
+/** 画面かフローに書いた事1つ */
+export interface Note {
   text: string;
   /** 付けた名前 */
   name?: string;
   /** import した Markdown なら、その場所 */
   path?: string;
-  /** 画面の中の、それを満たす要素 */
-  element?: (fixtures: Fixtures) => Locator;
+  /** 仕様か。違えば、ただの note */
+  must: boolean;
+  /** 仕様の確かめ方か、note を付ける要素 */
+  check?: Check;
 }
 /** 画面1つ。act が null なら、まだ無い画面 */
 export interface Screen {
   title: string;
   act: ((fixtures: Fixtures) => Promise<void>) | null;
-  needs: Need[];
+  notes: Note[];
 }
 /** ユーザーフロー1つ */
 export interface Flow {
@@ -56,7 +58,7 @@ export interface Flow {
   path: string[];
   /** 分けた元と、そのいくつ目の画面の後か */
   from: { flow: Flow; after: number } | null;
-  needs: Need[];
+  notes: Note[];
   screens: Screen[];
 }
 /** 機能1つ。`sf.spec` 1つ */
@@ -129,6 +131,8 @@ export interface Take {
   scroll: { at: Path; x: number; y: number }[];
 }
 
+/** 画面の中の所（px） */
+export type Box = Readonly<Record<"x" | "y" | "width" | "height", number>>;
 /** 流して写した画面1つ */
 export interface Frame extends Take {
   id: string;
@@ -141,8 +145,8 @@ export interface Frame extends Take {
   html: Html;
   /** 前の画面で操作した所 */
   pressed: Path[];
-  /** 要件が付いた要素の場所。画面の needs と同じ順で、見つからなければ null */
-  needs: (Path | null)[];
+  /** note が付いた要素。画面の notes と同じ順で、見つからなければ null */
+  notes: ({ at: Path; box: Box } | null)[];
 }
 
 /** 画面の中の要素1つ */

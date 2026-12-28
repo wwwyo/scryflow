@@ -1,12 +1,12 @@
-// フロー1本の画面を、順に右へ並べる。入らなければ次の段へ折り返す。
+// 機能1つのフローを全部並べる。フロー1本が1段で、画面は順に右へ並べる。
 import { html, nothing, render } from "lit";
-import type { Board, Tile } from "./board.ts";
+import type { Board, Row, Tag, Tile } from "./board.ts";
 import { Camera } from "./camera.ts";
 import { el, find, hitIn, sleep, spotOf, textOf, within } from "./dom.ts";
 import { show } from "./snapshot.ts";
 import type { Hit, Stage } from "./pointing.ts";
 import type { Paper } from "./flows.ts";
-import { papers, prose } from "./spec.ts";
+import { noteOf, sheetOf } from "./spec.ts";
 import { button, inBar, tool } from "./ui.ts";
 import type { Frame, Spot } from "./types.ts";
 
@@ -16,6 +16,31 @@ interface Card extends Tile {
   y: number;
   /** 中身を出し終えた記録 */ shown?: string;
   /** 前の画面の中の、押した所 */ source: DOMRect[];
+  from?: Card;
+  tags: Placed[];
+  /** 左の枠との間のうち、この枠の note に使う幅（図の中での px） */ lead: number;
+}
+/** 置いた note */
+interface Placed {
+  tag: Tag;
+  root: HTMLElement;
+  /** 要素に付けた物は、近い側の横に置く。画面そのものに付けた物は下に並べる */
+  side: "left" | "right" | "foot";
+  /** 枠の上からの高さ（図の中での px） */
+  top: number;
+}
+/** フロー1本の段 */
+interface Line extends Omit<Row, "tiles"> {
+  cards: Card[];
+  head: HTMLElement;
+  /** 段の左に置く、要件の紙とフローの note */
+  stack: HTMLElement;
+  /** 紙の大きさ（画面での px）と、縮める割合。無ければ、この段に要件が無い */
+  paper?: { w: number; h: number; scale: number };
+  /** 枠の下にはみ出す note の高さ（画面での px） */
+  foot: number;
+  /** 段の、紙から終わりまで */
+  box: DOMRect;
 }
 export interface Actions {
   open(frame: Frame): void;
@@ -25,27 +50,29 @@ export interface Actions {
   live(): { page: string; scroll: Frame["scroll"] };
   /** 広げた紙を読む */
   read(page: Paper): void;
-  /** 枠の下の文を指した */
+  /** note を指した */
   mark(spots: (Spot & { state: string })[]): void;
   /** 本物の画面を出す所 */
   place(): DOMRect;
   /** 左と右の欄の幅。隠れない所に図を出す */
   inset(): { left: number; right: number };
 }
-/** 枠と枠の間（画面での px） */
-const GAP = { x: 52, y: 56 };
-/** 枠の下の要件の高さ（画面での px）。これより長い時は、測って空ける */
-const FOOT = 96;
+/** 枠と枠の間と、段と段の間（画面での px）。段の間には、次の段の名前が入る */
+const GAP = { x: 52, y: 88 };
 /** 枠の上の見出しの高さ（画面での px） */
 const HEAD = 28;
 /** 上と下の道具に隠れない所（画面での px） */
 const [TOP, BOTTOM] = [96, 72];
-/** 図を全部見せる時の倍率。小さい方は、何の画面かが分かる所で止める */
-const [LEAST, MOST] = [0.075, 0.6];
-/** 1列のまま見せる倍率。これより小さくなるなら折り返す */
-const ENOUGH = 0.15;
+/** 図を全部見せる時の、いちばん大きい倍率 */
+const MOST = 0.6;
+/** 図を全部見せる時の、枠の長い辺（画面での px）。何の画面かが分かる所で止め、入らない分は動かして見る */
+const LEAST = 110;
+/** note と紙を縮めずに出す、枠の長い辺（画面での px） */
+const FULL = 300;
 /** 要件の紙の幅（画面での px）。画面の枠より目立たせず、長い時だけ広げる */
 const PAPER = [200, 280];
+/** 枠の横に置く note の幅と、枠との間（画面での px） */
+const [SIDE, NEAR] = [148, 14];
 /** 広げた紙の、文章の幅（画面での px）。style.css の .sheet .prose と同じ */
 const READ = 720;
 /** 続けて描く時間（ms） */
@@ -62,17 +89,16 @@ export class Overview implements Stage {
   readonly #camera: Camera;
   readonly #act: Actions;
   #cards: Card[] = [];
-  readonly #title = el("h2", { className: "title" });
+  #rows: Line[] = [];
+  /** 全部を見せた時の、図の位置 */
+  #seen = "";
+  /** note の、図の中での倍率 */
+  #k = 1;
   #now: string | null = null;
-  /** 要件の紙。全部見せた時に読める大きさにする */
-  readonly #spec = el("section", { className: "spec" });
-  /** 紙の大きさ（画面での px）と、縮める割合。無ければ、この機能に要件が無い */
-  #paper?: { w: number; h: number; scale: number };
   #filling = 0;
 
   constructor(act: Actions) {
     this.#act = act;
-    this.#world.append(this.#title);
     this.#lines.classList.add("lines");
     this.#rings.classList.add("lines");
     this.root.append(this.#lines, this.#world, this.#rings);
@@ -114,60 +140,87 @@ export class Overview implements Stage {
     return this.root.clientWidth > 760;
   }
   /** 紙が縦に収まる幅を選ぶ。それでも長ければ、読める所まで縮めて下へはみ出す */
-  #measure() {
-    if (!this.#spec.isConnected) {
-      this.#paper = undefined;
-      return;
-    }
+  #measure(row: Line) {
+    row.paper = undefined;
+    if (!row.spec && !row.notes.length) return;
     const tall = this.root.clientHeight - TOP - BOTTOM;
     const widths = this.#wide ? PAPER : [this.root.clientWidth - 72];
     for (const w of widths) {
-      this.#spec.style.width = `${w}px`;
-      const h = this.#spec.offsetHeight;
+      row.stack.style.width = `${w}px`;
+      const h = row.stack.offsetHeight;
       const scale = this.#wide ? Math.min(1, Math.max(0.8, tall / h)) : 1;
-      this.#paper = { w: w * scale, h: h * scale, scale };
+      row.paper = { w: w * scale, h: h * scale, scale };
       if (h <= tall) return;
     }
   }
-  /** 紙を画面の上に積んだ時の、紙の分の高さ */
-  #top = 0;
-  /** 図の倍率が z の時に紙を縮める割合。画面が主役なので、枠の幅の7割と、枠の高さに収める。長い時も、読める所で止める */
-  #shrink(z: number) {
-    if (!this.#paper || !this.#wide || !this.#cards.length) return 1;
-    const sizes = this.#cards.map(({ size }) => size);
-    const side = Math.max(...sizes.flatMap(({ w, h }) => [w, h])) * z * 0.7;
-    const tall = Math.max(...sizes.map(({ h }) => h)) * z;
-    return Math.min(
-      1,
-      Math.max(0.7, Math.min(side / this.#paper.w, tall / this.#paper.h)),
-    );
+  /** いちばん大きい枠 */
+  get #cell() {
+    return {
+      w: Math.max(1, ...this.#cards.map(({ size }) => size.w)),
+      h: Math.max(1, ...this.#cards.map(({ size }) => size.h)),
+    };
   }
-  draw({ title, tiles, now, pages }: Board) {
-    if (pages.length) {
-      render(
-        papers(pages, (page, node) => void this.#spread(page, node)),
-        this.#spec,
-      );
-      this.#world.append(this.#spec);
-    } else this.#spec.remove();
-    this.#title.textContent = tiles.length ? title : "";
+  /** 図の倍率が z の時の、note と紙の倍率。枠が小さい時は一緒に縮め、近づいて読む */
+  #scale(z: number) {
+    const { w, h } = this.#cell;
+    return this.#cards.length ? Math.min(1, (Math.max(w, h) * z) / FULL) : 1;
+  }
+  #sheet({ paper }: Line, z: number) {
+    if (!paper) return { w: 0, h: 0, k: 1 };
+    const k = this.#wide ? this.#scale(z) : 1;
+    return { w: paper.w * k, h: paper.h * k, k: k * paper.scale };
+  }
+  draw({ rows, now }: Board) {
     this.#now = now;
     // iframe は動かすと中身が消えるので、残る枠は置いたままにする
     const old = new Map(this.#cards.map((card) => [card.id, card]));
-    this.#cards = tiles.map((tile) => {
-      const kept = old.get(tile.id);
-      const card = Object.assign(
-        kept ?? { root: el("section"), x: 0, y: 0 },
-        { source: [] },
-        tile,
+    const lines = new Map(this.#rows.map((row) => [row.id, row]));
+    const made = new Map<string, Card>();
+    this.#rows = rows.map(({ tiles, ...row }) => {
+      const kept = lines.get(row.id);
+      lines.delete(row.id);
+      const line: Line = {
+        head: el("h2", { className: "title" }),
+        stack: el("section", { className: "spec" }),
+        foot: 0,
+        box: new DOMRect(),
+        ...kept,
+        ...row,
+        cards: tiles.map((tile) => {
+          const had = old.get(tile.id);
+          old.delete(tile.id);
+          const card = Object.assign(
+            had ?? { root: el("section"), x: 0, y: 0, lead: 0, tags: [] },
+            { source: [], from: made.get(tile.before ?? "") },
+            tile,
+          );
+          made.set(tile.id, card);
+          this.#dress(card);
+          if (!had) this.#world.append(card.root);
+          return card;
+        }),
+      };
+      line.head.textContent = tiles.length ? row.title : "";
+      const open = (page: Paper, node: Element) =>
+        void this.#spread(page, node);
+      render(
+        html`${row.spec ? sheetOf(row.spec, open) : nothing}${row.notes.map((note) => noteOf({ note, at: row.title }, { open }))}`,
+        line.stack,
       );
-      old.delete(tile.id);
-      this.#dress(card);
-      if (!kept) this.#world.append(card.root);
-      return card;
+      if (!kept) this.#world.append(line.head, line.stack);
+      return line;
     });
     for (const { root } of old.values()) root.remove();
+    for (const { head, stack } of lines.values()) {
+      head.remove();
+      stack.remove();
+    }
+    this.#cards = this.#rows.flatMap(({ cards }) => cards);
+    const { x, y, z } = this.#camera.pose;
+    const still = this.#seen === [x, y, z].join();
     this.#place();
+    // 全部を見せたまま動かしていなければ、note が増えても全部を見せる
+    if (still) this.whole();
     this.#moved();
     void this.#fill();
   }
@@ -202,8 +255,8 @@ export class Overview implements Stage {
   }
   /** 押した所を、今出ている枠の中で探す */
   #aim() {
-    for (const [i, card] of this.#cards.entries()) {
-      const from = this.#cards[i - 1];
+    for (const card of this.#cards) {
+      const { from } = card;
       const doc = from
         ? from.root.querySelector("iframe")?.contentDocument
         : null;
@@ -273,19 +326,16 @@ export class Overview implements Stage {
   whole(now = false) {
     this.#before = undefined;
     this.#place();
-    if (!this.#cards.length && !this.#paper) return;
-    const { w } = this.#camera.size;
-    const h = this.#camera.size.h - this.#top;
+    const { w, h } = this.#camera.size;
+    if (!w) return;
     const { clientHeight } = this.root;
     const { left, width } = this.#room();
-    const z = this.#cards.length
-      ? Math.max(LEAST, Math.min(MOST, this.#fit(w, h, width)))
-      : 1;
+    const z = this.#cards.length ? this.#fit(w, h, width) : 1;
     // 入り切らない時は、今の画面が見える所を出す
     const live = this.#cards.find(({ id }) => id === this.#now);
     const [free, tall] = [
       clientHeight - h * z,
-      live ? clientHeight / 2 - (live.y + live.size.h / 2) * z : 0,
+      live ? clientHeight / 2 - (live.y + live.size.h / 2) * z : TOP,
     ];
     const pose = {
       x: Math.max(left + 24, left + (width - w * z) / 2),
@@ -295,7 +345,8 @@ export class Overview implements Stage {
           : Math.min(TOP, Math.max(clientHeight - BOTTOM - h * z, tall)),
       z,
     };
-    if (this.#paper && !this.#wide) Object.assign(pose, { x: 36, y: TOP });
+    if (!this.#wide) Object.assign(pose, { x: 36, y: TOP });
+    this.#seen = [pose.x, pose.y, pose.z].join();
     if (now) this.#camera.set(pose);
     else void this.#camera.glide(pose);
   }
@@ -303,16 +354,37 @@ export class Overview implements Stage {
     const { left, right } = this.#act.inset();
     return { left, width: this.root.clientWidth - left - right };
   }
-  /** 欄の出し入れで並びが変わらないよう、並べ方は左の欄がある時の幅で決める */
+  /** 全部入る倍率。欄の出し入れで並びが変わらないよう、並べ方は左の欄がある時の幅で決める */
   #fit(
     w: number,
     h: number,
-    width = this.root.clientWidth - (this.root.clientWidth > 760 ? 316 : 0),
+    width = this.root.clientWidth - (this.#wide ? 316 : 0),
   ) {
+    const cell = this.#cell;
     return Math.min(
-      (width - 72) / w,
-      (this.root.clientHeight - TOP - BOTTOM) / h,
+      MOST,
+      Math.max(
+        LEAST / Math.max(cell.w, cell.h),
+        Math.min(
+          (width - 72) / w,
+          // 狭い窓では、縦に動かして見る
+          this.#wide
+            ? (this.root.clientHeight - TOP - BOTTOM) / h
+            : Number.POSITIVE_INFINITY,
+        ),
+      ),
     );
+  }
+  /** 段1つを、欄の間に大きく出す */
+  #across({ box }: Line) {
+    const { left, width } = this.#room();
+    const tall = this.root.clientHeight - TOP - BOTTOM;
+    const z = Math.min(MOST, (width - 72) / box.width, tall / box.height);
+    return {
+      x: left + (width - box.width * z) / 2 - box.x * z,
+      y: TOP + (tall - box.height * z) / 2 - box.y * z,
+      z,
+    };
   }
   #centered({ size, x, y }: Card) {
     const { left, width } = this.#room();
@@ -327,91 +399,145 @@ export class Overview implements Stage {
     };
   }
 
-  #foot = 0;
-  /** 1列に並べ、小さくなり過ぎる時だけ、いちばん大きく見える所で折り返す */
-  #best() {
-    let best = { z: 0, columns: 1 };
-    for (let columns = this.#cards.length; columns > 0; columns--) {
-      // 見出しと線は画面での大きさが変わらないので、間は倍率から決める
-      let z = 0.2;
-      for (let i = 0; i < 6; i++) {
-        const { w, h } = this.#arrange(columns, z);
-        // 全部入らない時は、横だけ入れて縦に動かして見る
-        z = Math.min(
-          MOST,
-          Math.max(this.#fit(w, h), Math.min(LEAST, this.#fit(w, 0))),
-        );
-      }
-      if (z > best.z) best = { z, columns };
-      if (best.z >= ENOUGH) break;
-    }
-    return { ...best, z: best.z || 1 };
-  }
   #place() {
-    this.#measure();
-    this.#foot = this.#cards.some(({ needs }) => needs.length) ? FOOT : 0;
-    let best = this.#best();
-    const long = Math.max(
-      0,
-      ...this.#cards.map(({ root, size }) => {
-        const needs = root.querySelector<HTMLElement>(".needs");
-        if (!needs) return 0;
-        needs.style.width = `${size.w * best.z}px`;
-        const { offsetHeight } = needs;
-        needs.style.width = "";
-        return offsetHeight + 24;
-      }),
-    );
-    if (long > this.#foot) {
-      this.#foot = long;
-      best = this.#best();
+    for (const row of this.#rows) this.#measure(row);
+    let z = 0.2;
+    // 間と文字は画面での大きさが変わらないので、倍率と交互に決める
+    for (let i = 0; i < 8; i++) {
+      if (i % 4 === 0) this.#feet(z);
+      const { w, h } = this.#arrange(z);
+      z = this.#cards.length ? this.#fit(w, h) : 1;
     }
-    const { z } = best;
-    const { w, h, top } = this.#arrange(best.columns, z);
-    this.#top = top;
-    this.#camera.size = { w, h: h + top };
-    this.#spec.style.scale = String(
-      ((this.#paper?.scale ?? 1) * this.#shrink(z)) / z,
-    );
-    const [first] = this.#cards;
-    this.#title.style.translate = `${first?.x ?? 0}px ${first?.y ?? 0}px`;
+    this.#feet(z);
+    this.#camera.size = this.#arrange(z);
+    this.#k = this.#scale(z) / z;
+    this.#world.style.setProperty("--k", String(this.#k));
     for (const { root, x, y } of this.#cards)
       root.style.translate = `${x}px ${y}px`;
+    for (const { root, top, side } of this.#cards.flatMap(({ tags }) => tags))
+      root.style.top = side === "foot" ? "" : `${top}px`;
   }
-  #arrange(columns: number, z: number) {
-    const cell = {
-      w: Math.max(1, ...this.#cards.map(({ size }) => size.w)),
-      h: Math.max(1, ...this.#cards.map(({ size }) => size.h)),
-    };
-    const foot = this.#foot;
-    const [stepX, stepY] = [cell.w + GAP.x / z, cell.h + (GAP.y + foot) / z];
-    // 紙は画面での大きさで決めるので、図の中の大きさは倍率で割る
-    const k = this.#shrink(z);
-    const [w, h] = [(this.#paper?.w ?? 0) * k, (this.#paper?.h ?? 0) * k];
-    const left = w && this.#wide ? (w + GAP.x) / z : 0;
-    const top = h && !this.#wide ? (h + GAP.y + HEAD) / z : 0;
-    for (const [i, card] of this.#cards.entries())
-      Object.assign(card, {
-        x: left + (i % columns) * stepX,
-        y: top + Math.floor(i / columns) * stepY,
-      });
-    const rows = Math.ceil(this.#cards.length / columns);
-    const tall = this.root.clientHeight - TOP - BOTTOM;
-    return {
-      w: left + (Math.min(columns, this.#cards.length) - 1) * stepX + cell.w,
-      // 縦に積む時は、下へ動かして見る
-      h: Math.max(
-        (rows - 1) * stepY + cell.h + foot / z,
-        this.#wide ? Math.min(h, tall) / z : 0,
-      ),
-      // 狭い窓で、画面の上に積んだ紙の高さ
-      top,
-    };
+  /** note を置く側と高さを決め、枠の下にはみ出す分を段ごとに測る */
+  #feet(z: number) {
+    for (const row of this.#rows)
+      row.foot = Math.max(0, ...row.cards.map((card) => this.#pin(card, z)));
+  }
+  #pin({ root, size, tags }: Card, z: number) {
+    const k = this.#scale(z);
+    const foot = root.querySelector<HTMLElement>(".foot");
+    for (const each of tags) {
+      const box = each.tag.on?.box;
+      const right = box ? size.w - box.x - box.width : 0;
+      each.side = !box
+        ? "foot"
+        : box.x < right - size.w * 0.1
+          ? "left"
+          : "right";
+      each.root.classList.toggle("left", each.side === "left");
+      each.root.classList.toggle("right", each.side === "right");
+      if (each.side === "foot") foot?.append(each.root);
+      else if (each.root.parentNode === foot) root.append(each.root);
+    }
+    let low = 0;
+    for (const side of ["left", "right"] as const) {
+      const middle = ({ tag: { on } }: Placed) =>
+        on
+          ? Math.min(size.h, Math.max(0, on.box.y + on.box.height / 2)) * z
+          : size.h * z;
+      let next = 0;
+      for (const each of tags
+        .filter((x) => x.side === side)
+        .sort((a, b) => middle(a) - middle(b))) {
+        const top = Math.max(next, middle(each) - 14 * k);
+        each.top = top / z;
+        next = top + (each.root.offsetHeight + 6) * k;
+      }
+      low = Math.max(low, next - size.h * z);
+    }
+    if (!foot?.childElementCount) return low;
+    foot.style.width = `${(size.w * z) / k}px`;
+    low = Math.max(low, (foot.offsetHeight + 8) * k);
+    foot.style.width = "";
+    return low;
+  }
+  /** 図の倍率が z の時の置き場所。紙と間は画面での大きさで決めるので、図の中では倍率で割る */
+  #arrange(z: number) {
+    const [cell, wide] = [this.#cell, this.#wide];
+    const [gapX, gapY] = [GAP.x / z, GAP.y / z];
+    const sheets = this.#rows.map((row) => this.#sheet(row, z));
+    // 始めの画面から始まる段の紙は、左の1列にそろえる
+    const side = Math.max(
+      ...sheets.map(({ w }, i) => (this.#rows[i]?.column ? 0 : w / z)),
+    );
+    const left = side && wide ? side + gapX : 0;
+    // 隣の枠との間は、どちらかの段に横の note がある所だけ広げる
+    const spare = (column: number, to: "left" | "right") =>
+      this.#rows.some((row) =>
+        row.cards[column - row.column]?.tags.some((x) => x.side === to),
+      )
+        ? ((SIDE + NEAR) * this.#scale(z)) / z
+        : 0;
+    const count = Math.max(
+      ...this.#rows.map((row) => row.column + row.cards.length),
+    );
+    const at: number[] = [];
+    for (let i = 0; i <= count; i++)
+      at.push(
+        (at[i - 1] ?? left - cell.w - gapX) +
+          cell.w +
+          gapX +
+          (i ? spare(i - 1, "right") : 0) +
+          spare(i, "left"),
+      );
+    let [y, right, low, end] = [0, 0, 0, 0];
+    for (const [i, row] of this.#rows.entries()) {
+      const sheet = sheets[i] ?? { w: 0, h: 0, k: 1 };
+      const [w, h] = [sheet.w / z, sheet.h / z];
+      const x = at[row.column] ?? left;
+      const lead = spare(row.column, "left");
+      if (w && !row.column) y = Math.max(y, low);
+      const from = wide && w ? x - lead - gapX - w : wide ? x : 0;
+      row.stack.style.translate = `${from}px ${y}px`;
+      row.stack.style.scale = String(sheet.k / z);
+      const top = y;
+      if (w && !wide) y += h + (row.cards.length ? gapY : 0);
+      row.head.style.translate = `${x}px ${y}px`;
+      for (const [n, card] of row.cards.entries())
+        Object.assign(card, {
+          x: at[row.column + n],
+          y,
+          lead: spare(row.column + n, "left"),
+        });
+      const last = row.cards.at(-1);
+      const edge = last
+        ? last.x + cell.w + spare(row.column + row.cards.length - 1, "right")
+        : from + w;
+      right = Math.max(right, edge);
+      // 左の列の紙は、紙の無い段の横まで伸びてよい
+      if (w && wide && !row.column) low = y + h + gapY / 2;
+      const tall = Math.max(
+        row.cards.length ? cell.h + row.foot / z : 0,
+        w && wide && row.column ? h : 0,
+      );
+      // 段だけを見る時は、機能の要件の紙を外す
+      const start = row.spec && last ? x - lead : from;
+      row.box = new DOMRect(
+        start,
+        top,
+        edge - start,
+        Math.max(y + tall, wide ? top + h : 0) - top,
+      );
+      end = y + tall;
+      y = end + gapY;
+    }
+    const page = (this.root.clientHeight - TOP - BOTTOM) / z;
+    // 長い紙に合わせて画面を小さくせず、紙は下へ動かして読む
+    return { w: right, h: Math.max(end, Math.min(low - gapY / 2, page)) };
   }
 
   /** 枠の見出しと道具を、今の中身に合わせる */
   #dress(card: Card) {
-    const { root, id, size, frame, label, todo, wrong, needs } = card;
+    const { root, id, size, frame, label, todo, wrong, notes } = card;
     const act = this.#act;
     root.className = [
       "card",
@@ -436,24 +562,31 @@ export class Overview implements Stage {
         else act.bare();
       }),
     );
-    if (needs.length) {
-      const list = el("ul", { className: "needs" });
+    const seats = notes.map(() => el("div"));
+    card.tags = notes.map((tag, i) => {
       render(
-        needs.map(
-          ({ name, text, at }) =>
-            html`<li
-              class="prose"
-              @pointerenter=${() =>
-                act.mark(at ? [{ page: "", at, label: text, state: id }] : [])}
-              @pointerleave=${() => act.mark([])}
-            >
-              ${name ? html`<h3>${name}</h3>` : nothing}${prose(text)}
-            </li>`,
+        noteOf(
+          { note: tag, at: label },
+          {
+            open: (page, node) => void this.#spread(page, node),
+            mark: (here) =>
+              act.mark(
+                here && tag.on
+                  ? [{ page: "", at: tag.on.at, label: tag.text, state: id }]
+                  : [],
+              ),
+          },
         ),
-        list,
+        seats[i] as HTMLElement,
       );
-      root.append(list);
-    }
+      return {
+        tag,
+        root: seats[i] as HTMLElement,
+        side: "foot",
+        top: 0,
+      };
+    });
+    if (notes.length) root.append(el("div", { className: "foot" }, ...seats));
     if (wrong) root.append(el("p", { className: "why tag" }, wrong));
   }
 
@@ -462,14 +595,17 @@ export class Overview implements Stage {
     this.#world.style.transform = `translate(${x}px, ${y}px) scale(${z})`;
     this.#world.style.setProperty("--z", String(z));
     this.#lines.replaceChildren(
-      ...this.#cards.flatMap((card, i) => this.#line(card, this.#cards[i - 1])),
+      ...this.#cards.flatMap((card) => this.#line(card)),
     );
     this.#rings.replaceChildren(
-      ...this.#cards.flatMap((card, i) => this.#ring(card, this.#cards[i - 1])),
+      ...this.#cards.flatMap((card) => [
+        ...this.#ring(card),
+        ...this.#ties(card),
+      ]),
     );
   }
   /** 押した所の高さから次の画面へ、角を丸めた線を引く */
-  #line({ size, todo, x, y, source }: Card, from?: Card): SVGElement[] {
+  #line({ size, todo, x, y, source, from, lead }: Card): SVGElement[] {
     if (!from) return [];
     const { pose } = this.#camera;
     const at = (px: number, py: number): Point => [
@@ -485,30 +621,46 @@ export class Overview implements Stage {
           ? Math.min(from.size.h, Math.max(0, (last.top + last.bottom) / 2))
           : from.size.h / 2),
     );
-    const lane = bx - 24;
+    const lane = bx - 24 - lead * pose.z;
     const end: Point[] = [
       [lane, by],
       [bx - 7, by],
     ];
-    // 折り返す時は、段の間を通って左へ戻る
-    const between = at(0, y)[1] - GAP.y + 10;
-    const way: Point[] =
-      lane > ax
-        ? [[ax, ay], [lane, ay], ...end]
-        : [
-            [ax, ay],
-            [ax + 16, ay],
-            [ax + 16, between],
-            [lane, between],
-            ...end,
-          ];
+    const way: Point[] = [[ax, ay], [lane, ay], ...end];
     return [
       draw("path", { class: `line${todo ? " dashed" : ""}`, d: rounded(way) }),
       draw("path", { class: "tip", d: `M${bx - 1},${by} l-8,-4.5 v9 z` }),
     ];
   }
+  /** 要素と note を結ぶ線 */
+  #ties(card: Card): SVGElement[] {
+    const { pose } = this.#camera;
+    const k = this.#k * pose.z;
+    const frame = this.#onScreen(
+      card,
+      new DOMRect(0, 0, card.size.w, card.size.h),
+    );
+    return card.tags.flatMap(({ tag: { on, must }, side, top }) => {
+      if (!on) return [];
+      const { left, right, y, height } = this.#onScreen(
+        card,
+        clipped(DOMRect.fromRect(on.box), card.size),
+      );
+      const way = side === "left" ? -1 : 1;
+      const [from, edge] = way < 0 ? [left, frame.left] : [right, frame.right];
+      const [middle, end] = [y + height / 2, frame.top + top * pose.z + 14 * k];
+      const look = must ? "tie must" : "tie";
+      return [
+        draw("path", {
+          class: look,
+          d: `M${from},${middle} H${edge + way * 4 * k} L${edge + way * 11 * k},${end} H${edge + way * NEAR * k}`,
+        }),
+        draw("circle", { class: look, cx: from, cy: middle, r: 2.5 }),
+      ];
+    });
+  }
   /** 押した所の囲み */
-  #ring({ source }: Card, from?: Card): SVGElement[] {
+  #ring({ source, from }: Card): SVGElement[] {
     if (!from) return [];
     return source.map((box) => {
       const { x, y, width, height } = this.#onScreen(from, box);
@@ -539,20 +691,17 @@ export class Overview implements Stage {
     );
     if (said) return this.#quote(said);
     const card = this.#cards.findLast((each) => at(each));
-    for (const each of card ? [] : this.#cards)
-      for (const [i, node] of each.root
-        .querySelectorAll(".needs li")
-        .entries()) {
-        const box = node.getBoundingClientRect();
-        const need = each.needs[i];
-        // 要件の文を押したら、その文が付いた要素へのコメントにする
-        if (need?.at && covers(box, x, y))
+    for (const each of this.#cards)
+      for (const { root, tag } of each.tags) {
+        const box = root.getBoundingClientRect();
+        // note を押したら、付いている要素か画面へのコメントにする
+        if (covers(box, x, y))
           return {
             ...this.#screen(each),
             spot: {
               page: each.frame?.page ?? "",
-              at: need.at,
-              label: need.text,
+              at: tag.on?.at ?? [],
+              label: tag.text,
             },
             box,
           };
@@ -573,13 +722,11 @@ export class Overview implements Stage {
   }
   /** 要件の紙の中の、コメントを付けられる文 */
   #sentences() {
-    return this.#paper
-      ? [
-          ...this.#spec.querySelectorAll(
-            ".prose > :not(ul, ol, table), .prose :is(li, tr)",
-          ),
-        ]
-      : [];
+    return [
+      ...this.#world.querySelectorAll(
+        ".spec .prose > :not(ul, ol, table), .spec .prose :is(li, tr)",
+      ),
+    ];
   }
   #quote(node: Element): Hit {
     const text = textOf(node);
@@ -717,8 +864,10 @@ export class Overview implements Stage {
   /** 枠1つを大きく出す */
   one(id: string) {
     const card = this.#cards.find((x) => x.id === id);
+    const row = this.#rows.find((x) => x.id === id);
     this.#before = undefined;
     if (card) void this.#camera.glide(this.#centered(card));
+    else if (row) void this.#camera.glide(this.#across(row));
   }
   wheel(e: WheelEvent) {
     this.root.dispatchEvent(new WheelEvent("wheel", e));

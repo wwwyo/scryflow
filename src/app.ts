@@ -18,9 +18,10 @@ import {
 } from "./dom.ts";
 import {
   flowsOf,
-  pagesOf,
+  paperOf,
   placeOf,
   sceneId,
+  specOf,
   titlesTo,
   wayTo,
 } from "./flows.ts";
@@ -45,7 +46,7 @@ import { wear } from "./theme.ts";
 import { sheet, tree, type Sheet } from "./tree.ts";
 import { inBar, scroll, tool } from "./ui.ts";
 import css from "./style.css?inline";
-import type { Comment, Flow, Frame, Mode, Screen, Verdict } from "./types.ts";
+import type { Comment, Feature, Flow, Frame, Mode, Verdict } from "./types.ts";
 
 export function begin() {
   const host = document.createElement(TAG);
@@ -379,7 +380,9 @@ export function begin() {
     if (fresh && reading?.path) void peruse(reading.path);
     else if (fresh && reading) {
       const { name } = reading;
-      reading = pagesFor(current()).find((x) => x.name === name) ?? null;
+      const feature = chosen();
+      reading =
+        (feature && papersIn(feature).find((x) => x?.name === name)) ?? null;
       if (!reading) shut();
     }
     if (overview && fresh) void draw().then(() => flow());
@@ -391,16 +394,20 @@ export function begin() {
     screen: (place) => {
       const at = placeOf(files.features, place?.state ?? null);
       if (at) return { screen: titlesTo(at), file: at.flow.file };
-      // 要件の文か、俯瞰の余白なら、出しているフローへのコメント
-      const flow =
+      // 要件の文か、俯瞰の余白なら、その文を書いたフローか、出している機能へのコメント
+      const feature =
         !place?.state && (overview || place?.page === "")
-          ? current()
+          ? chosen()
           : undefined;
-      const feature = files.features.find(({ flows }) =>
-        flows.some((x) => x.id === flow?.id),
+      const label = place?.label;
+      const flow = feature?.flows.find(({ id, name, notes }) =>
+        label
+          ? name === label || notes.some(({ text }) => text.includes(label))
+          : id === panel.flow,
       );
-      return flow && feature
-        ? { screen: [feature.title, ...flow.path], file: flow.file }
+      const file = (flow ?? feature?.flows[0])?.file;
+      return feature && file
+        ? { screen: [feature.title, ...(flow?.path ?? [])], file }
         : {};
     },
     send: (change) => files.comment(change),
@@ -421,10 +428,15 @@ export function begin() {
   });
   const featureOf = (flow?: string) =>
     files.features.find(({ flows }) => flows.some(({ id }) => id === flow));
-  const pagesFor = (flow?: Flow, screen?: Screen) => {
-    const feature = featureOf(flow?.id);
-    return flow && feature ? pagesOf(feature, flow, screen) : [];
-  };
+  /** 広げて読める物の全部 */
+  const papersIn = (feature: Feature) => [
+    specOf(feature),
+    ...feature.flows.flatMap(({ name, notes, screens }) =>
+      [{ title: name, notes }, ...screens].flatMap((x) =>
+        x.notes.map((note) => paperOf(note, x.title)),
+      ),
+    ),
+  ];
   const panel: Panel = new Panel({
     files,
     mode,
@@ -434,10 +446,23 @@ export function begin() {
     running: () => running,
     now: () => marks.get("now"),
     spec: () => {
-      const flow = panel.chosen ? current() : undefined;
-      if (overview || mode() === "tests" || !flow) return [];
-      const now = marks.get("now");
-      return pagesFor(flow, wayTo(flow).find(({ id }) => id === now)?.screen);
+      const flow = panel.feature ? current() : undefined;
+      const feature = chosen();
+      if (overview || mode() === "tests" || !flow || !feature)
+        return { notes: [] };
+      const now = marks.get("now") ?? "";
+      const { title = "", notes = [] } =
+        wayTo(flow).find(({ id }) => id === now)?.screen ?? {};
+      return {
+        notes: [
+          ...notes.map((note) => ({
+            note,
+            at: title,
+          })),
+          ...flow.notes.map((note) => ({ note, at: flow.name })),
+        ],
+        page: specOf(feature),
+      };
     },
     about: (label, node, state) => {
       if (pointing.on) pointing.about(label, node, state);
@@ -458,15 +483,27 @@ export function begin() {
   });
   shadow.append(el("style", {}, css), shell, pointing.root);
 
-  /** 俯瞰に出すフロー。選んでいなければ、いちばん上の物 */
+  /** 俯瞰に出す機能。選んでいなければ、開いている画面の物か、いちばん上の物 */
+  function chosen() {
+    const all = shown(files.features, mode());
+    const id =
+      panel.feature ?? placeOf(files.features, marks.get("now"))?.feature.id;
+    return all.find((x) => x.id === id) ?? all[0];
+  }
+  /** 開いている画面のフロー。選んだフローがその画面を通るなら、そちらにする */
   function current() {
-    const all = flowsOf(shown(files.features, mode()));
-    return all.find(({ id }) => id === panel.chosen) ?? all[0];
+    const flows = chosen()?.flows ?? [];
+    const through = flows.filter((x) =>
+      wayTo(x).some(({ id }) => id === marks.get("now")),
+    );
+    return (
+      through.find(({ id }) => id === panel.flow) ?? through[0] ?? flows[0]
+    );
   }
   async function read(comment: Comment, row: DOMRect) {
     const [first] = comment.places;
     const at = overview && placeOf(files.features, first?.state ?? null);
-    // 出しているフローに無い画面なら、その画面のフローに替える
+    // 出している機能に無い画面なら、その画面の機能に替える
     if (at && first?.state && !overview?.has(first.state)) {
       panel.choose(at.flow.id);
       await draw();
@@ -479,8 +516,8 @@ export function begin() {
     const about =
       near.find(({ title }) => title === comment.screen?.[0]) ?? near[0];
     if (first && !first.at.length && !first.state && about)
-      if (featureOf(current()?.id) !== about && about.flows[0]) {
-        panel.choose(about.flows[0].id);
+      if (chosen()?.id !== about.id) {
+        panel.choose(about.id);
         await draw();
         overview?.whole();
       }
@@ -528,10 +565,9 @@ export function begin() {
     const stale = asked
       ? all.filter((x) => asked.includes(x.id))
       : all.filter((x) => judged.get(x.id)?.of !== x.of + look);
-    // 見ているフローから流す
-    stale.sort(
-      (a, b) => Number(b.id === panel.chosen) - Number(a.id === panel.chosen),
-    );
+    // 見ている機能から流す
+    const seen = ({ id }: Flow) => featureOf(id)?.id === panel.feature;
+    stale.sort((a, b) => Number(seen(b)) - Number(seen(a)));
     for (const each of stale) {
       const { id, of } = each;
       if (mine !== round) return;
@@ -566,16 +602,16 @@ export function begin() {
     judged = new Map((await verdicts()).map((x) => [x.id, x]));
     if (overview) {
       const shots = new Map((await frames()).map((x) => [x.id, x]));
-      const [flow, tests] = [current(), mode() === "tests"];
-      if (flow)
+      const [feature, tests] = [chosen(), mode() === "tests"];
+      if (feature)
         overview?.draw(
           boardOf(
-            flow,
+            feature,
             shots,
-            tests ? judged.get(flow.id) : undefined,
+            tests ? judged : new Map(),
             marks.get("now"),
             sized(),
-            tests ? undefined : pagesFor(flow),
+            !tests,
           ),
         );
     }
@@ -616,8 +652,8 @@ export function begin() {
     shadow.append(overview.corner);
     overview.root.focus({ preventScroll: true });
     render();
-    const first = current();
-    if (first && first.id !== panel.chosen) panel.choose(first.id);
+    const first = chosen();
+    if (first && first.id !== panel.feature) panel.choose(first.id);
     await draw();
     const began = overview.start(marks.get("now"));
     if (id) overview.one(id);
@@ -747,7 +783,7 @@ export function begin() {
         </ui-toolbar>
         <ui-toast-region .toaster=${toaster} side="top" align="center"
           ><template
-            ><ui-toast class="note float"
+            ><ui-toast class="toast float"
               ><ui-toast-title></ui-toast-title></ui-toast></template
         ></ui-toast-region>`,
       shell,

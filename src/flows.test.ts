@@ -3,9 +3,11 @@ import type * as Api from "../types/index.d.ts";
 import {
   featuresOf,
   flow,
-  pagesOf,
+  inTree,
+  paperOf,
   placeOf,
   spec,
+  specOf,
   titlesTo,
   wayTo,
 } from "./flows.ts";
@@ -43,49 +45,42 @@ test("from の step の続きから始まり、その名前を元の後に付け
   const place = made && placeOf([made], "specs/a.flow.ts/元/枝/枝の枝#0");
   expect(place && titlesTo(place)).toEqual(["機能", "元", "枝", "枝の枝", "4"]);
 });
-test("spec は、文・要素・Markdown をいくつでも書け、書いた順に step に付く", () => {
+test("expect と note は、いくつでも書け、expect から順に step に付く", () => {
   const made = feature(
     flow("元")
-      .step("1", { act, spec: { a: element, b: element } })
-      .step("2", { act, spec: ["c", { a: element }, more] })
-      .todo("3", { spec: "d" }),
+      .step("1", { act, expect: { a: element, b: element } })
+      .step("2", { act, note: ["c", more], expect: { a: element } })
+      .todo("3", { expect: "d" }),
   );
   expect(
-    made?.flows[0]?.screens.map(({ needs }) =>
-      needs.map((x) => [x.text, x.path ?? Boolean(x.element)]),
+    made?.flows[0]?.screens.map(({ notes }) =>
+      notes.map((x) => [x.must, x.text, x.path ?? Boolean(x.check)]),
     ),
   ).toEqual([
     [
-      ["a", true],
-      ["b", true],
+      [true, "a", true],
+      [true, "b", true],
     ],
     [
-      ["c", false],
-      ["a", true],
-      ["# 細かい決め事\n\n長い文", "specs/more.md"],
+      [true, "a", true],
+      [false, "c", false],
+      [false, "# 細かい決め事\n\n長い文", "specs/more.md"],
     ],
-    [["d", false]],
+    [[true, "d", false]],
   ]);
 });
-test("フローの紙に、画面の要件は混ぜない。画面を開いている間は先に出す", () => {
+test("広げた note の名前は、付けた名前、ファイル名、書いた所の名前の順で選ぶ", () => {
   const made = feature(
-    flow("元", {
-      spec: ["a", { name: "足し方", text: "長い話" }, "b", more],
-    }).step("1", {
-      act,
-      spec: { c: element },
-    }),
+    flow("元", { note: ["a", { name: "足し方", text: "長い話" }, more] }),
   );
-  const [first] = made?.flows ?? [];
-  if (!made || !first) throw new Error("no flow");
-  const about = {
+  expect(made && specOf(made)).toEqual({
     name: "a.md",
     title: "機能",
     text: "\n\n何のためか",
     path: "specs/a.md",
-  };
-  const own = [
-    { name: "元", text: "- a\n- b" },
+  });
+  expect(made?.flows[0]?.notes.map((x) => paperOf(x, "元"))).toEqual([
+    { name: "元", text: "a" },
     { name: "足し方", text: "長い話" },
     {
       name: "more.md",
@@ -93,12 +88,18 @@ test("フローの紙に、画面の要件は混ぜない。画面を開いて�
       text: "\n\n長い文",
       path: "specs/more.md",
     },
-  ];
-  expect(pagesOf(made, first)).toEqual([about, ...own]);
-  expect(pagesOf(made, first, first.screens[0])).toEqual([
-    { name: "1", text: "- c" },
-    ...own,
-    about,
+  ]);
+});
+test("分けたフローは、元のすぐ下に並べる", () => {
+  const base = flow("元").step("1", { act }).step("2", { act });
+  const early = flow("前の枝", { from: base.at("1") }).todo("3");
+  const late = flow("後の枝", { from: base.at("2") }).todo("4");
+  const made = feature(flow("別").todo("0"), early, base, late);
+  expect(inTree(made?.flows ?? []).map(({ name }) => name)).toEqual([
+    "別",
+    "元",
+    "後の枝",
+    "前の枝",
   ]);
 });
 test("1つのファイルに sf.spec を何個も書け、文だけでも書ける", () => {

@@ -89,8 +89,8 @@ class Driver {
   pressed: Path[] = [];
   /** 確かめた要素。写す時に見える所へ動かす */
   looked?: Element;
-  /** 要件が付いた要素 */
-  needs: (Element | null)[] = [];
+  /** note が付いた要素 */
+  notes: (Element | null)[] = [];
   page?: Inside;
   readonly #root: ParentNode & Node;
   readonly #routes: { pattern: Pattern; handler: Handler }[] = [];
@@ -225,7 +225,11 @@ class Driver {
     return {
       ...this.here.shot(this.looked),
       pressed: this.pressed,
-      needs: this.needs.map((node) => node && this.here.aim(node).at),
+      notes: this.notes.map((node) => {
+        if (!node) return null;
+        const { x, y, width, height } = node.getBoundingClientRect();
+        return { at: this.here.aim(node).at, box: { x, y, width, height } };
+      }),
     };
   }
 }
@@ -511,10 +515,12 @@ export function expect(
   throw new Error("expect takes a locator or browser");
 }
 
-/** 要件が付いた要素。指すのは1つなので、見えている初めの1つにする */
+/** note が付いた要素。指すのは1つなので、見えている初めの1つにする */
 async function met(target: LocatorFixture): Promise<Element | null> {
   if (!(target instanceof Locator))
-    throw new Error("sf.spec takes a function that returns a locator");
+    throw new Error(
+      "expect takes a function that returns a locator or sf.expect",
+    );
   for (const end = performance.now() + WAIT; ; await sleep(25)) {
     const node = target.driver.here
       .all(target.query)
@@ -547,7 +553,7 @@ export async function run(
       }
       driver.pressed = [];
       driver.looked = undefined;
-      driver.needs = [];
+      driver.notes = [];
       let failed: unknown;
       try {
         await screen.act(fixtures);
@@ -556,21 +562,26 @@ export async function run(
       }
       const missing: string[] = [];
       if (own && driver.page && (!failed || failed instanceof Wrong))
-        for (const { element, text } of screen.needs) {
-          if (!element) {
-            driver.needs.push(null);
+        for (const { check, text, must } of screen.notes) {
+          if (!check) {
+            driver.notes.push(null);
             continue;
           }
+          const first: Element | undefined = driver.looked;
+          driver.looked = undefined;
           let node: Element | null = null;
-          let why = "";
           try {
-            node = await met(element(fixtures));
+            const target = await check(fixtures);
+            node = target ? await met(target) : (driver.looked ?? null);
+            if (must && target && !node)
+              missing.push(`Element not found: ${text}`);
           } catch (e) {
-            why = ` (${e instanceof Error ? e.message : String(e)})`;
+            node = driver.looked ?? null;
+            if (must)
+              missing.push(`${text} (${e instanceof Error ? e.message : e})`);
           }
-          driver.needs.push(node);
-          driver.looked ??= node ?? undefined;
-          if (!node) missing.push(text + why);
+          driver.notes.push(node);
+          driver.looked = first ?? node ?? undefined;
         }
       const stop = failed && !(failed instanceof Wrong);
       const why = driver.page?.held()
@@ -580,7 +591,7 @@ export async function run(
             ? failed.message
             : String(failed)
           : missing.length
-            ? `Element not found: ${missing.join(", ")}`
+            ? missing.join("\n")
             : driver.page?.upset();
       if (own && why) wrong[k] = why;
       if (own && driver.page) await took(id, driver.shot());

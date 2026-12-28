@@ -111,29 +111,35 @@ export interface BrowserExpectation {
   toHaveTitle(title: TextMatch, options?: Wait): Promise<void>;
 }
 
-/** `import billing from "./billing.md"` で読み込んだ要件 */
+/** `import billing from "./billing.md"` で読み込んだ物 */
 export interface Markdown {
   readonly path: string;
   readonly text: string;
 }
 
-/** 要件。文をそのまま書くか、import した Markdown を渡す。`{ name, text }` で書くと、その名前の1枚になる */
+/** 文をそのまま書くか、import した Markdown を渡す。`{ name, text }` で書くと、その名前が付く */
 export type Text = string | Markdown | Named;
 export interface Named {
   readonly name: string;
   readonly text: string | Markdown;
 }
 type Many<T> = T | readonly T[];
+/** 要素を返すと、それが見えるかを確かめる。ほかの事は `sf.expect` で確かめる */
+export type Check = (fixtures: Fixtures) => Locator | Promise<void>;
 
 export interface TodoOptions {
-  /** その画面の要件。いくつでも書ける */
-  spec?: Many<Text>;
+  /** 作ったら満たす仕様。いくつでも書ける */
+  expect?: Many<string>;
+  /** 仕様以外に書いておく事 */
+  note?: Many<Text>;
 }
 export interface StepOptions {
   /** する操作。前の step の続きから始まり、始めの step は `app.open()` で開く */
   act: (fixtures: Fixtures) => Promise<void>;
-  /** その画面の要件。いくつでも書ける。`{ 文: それを満たす要素 }` で書くと、その要素が見えない時にだめになる */
-  spec?: Many<Text | Record<string, (fixtures: Fixtures) => Locator>>;
+  /** その画面の仕様。`{ 文: 確かめ方 }` で書き、文の通りでなければ、だめになる。文だけなら確かめない */
+  expect?: Many<string | Record<string, Check>>;
+  /** 仕様以外に書いておく事。`{ 文: 要素 }` で書くと、その要素に付く */
+  note?: Many<Text | Record<string, (fixtures: Fixtures) => Locator>>;
 }
 /** フローの中の1か所。`flow.at("step の名前")` で作る */
 export interface Point {
@@ -142,8 +148,8 @@ export interface Point {
 export interface FlowOptions {
   /** 別のフローの途中から始める時の、その場所 */
   from?: Point;
-  /** このフロー全体の要件。いくつでも書ける */
-  spec?: Many<Text>;
+  /** このフロー全体について書いておく事 */
+  note?: Many<Text>;
 }
 /**
  * ユーザーフロー。step をつなぐ。つなぐたびに新しい物を返し、元は変わらない。
@@ -178,7 +184,7 @@ export declare const sf: {
   /** name か、text の始めの行が機能の名前になり、後ろが何のためかになる */
   spec(text: Text, options: SpecOptions): Spec;
   flow(name: string, options?: FlowOptions): Flow<never>;
-  /** spec に書かない所を確かめる。act の中で使う */
+  /** 確かめる。step の expect に書いた物は画面に出て、act の中に書いた物は出ない */
   expect: {
     (target: Locator): LocatorExpectation;
     (target: Browser): BrowserExpectation;

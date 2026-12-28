@@ -35,7 +35,7 @@ export default defineConfig({ plugins: [scryflow()] });
 
 キーは、俯瞰との行き来が Alt+V、コメントが Alt+C、左の欄が Alt+R。ツールの文字は英語。要件・フロー・画面の名前は、自分の言葉で書く。
 
-俯瞰に出るのは、選んだフロー1本。
+俯瞰には、選んだ機能のフローが全部並ぶ。分けたフローは、元の画面の右下から始まる。左でフローか画面を押すと、そこに近づく。
 
 ### 書き方
 
@@ -46,17 +46,18 @@ import { sf } from "scryflow";
 import text from "./shopping.md"; // 何のための機能か
 
 const add = sf
-  .flow("思い出した物を足す", { spec: "思い出した時に、名前だけで足せる" }) // フロー全体の要件
+  .flow("思い出した物を足す", { note: "売り場で片手で使う" })
   .step("買う物の一覧が出る", {
     act: ({ app }) => app.open("/"),
   })
   .step("足す画面が開く", {
     act: ({ screen }) => screen.getByRole("link", "足す").click(),
-    spec: { // この画面の要件と、それを満たす要素
+    expect: { // この画面の仕様。test で確かめる
       "開いたら、名前の欄だけが出る": ({ screen }) => screen.getByLabel("名前"),
     },
+    note: "値段の欄は、わざと置かない", // 仕様以外の事
   })
-  .todo("店の売り場の順に並ぶ"); // まだ無い所
+  .todo("店の売り場の順に並ぶ", { expect: "順は店ごとに覚える" }); // まだ無い所
 
 const refuse = sf
   .flow("名前が無ければ断る", { from: add.at("足す画面が開く") })
@@ -67,8 +68,9 @@ const refuse = sf
 export const shopping = sf.spec(text, { flows: [add, refuse] });
 ```
 
-- `spec` は flow・step・todo に何個でも書ける: `spec: ["文", details, { "文": 要素 }]`。`details` は import した Markdown。`{ name: "足し方", text: "…" }` と書くと、その名前の紙になる
-- step の `spec` はその画面の下に、ほかは左の紙に出る。紙を押すと全画面で読める。要素を付けた文を指すと、その要素が青くなり、見えなければ step が赤くなる
+- `expect` は画面の仕様。要素を返すと見えるかを、ほかの事は `sf.expect` で確かめる。文だけなら、出すだけで確かめない。`act` の中にも `sf.expect` を書けるが、画面には出ない
+- `note` は仕様以外の事。flow にも step にも書け、文・`{ name, text }`・import した Markdown・`{ "文": 要素を返す関数 }` のどれか。何個も書く時は配列にする
+- 仕様と note は画面の周りの、付けた要素の近くに出る。要件の紙と長い note は、押すと全画面で読める
 - 機能は `sf.spec(text, { flows })`。`text` は Markdown でも文でもよく、1つのファイルに何個も書ける
 - `from` には、別の flow のどの step の後から始まるかを書く。無い step の名前は型で止まる
 - 名前と引数は [e2e](https://e2e.com) の `@e2e-dev/web` にそろえてある。使える物は [types/index.d.ts](../types/index.d.ts)
