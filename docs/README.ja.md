@@ -73,21 +73,25 @@ const refuse = sf
 export const shopping = sf.spec(text, { flows: [add, refuse] });
 ```
 
-- `# ` の行が機能の名前になる。ページではなく、使う人がやりたい事にする。続きには、決めた事のように、画面のどの要素にも付かない話を書く
+- 要件を付けた要素が見えなければ、その step が赤くなる。文を指すと、要素が青くなる
 - `from` には、別の flow のどの step の後から始まるかを書く。無い step の名前は型で止まる
-- flow は、別の `*.flow.ts` に書いて `export` し、同じ名前で import して `flows` に並べる
-- 要件を付けた要素が見えなければ、その step が赤くなる。文を指すと、要素が青くなる。細かい所は、`act` の中の `sf.expect` で確かめる
-- 機能と要素の要件は、俯瞰ではフローの左に、画面を開いている間は左の欄の一覧の下に出る
 - 名前と引数は [e2e](https://e2e.com) の `@e2e-dev/web` にそろえてある。使える物は [types/index.d.ts](../types/index.d.ts)
-- API の返事は `browser.route()` で替える
-- コメントで頼まれた画面は、agent がまず `.todo` で足し、できたら `.step` に替える。`.todo` の間は Requirements にだけ点線で出る
 - 保存領域は空の仮の物で、本人の物は変えない。cookie と API は本物なので、書き込みの通信は、▶ を押した時だけ送る
 - 写した画面と `fetch` の返事は、そのブラウザの IndexedDB にだけ置く
 - CI で流す口はまだ無い。サーバーで描く画面のデータ、XHR・WebSocket・SSE、時刻と乱数は、画面を開き直した時に再現しない
 
+### agent に書いてもらう
+
+書き方・流し方・コメントへの答え方は、package の中の [skill](../skills/specflow/SKILL.md) にある。link で置くと、入れた版といつも同じになる。`.agents/skills` を読む agent には、同じ link をそこに置く。
+
+```bash
+mkdir -p .claude/skills
+ln -s ../../node_modules/specflow/skills/specflow .claude/skills/specflow
+```
+
 ### コメント
 
-`.specflow/comments.json`（commit しない）。`screen` と `file` が、どのフローのどの画面かを指す。`places` が空なら、フロー全体への要望。agent はこれを読み、返信を `replies` に `{ "by": "agent", "text": "…" }` で足し、直したら `"done": true` にする。画面には数秒で出る。
+`.specflow/comments.json` に残る（commit しない）。agent が直して返信すると、画面に数秒で出る。
 
 所を押すと聞き始め、話した言葉がコメントに入る。打ち始めると止まり、マイクを押すと声を使わない設定になる。ブラウザの音声認識を使うので、Chrome は音声を Google に送る。
 

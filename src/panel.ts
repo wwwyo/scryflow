@@ -187,7 +187,7 @@ export class Panel {
           tests
             ? tool(
                 "run",
-                "Run",
+                `Run ${title}`,
                 () => {
                   visit();
                   this.#hooks.run(flows.map((x) => x.id));

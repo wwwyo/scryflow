@@ -54,13 +54,23 @@ const refuse = sf
 export const shopping = sf.spec(text, { flows: [add, refuse] });
 ```
 
+## Teach your agent
+
+The package has a [skill](skills/specflow/SKILL.md) that tells a coding agent how to write the flows, run them and answer the comments. Link it, so it always matches the version you installed:
+
+```bash
+mkdir -p .claude/skills
+ln -s ../../node_modules/specflow/skills/specflow .claude/skills/specflow
+```
+
+Agents that read `.agents/skills` take the same link there.
+
 ## Usage
 
 - **Requirements**: the Markdown and the specs of its elements are shown to the left of the flow, and beside the app once you open a screen. Point at one to highlight its element.
 - **Tests**: press ▶ on a feature to run its flows. A step turns red when its action fails or an element with a spec is gone. Check finer details with `sf.expect` inside `act`.
 - **Branches**: `from: add.at("The form opens")` starts a flow after that step of another one. A step name that doesn’t exist is a type error.
-- **Many files**: `export` a flow from its own `*.flow.ts`, import it by the same name, and list it in `flows`.
-- **Comments**: press Comment, then a screen, an element, a requirement or a flow, and talk or type. They are kept in `.specflow/comments.json`, which is not committed. An agent replies with `"replies": [{ "by": "agent", "text": "…" }]` and closes one with `"done": true`.
+- **Comments**: press Comment, then a screen, an element, a requirement or a flow, and talk or type. They are kept in `.specflow/comments.json`, which is not committed.
 - **Screen size and theme**: the button at the top right sets both, for the overview and the app. The theme changes `prefers-color-scheme` and `color-scheme`, not a switch of your own.
 - **Keys**: Alt+V switches between the app and the overview, Alt+C comments, Alt+R opens the left pane.
 - **Mocks**: `browser.route()` replaces an API response. The other functions are in [types/index.d.ts](types/index.d.ts).

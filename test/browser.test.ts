@@ -137,7 +137,7 @@ test("要件を付けた要素が消えたら、その画面が赤くなる", as
   await Bun.write(file, text.replace('買った物を隠す"),', '売り場"),'));
   await press("Overview");
   await page.getByRole("radio", { name: "Tests" }).click();
-  await press("Run");
+  await press("Run 買い忘れを無くす");
   await press("残りだけを見る");
   await page
     .getByText("Element not found: 買った物を隠して、残りだけを見られる")
