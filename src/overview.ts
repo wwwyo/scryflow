@@ -5,7 +5,7 @@ import { Camera } from "./camera.ts";
 import { el, find, hitIn, spotOf, textOf, within } from "./dom.ts";
 import { show } from "./snapshot.ts";
 import type { Hit, Stage } from "./pointing.ts";
-import { paper, type Light } from "./spec.ts";
+import { papers, prose } from "./spec.ts";
 import { button, inBar, tool } from "./ui.ts";
 import type { Frame, Spot } from "./types.ts";
 
@@ -22,8 +22,7 @@ export interface Actions {
   bare(): void;
   /** 本物の画面の、今のページとスクロールの位置 */
   live(): { page: string; scroll: Frame["scroll"] };
-  /** 要件の名前か、枠の下の文を指した */
-  light: Light;
+  /** 枠の下の文を指した */
   mark(spots: (Spot & { state: string })[]): void;
   /** 本物の画面を出す所 */
   place(): DOMRect;
@@ -32,7 +31,7 @@ export interface Actions {
 }
 /** 枠と枠の間（画面での px） */
 const GAP = { x: 52, y: 56 };
-/** 枠の下の要件の高さ（画面での px） */
+/** 枠の下の要件の高さ（画面での px）。これより長い時は、測って空ける */
 const FOOT = 96;
 /** 枠の上の見出しの高さ（画面での px） */
 const HEAD = 28;
@@ -43,7 +42,7 @@ const [LEAST, MOST] = [0.075, 0.6];
 /** 1列のまま見せる倍率。これより小さくなるなら折り返す */
 const ENOUGH = 0.15;
 /** 要件の紙の幅（画面での px）。画面の枠より目立たせず、長い時だけ広げる */
-const PAPER = [240, 320];
+const PAPER = [200, 280];
 /** 続けて描く時間（ms） */
 const BREATH = 12;
 const SVG = "http://www.w3.org/2000/svg";
@@ -127,17 +126,20 @@ export class Overview implements Stage {
   }
   /** 紙を画面の上に積んだ時の、紙の分の高さ */
   #top = 0;
-  /** 図の倍率が z の時に紙を縮める割合。画面の枠より大きくしない */
+  /** 図の倍率が z の時に紙を縮める割合。画面が主役なので、枠の幅の7割と、枠の高さに収める。長い時も、読める所で止める */
   #shrink(z: number) {
     if (!this.#paper || !this.#wide || !this.#cards.length) return 1;
-    const frame = Math.max(
-      ...this.#cards.map(({ size }) => Math.max(size.w, size.h)),
+    const sizes = this.#cards.map(({ size }) => size);
+    const side = Math.max(...sizes.flatMap(({ w, h }) => [w, h])) * z * 0.7;
+    const tall = Math.max(...sizes.map(({ h }) => h)) * z;
+    return Math.min(
+      1,
+      Math.max(0.7, Math.min(side / this.#paper.w, tall / this.#paper.h)),
     );
-    return Math.min(1, Math.max(0.7, (frame * z) / this.#paper.w));
   }
-  draw({ title, tiles, now, spec }: Board) {
-    if (spec) {
-      render(paper(spec, this.#act.light), this.#spec);
+  draw({ title, tiles, now, pages }: Board) {
+    if (pages.length) {
+      render(papers(pages), this.#spec);
       this.#world.append(this.#spec);
     } else this.#spec.remove();
     this.#title.textContent = tiles.length ? title : "";
@@ -290,9 +292,9 @@ export class Overview implements Stage {
     };
   }
 
+  #foot = 0;
   /** 1列に並べ、小さくなり過ぎる時だけ、いちばん大きく見える所で折り返す */
-  #place() {
-    this.#measure();
+  #best() {
     let best = { z: 0, columns: 1 };
     for (let columns = this.#cards.length; columns > 0; columns--) {
       // 見出しと線は画面での大きさが変わらないので、間は倍率から決める
@@ -308,7 +310,28 @@ export class Overview implements Stage {
       if (z > best.z) best = { z, columns };
       if (best.z >= ENOUGH) break;
     }
-    const z = best.z || 1;
+    return { ...best, z: best.z || 1 };
+  }
+  #place() {
+    this.#measure();
+    this.#foot = this.#cards.some(({ needs }) => needs.length) ? FOOT : 0;
+    let best = this.#best();
+    const long = Math.max(
+      0,
+      ...this.#cards.map(({ root, size }) => {
+        const needs = root.querySelector<HTMLElement>(".needs");
+        if (!needs) return 0;
+        needs.style.width = `${size.w * best.z}px`;
+        const { offsetHeight } = needs;
+        needs.style.width = "";
+        return offsetHeight + 24;
+      }),
+    );
+    if (long > this.#foot) {
+      this.#foot = long;
+      best = this.#best();
+    }
+    const { z } = best;
     const { w, h, top } = this.#arrange(best.columns, z);
     this.#top = top;
     this.#camera.size = { w, h: h + top };
@@ -325,7 +348,7 @@ export class Overview implements Stage {
       w: Math.max(1, ...this.#cards.map(({ size }) => size.w)),
       h: Math.max(1, ...this.#cards.map(({ size }) => size.h)),
     };
-    const foot = this.#cards.some(({ needs }) => needs.length) ? FOOT : 0;
+    const foot = this.#foot;
     const [stepX, stepY] = [cell.w + GAP.x / z, cell.h + (GAP.y + foot) / z];
     // 紙は画面での大きさで決めるので、図の中の大きさは倍率で割る
     const k = this.#shrink(z);
@@ -378,26 +401,24 @@ export class Overview implements Stage {
         else act.bare();
       }),
     );
-    if (needs.length)
-      root.append(
-        el(
-          "ul",
-          { className: "needs" },
-          ...needs.map(({ text, at }) =>
-            el(
-              "li",
-              {
-                onpointerenter: () =>
-                  act.mark(
-                    at ? [{ page: "", at, label: text, state: id }] : [],
-                  ),
-                onpointerleave: () => act.mark([]),
-              },
-              text,
-            ),
-          ),
+    if (needs.length) {
+      const list = el("ul", { className: "needs" });
+      render(
+        needs.map(
+          ({ text, at }) =>
+            html`<li
+              class="prose"
+              @pointerenter=${() =>
+                act.mark(at ? [{ page: "", at, label: text, state: id }] : [])}
+              @pointerleave=${() => act.mark([])}
+            >
+              ${prose(text)}
+            </li>`,
         ),
+        list,
       );
+      root.append(list);
+    }
     if (wrong) root.append(el("p", { className: "why tag" }, wrong));
   }
 

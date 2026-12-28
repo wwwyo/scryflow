@@ -1,7 +1,6 @@
 import { featuresOf, flow, type Source, spec } from "./flows.ts";
 import { PATH } from "./path.ts";
 import { realFetch } from "./page.ts";
-import type { Markdown } from "../types/index.d.ts";
 import { expect } from "./run.ts";
 import type { Comment, CommentChange, Design, Feature } from "./types.ts";
 
@@ -10,7 +9,7 @@ declare global {
     scryflowSpecs?: {
       sf: { spec: typeof spec; flow: typeof flow; expect: typeof expect };
       /** 読み終えると、script がここに入れる */
-      made?: { sources: Source[]; texts: Markdown[] };
+      made?: Source[];
     };
   }
 }
@@ -39,14 +38,14 @@ async function loaded(version: string): Promise<Feature[]> {
   delete window.scryflowSpecs;
   if (why !== undefined) throw new Error(why);
   if (!specs.made) throw new Error("Couldn’t read the specs");
-  return featuresOf(specs.made.sources, specs.made.texts);
+  return featuresOf(specs.made);
 }
 
 /** フローとコメントを server とそろえる。agent がファイルを直した時も、少し待てば出る */
 export class Files {
   features: Feature[] = [];
   comments: Comment[] = [];
-  /** 要件とフローを置くフォルダの中の、全部のファイル */
+  /** `*.flow.ts` と、そこから import した Markdown */
   paths: string[] = [];
   /** `*.flow.ts` が読めない理由。その間は、前に読めた物を出す */
   wrong = "";

@@ -557,6 +557,10 @@ export async function run(
       const missing: string[] = [];
       if (own && driver.page && (!failed || failed instanceof Wrong))
         for (const { element, text } of screen.needs) {
+          if (!element) {
+            driver.needs.push(null);
+            continue;
+          }
           let node: Element | null = null;
           let why = "";
           try {

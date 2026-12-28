@@ -2,7 +2,7 @@ import { sf } from "scryflow";
 import text from "./shopping.md";
 
 const add = sf
-  .flow("思い出した物を足す")
+  .flow("思い出した物を足す", { spec: "思い出した時に、名前だけで足せる" })
   .step("買う物の一覧が出る", {
     act: ({ app }) => app.open("/"),
     spec: {
@@ -13,8 +13,7 @@ const add = sf
   .step("足す画面が開く", {
     act: ({ screen }) => screen.getByRole("link", "足す").click(),
     spec: {
-      "思い出した時に、名前だけで足せる": ({ screen }) =>
-        screen.getByLabel("名前"),
+      "開いたら、名前の欄だけが出る": ({ screen }) => screen.getByLabel("名前"),
     },
   })
   .step("一覧に足した物が出る", {
@@ -50,6 +49,6 @@ const rest = sf
         screen.getByLabel("買った物を隠す"),
     },
   })
-  .todo("店の売り場の順に並ぶ");
+  .todo("店の売り場の順に並ぶ", { spec: "売り場の順は、店ごとに覚える" });
 
 export const shopping = sf.spec(text, { flows: [add, refuse, rest] });

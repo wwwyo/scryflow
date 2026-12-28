@@ -4,9 +4,8 @@ import "@ui-sdk/web/segmented-control";
 import { html, nothing, type TemplateResult } from "lit";
 import type { Files } from "./design.ts";
 import { textOf } from "./dom.ts";
-import { wayTo, type Scene } from "./flows.ts";
-import { paper, type Light } from "./spec.ts";
-import type { Spec } from "./flows.ts";
+import { type Paper, type Scene, wayTo } from "./flows.ts";
+import { papers } from "./spec.ts";
 import { icon, scroll, tool, type IconName } from "./ui.ts";
 import type { Feature, Flow, Mode, Verdict } from "./types.ts";
 
@@ -23,9 +22,7 @@ export interface Hooks {
   /** 俯瞰に移って、選んでいるフローか、id の画面を見せる */
   show: (id?: string) => void;
   /** 画面を開いている間、一覧の下に出す要件 */
-  spec: () => Spec | undefined;
-  /** 要件の文を指した */
-  light: Light;
+  spec: () => Paper[];
   /** 要件の文か、テストケースを押した。コメントを書く間だけ働く */
   about: (label: string, node: Element, state?: string) => void;
   /** フローを流す */
@@ -95,7 +92,7 @@ export class Panel {
   }
 
   draw(): TemplateResult {
-    const { files, mode, turn, fold, light } = this.#hooks;
+    const { files, mode, turn, fold } = this.#hooks;
     const spec = this.#hooks.spec();
     const features = shown(files.features, mode());
     const hide = tool("panel", "Hide", fold, {
@@ -122,8 +119,8 @@ export class Panel {
       ${scroll(
         "Features",
         html` ${files.wrong ? html`<p class="why broken">${files.wrong}</p>` : nothing}
-        ${features.length || files.wrong ? html`<nav class="list" aria-label="Features">${features.map((feature) => this.#feature(feature))}</nav>` : html`<p class="quiet">No flows yet. Write one in specs/.</p>`}`,
-      )}${spec ? scroll("Spec", html`<div @click=${this.#asked}>${paper(spec, light)}</div>`, "beside") : nothing}`;
+        ${features.length || files.wrong ? html`<nav class="list" aria-label="Features">${features.map((feature) => this.#feature(feature))}</nav>` : html`<p class="quiet">No flows yet. Write one in a *.flow.ts file.</p>`}`,
+      )}${spec.length ? scroll("Spec", html`<div @click=${this.#asked}>${papers(spec)}</div>`, "beside") : nothing}`;
   }
   readonly #asked = (e: Event) => {
     const said =

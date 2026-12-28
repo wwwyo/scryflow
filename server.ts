@@ -47,26 +47,20 @@ export async function script(
   const [first] = [out].flat();
   if (!first || !("output" in first))
     throw new Error("scryflow failed to build");
-  return first.output[0].code;
+  return first.output[0];
 }
 const stamp = (text: string) =>
   createHash("sha1").update(text).digest("hex").slice(0, 12);
 
 const [ENTRY, API] = ["scryflow:specs", "scryflow:api"];
-/** 要件とフローを全部読む script。`scryflow` は、俯瞰の中の物につなぐ */
-const specScript = (root: string, files: string[]) => {
-  const all = files.map((path, i) => ({ path, name: `file${i}` }));
-  const [texts, flows] = [".md", ".flow.ts"].map((end) =>
-    all.filter(({ path }) => path.endsWith(end)),
-  ) as [typeof all, typeof all];
+/** フローを全部読む script。`scryflow` は、俯瞰の中の物につなぐ */
+const specScript = (root: string, flows: string[]) => {
   const q = JSON.stringify;
   const entry = [
-    ...all.map(
-      ({ path, name }) => `import * as ${name} from ${q(join(root, path))};`,
+    ...flows.map(
+      (path, i) => `import * as file${i} from ${q(join(root, path))};`,
     ),
-    `const sources = [${flows.map(({ path, name }) => `{ path: ${q(path)}, of: ${q(stamp(readFileSync(join(root, path), "utf8")))}, made: ${name} }`).join()}];`,
-    `const texts = [${texts.map(({ name }) => `${name}.default`).join()}];`,
-    "window.scryflowSpecs.made = { sources, texts };",
+    `window.scryflowSpecs.made = [${flows.map((path, i) => `{ path: ${q(path)}, of: ${q(stamp(readFileSync(join(root, path), "utf8")))}, made: file${i} }`).join()}];`,
   ].join("\n");
   return script(ENTRY, false, [
     {
@@ -90,55 +84,83 @@ const specScript = (root: string, files: string[]) => {
 const read = <T>(file: string, none: T): T =>
   existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : none;
 
-export interface Options {
-  /** `<機能>.md` と `<機能>.flow.ts` を置くフォルダ。無ければ `specs` */
-  specs?: string;
+/** フローを探さないフォルダ。`.` で始まる物も見ない */
+const SKIP = new Set(["node_modules", "dist"]);
+function flowsIn(root: string, at = ""): string[] {
+  return readdirSync(join(root, at), { withFileTypes: true })
+    .flatMap((x) => {
+      const path = at + x.name;
+      if (x.isDirectory())
+        return x.name.startsWith(".") || SKIP.has(x.name)
+          ? []
+          : flowsIn(root, `${path}/`);
+      return x.isFile() && x.name.endsWith(".flow.ts") ? [path] : [];
+    })
+    .sort();
+}
+/** まとめた script */
+interface Built {
+  code: string;
+  /** 画面に並べるファイル。フローと、import した Markdown */
+  files: string[];
+  /** 読んだファイルが変わったかを見る印と、そのファイル */
+  of: string;
+  read: string[];
 }
 /** PATH の下への依頼に答える */
-export function scryflowServer(
-  root: string,
-  { specs = "specs" }: Options = {},
-) {
-  let built: { of: string; code: Promise<string> } | undefined;
+export function scryflowServer(root: string) {
+  let built: Promise<Built> | undefined;
   const kept = join(root, ".scryflow");
   const noted = join(kept, "comments.json");
 
-  /** 隠しファイルを除いた全部 */
-  const files = () =>
-    !existsSync(join(root, specs))
-      ? []
-      : readdirSync(join(root, specs), { recursive: true, withFileTypes: true })
-          .filter((x) => x.isFile())
-          .map((x) =>
-            relative(root, join(x.parentPath, x.name)).replaceAll("\\", "/"),
-          )
-          .filter((path) => !/(^|\/)\./.test(path))
-          .sort();
-  const version = (all: string[]) =>
+  const seen = (paths: string[]) =>
     stamp(
-      all
+      paths
         .map((path) => {
-          const { ctimeMs, size } = statSync(join(root, path));
-          return [path, ctimeMs, size].join();
+          const at = statSync(join(root, path), { throwIfNoEntry: false });
+          return [path, at?.ctimeMs, at?.size].join();
         })
         .join("\n"),
     );
-  /** 読めない時も、理由を画面に出せるように script で返す */
-  const specCode = () => {
-    const all = files();
-    const of = version(all);
-    if (built?.of !== of)
-      built = {
-        of,
-        code: specScript(
-          root,
-          all.filter((path) => /\.(md|flow\.ts)$/.test(path)),
-        ).catch(
-          (e: unknown) =>
-            `throw new Error(${JSON.stringify(e instanceof Error ? e.message : String(e))});`,
-        ),
+  const make = async (flows: string[]): Promise<Built> => {
+    try {
+      const { code, moduleIds } = await specScript(root, flows);
+      const read = [
+        ...new Set([
+          ...flows,
+          ...moduleIds
+            .map((id) => relative(root, id).replaceAll("\\", "/"))
+            .filter((path) => existsSync(join(root, path))),
+        ]),
+      ].sort();
+      return {
+        code,
+        read,
+        of: seen(read),
+        files: read.filter((path) => /\.(md|flow\.ts)$/.test(path)),
       };
-    return built.code;
+    } catch (e) {
+      // 理由を画面に出せるように script で返す。足りないファイルが後で出来ることもあるので、次も試す
+      const why = JSON.stringify(e instanceof Error ? e.message : String(e));
+      return {
+        code: `throw new Error(${why});`,
+        read: flows,
+        of: "",
+        files: flows,
+      };
+    }
+  };
+  /** 読んだファイルかフローの数が変わっていたら、まとめ直す */
+  const specs = async (): Promise<Built> => {
+    const last = built;
+    const old = await last;
+    const flows = flowsIn(root);
+    if (
+      built === last &&
+      (!old || old.of !== seen([...new Set([...old.read, ...flows])].sort()))
+    )
+      built = make(flows);
+    return built ?? make(flows);
   };
 
   /** 1か所だけに付けていた頃の書き方も読む */
@@ -187,14 +209,15 @@ export function scryflowServer(
       asked === "GET /script.js"
         ? readFileSync(new URL("./script.js", import.meta.url), "utf8")
         : asked === "GET /specs.js"
-          ? specCode()
+          ? specs().then((x) => x.code)
           : null;
     if (js)
       return new Response(await js, {
         headers: { "content-type": "text/javascript; charset=utf-8" },
       });
     if (asked === "GET /file") {
-      const path = files().find((x) => x === searchParams.get("path"));
+      const { files } = await specs();
+      const path = files.find((x) => x === searchParams.get("path"));
       return path
         ? new Response(readFileSync(join(root, path), "utf8"), {
             headers: {
@@ -218,11 +241,11 @@ export function scryflowServer(
         status: 400,
       });
     }
-    const all = files();
+    const { code, files } = await specs();
     return Response.json(
       {
-        specs: version(all),
-        files: all,
+        specs: stamp(code),
+        files,
         comments: comments(),
       } satisfies Design,
       { headers: { "cache-control": "no-store" } },

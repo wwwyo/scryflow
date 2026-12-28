@@ -31,7 +31,7 @@ export default defineConfig({ plugins: [scryflow()] });
 
 コメントはどちらでも書ける。画面と要素のほか、Requirements では要件の文、Tests ではフローと画面の行も押せる。
 
-右上のフォルダのボタンで、`specs/` の中のファイルを全部並べ、選んで読める。隣のボタンで、画面の大きさと theme を選ぶ。俯瞰にもアプリにも効く。theme で替わるのは `prefers-color-scheme` と `color-scheme` で、アプリが自分で持つ切り替えは変わらない。
+右上のフォルダのボタンで、`*.flow.ts` と、そこから import した Markdown を全部並べ、選んで読める。隣のボタンで、画面の大きさと theme を選ぶ。俯瞰にもアプリにも効く。theme で替わるのは `prefers-color-scheme` と `color-scheme` で、アプリが自分で持つ切り替えは変わらない。
 
 キーは、俯瞰との行き来が Alt+V、コメントが Alt+C、左の欄が Alt+R。ツールの文字は英語。要件・フロー・画面の名前は、自分の言葉で書く。
 
@@ -39,30 +39,21 @@ export default defineConfig({ plugins: [scryflow()] });
 
 ### 書き方
 
-`specs/<機能>.md` に要件を、`specs/<機能>.flow.ts` に操作の流れを書き、commit する。要件だけ先に書いても、俯瞰に出る。
-
-```md
-# 買い忘れを無くす
-
-店で、買う物を1つも忘れない。
-
-- 思い出した時に、名前だけで足せる
-- 名前が無ければ、保存せずに理由を出す
-```
+`<機能>.flow.ts` に操作の流れと要件を書き、commit する。置き場所は決まっていない。画面のコードの隣でも、1つのフォルダにまとめてもよい。
 
 ```ts
 import { sf } from "scryflow";
-import text from "./shopping.md";
+import text from "./shopping.md"; // 何のための機能か
 
 const add = sf
-  .flow("思い出した物を足す")
+  .flow("思い出した物を足す", { spec: "思い出した時に、名前だけで足せる" }) // フロー全体の要件
   .step("買う物の一覧が出る", {
     act: ({ app }) => app.open("/"),
   })
   .step("足す画面が開く", {
     act: ({ screen }) => screen.getByRole("link", "足す").click(),
-    spec: { // Markdown の文を、この画面のどこが満たすか
-      "思い出した時に、名前だけで足せる": ({ screen }) => screen.getByLabel("名前"),
+    spec: { // この画面の要件と、それを満たす要素
+      "開いたら、名前の欄だけが出る": ({ screen }) => screen.getByLabel("名前"),
     },
   })
   .todo("店の売り場の順に並ぶ"); // まだ無い所
@@ -76,8 +67,9 @@ const refuse = sf
 export const shopping = sf.spec(text, { flows: [add, refuse] });
 ```
 
-- 紙に出るのは Markdown に書いた事だけ。`spec` に同じ文を書くと、その文を指した時に要素が青くなる
-- `spec` の要素が見えなければ、その step が赤くなる
+- `spec` は flow・step・todo に何個でも書ける: `spec: ["文", details, { "文": 要素 }]`。`details` は import した Markdown
+- step の `spec` はその画面の下に、ほかは左の紙に出る。要素を付けた文を指すと、その要素が青くなり、見えなければ step が赤くなる
+- 機能は `sf.spec(text, { flows })`。`text` は Markdown でも文でもよく、1つのファイルに何個も書ける
 - `from` には、別の flow のどの step の後から始まるかを書く。無い step の名前は型で止まる
 - 名前と引数は [e2e](https://e2e.com) の `@e2e-dev/web` にそろえてある。使える物は [types/index.d.ts](../types/index.d.ts)
 - 保存領域は空の仮の物で、本人の物は変えない。cookie と API は本物なので、書き込みの通信は、▶ を押した時だけ送る

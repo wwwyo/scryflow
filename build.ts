@@ -31,7 +31,7 @@ const { success, logs } = await Bun.build({
   splitting: true,
 });
 if (!success) throw new AggregateError(logs);
-await Bun.write(path("dist/script.js"), screen);
+await Bun.write(path("dist/script.js"), screen.code);
 await Bun.write(
   path("dist/THIRD-PARTY-NOTICES.md"),
   (await Promise.all(bundled.map(notice))).join("\n"),

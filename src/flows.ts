@@ -1,7 +1,6 @@
 // `sf` で書いた物を、機能・フロー・画面にする。
 import type * as Api from "../types/index.d.ts";
-import { plain } from "./markdown.ts";
-import type { Feature, Flow, Screen } from "./types.ts";
+import type { Feature, Flow, Need, Screen } from "./types.ts";
 
 export interface Scene {
   id: string;
@@ -44,26 +43,82 @@ export const titlesTo = ({
   flow.screens[k]?.title ?? "",
 ];
 
-export interface Spec {
-  /** ファイルの名前 */
-  file: string;
+/** 要件の紙1枚 */
+export interface Paper {
+  /** Markdown のファイルの名前 */
+  file?: string;
   title: string;
   text: string;
 }
-export const specOf = ({ file, title, text }: Feature): Spec => ({
-  file: file.replace(/^.*\//, ""),
-  title,
-  text,
-});
+const baseOf = (path: string) => path.replace(/^.*\//, "");
+/** 始めの `# ` を題にする。無ければ none */
+const split = (text: string, none: string) => {
+  const [, title = none, rest = text] =
+    text.trim().match(/^#\s+(.+)([^]*)$/) ?? [];
+  return { title: title.trim(), text: rest };
+};
+/** 文は1枚にまとめ、Markdown は1つずつの紙にする */
+const pagesIn = (title: string, needs: Need[]): Paper[] => {
+  const said = needs.filter(({ path }) => !path);
+  return [
+    ...(said.length
+      ? [
+          {
+            title,
+            text: said
+              .map(({ text }) => (/^\S.*$/.test(text) ? `- ${text}` : text))
+              .join("\n"),
+          },
+        ]
+      : []),
+    ...needs.flatMap(({ path, text }) =>
+      path ? [{ file: baseOf(path), ...split(text, nameOf(path)) }] : [],
+    ),
+  ];
+};
+/** 機能とフローの要件。screen があれば、その画面の要件を先に出す */
+export const pagesOf = (
+  { file, title, text }: Feature,
+  flow: Flow,
+  screen?: Screen,
+): Paper[] => {
+  const about = text.trim()
+    ? [{ ...(file.endsWith(".md") && { file: baseOf(file) }), title, text }]
+    : [];
+  const own = pagesIn(flow.name, flow.needs);
+  return screen
+    ? [...pagesIn(screen.title, screen.needs), ...own, ...about]
+    : [...about, ...own];
+};
+
+type Written = Api.Text | Exclude<Api.StepOptions["spec"], undefined>;
+const isText = (x: Written): x is Api.Markdown =>
+  typeof x === "object" && "path" in x && typeof x.path === "string";
+/** `spec` に書いた物を、書いた順の要件にする */
+const needsOf = (spec: Written = []): Need[] =>
+  Array.isArray(spec)
+    ? spec.flatMap((x) => needsOf(x))
+    : typeof spec === "string"
+      ? [{ text: spec.trim() }]
+      : isText(spec)
+        ? [{ text: spec.text, path: spec.path }]
+        : Object.entries(spec).map(([text, element]) => ({ text, element }));
 
 /** `sf.flow` で書いた物。つなぐたびに新しい物を返すので、途中の物から何本でも作れる */
 class FlowChain implements Api.Flow<string> {
   readonly name: string;
   readonly from: Point | null;
+  readonly needs: Need[];
   readonly screens: readonly Screen[];
-  constructor(name: string, from: Point | null, screens: readonly Screen[]) {
+  constructor(
+    name: string,
+    from: Point | null,
+    needs: Need[],
+    screens: readonly Screen[],
+  ) {
     this.name = name;
     this.from = from;
+    this.needs = needs;
     this.screens = screens;
   }
   #add(screen: Screen) {
@@ -71,17 +126,16 @@ class FlowChain implements Api.Flow<string> {
       throw new Error(
         `Flow “${this.name}” has two steps named “${screen.title}”. Rename one`,
       );
-    return new FlowChain(this.name, this.from, [...this.screens, screen]);
+    return new FlowChain(this.name, this.from, this.needs, [
+      ...this.screens,
+      screen,
+    ]);
   }
-  step(title: string, { act, spec = {} }: Api.StepOptions) {
-    const needs = Object.entries(spec).map(([text, element]) => ({
-      text: plain(text),
-      element,
-    }));
-    return this.#add({ title, act, needs });
+  step(title: string, { act, spec }: Api.StepOptions) {
+    return this.#add({ title, act, needs: needsOf(spec) });
   }
-  todo(title: string) {
-    return this.#add({ title, act: null, needs: [] });
+  todo(title: string, { spec }: Api.TodoOptions = {}) {
+    return this.#add({ title, act: null, needs: needsOf(spec) });
   }
   at(title: string) {
     const k = this.screens.findIndex((x) => x.title === title);
@@ -102,17 +156,14 @@ class Point implements Api.Point {
   }
 }
 class SpecSheet implements Api.Spec {
-  readonly text: Api.Markdown;
+  readonly text: Api.Text;
   readonly flows: readonly FlowChain[];
-  constructor(text: Api.Markdown, flows: readonly FlowChain[]) {
+  constructor(text: Api.Text, flows: readonly FlowChain[]) {
     this.text = text;
     this.flows = flows;
   }
 }
-export const spec = (
-  text: Api.Markdown,
-  { flows }: Api.SpecOptions,
-): Api.Spec =>
+export const spec = (text: Api.Text, { flows }: Api.SpecOptions): Api.Spec =>
   new SpecSheet(
     text,
     flows.map((flow) => {
@@ -122,11 +173,11 @@ export const spec = (
   );
 export const flow = (
   name: string,
-  { from }: Api.FlowOptions = {},
+  { from, spec }: Api.FlowOptions = {},
 ): Api.Flow<never> => {
   if (from && !(from instanceof Point))
     throw new Error(`Flow “${name}”: from takes flow.at("a step")`);
-  return new FlowChain(name, from ?? null, []);
+  return new FlowChain(name, from ?? null, needsOf(spec), []);
 };
 
 /** 読み込んだ `*.flow.ts` 1つ。of は、中身が変わったかを見る印 */
@@ -137,7 +188,7 @@ export interface Source {
   made: Record<string, unknown>;
 }
 /** 読み込んだファイルを、機能とフローにする */
-export function featuresOf(sources: Source[], texts: Api.Markdown[]) {
+export function featuresOf(sources: Source[]) {
   // 別のファイルの sf.flow は、書いてあるファイルの物として扱う
   const written = new Map<unknown, Source>();
   for (const source of sources)
@@ -150,7 +201,11 @@ export function featuresOf(sources: Source[], texts: Api.Markdown[]) {
       written.set(made, source);
     }
   const used = new Set<unknown>();
-  const flowsIn = ({ flows }: SpecSheet, sheet: Source): Flow[] => {
+  const flowsIn = (
+    { flows }: SpecSheet,
+    sheet: Source,
+    feature: string,
+  ): Flow[] => {
     const made = new Map<FlowChain, Flow>();
     const flowOf = (chain: FlowChain): Flow => {
       const known = made.get(chain);
@@ -165,7 +220,7 @@ export function featuresOf(sources: Source[], texts: Api.Markdown[]) {
         throw new Error(
           `${sheet.path}: add flow “${name}” to flows of sf.spec. Another flow starts from it`,
         );
-      const id = `${from?.flow.id ?? sheet.path}/${name}`;
+      const id = `${from?.flow.id ?? feature}/${name}`;
       if ([...made.values()].some((x) => x.id === id))
         throw new Error(
           `${sheet.path}: two flows are named “${name}”. Rename one`,
@@ -178,6 +233,7 @@ export function featuresOf(sources: Source[], texts: Api.Markdown[]) {
         path: [...(from?.flow.path ?? []), name],
         name,
         from,
+        needs: chain.needs,
         screens: [...screens],
       };
       made.set(chain, own);
@@ -186,23 +242,38 @@ export function featuresOf(sources: Source[], texts: Api.Markdown[]) {
     };
     return flows.map(flowOf);
   };
-  const feature = (text: Api.Markdown, id: string): Feature => {
-    used.add(text);
-    // 始めの `# ` が機能の名前になる
-    const [, title = nameOf(text.path), rest = text.text] =
-      text.text.trim().match(/^#\s+(.+)([^]*)$/) ?? [];
-    return { id, file: text.path, title: title.trim(), text: rest, flows: [] };
+  const feature = (text: Api.Text, id: string): Feature => {
+    if (typeof text === "string")
+      return {
+        id,
+        file: id,
+        ...split(text.trim().replace(/^(?!#\s)/, "# "), id),
+        flows: [],
+      };
+    return {
+      id,
+      file: text.path,
+      ...split(text.text, nameOf(text.path)),
+      flows: [],
+    };
   };
   const features = sources.flatMap((source) => {
     const sheets = Object.values(source.made).filter(
       (x) => x instanceof SpecSheet,
     );
-    if (sheets.length > 1)
-      throw new Error(`${source.path}: keep one sf.spec in a file`);
-    return sheets.map((sheet) => ({
-      ...feature(sheet.text, source.path),
-      flows: flowsIn(sheet, source),
-    }));
+    const made = sheets.map((sheet) => {
+      const one = feature(sheet.text, source.path);
+      // 1つのファイルに何個も書いた時は、題で見分ける
+      const id =
+        sheets.length > 1 ? `${source.path}/${one.title}` : source.path;
+      return { ...one, id, flows: flowsIn(sheet, source, id) };
+    });
+    for (const [i, { id, title }] of made.entries())
+      if (made.slice(0, i).some((x) => x.id === id))
+        throw new Error(
+          `${source.path}: two sf.spec are named “${title}”. Rename one`,
+        );
+    return made;
   });
   for (const { made, path } of sources) {
     const values = Object.values(made);
@@ -212,8 +283,6 @@ export function featuresOf(sources: Source[], texts: Api.Markdown[]) {
       if (x instanceof FlowChain && !used.has(x))
         throw new Error(`${path}: add flow “${x.name}” to flows of an sf.spec`);
   }
-  for (const text of texts)
-    if (!used.has(text)) features.push(feature(text, text.path));
   // 要件だけを先に書いた機能も選べるよう、画面の無いフローを1本持たせる
   for (const { id, file, title, flows } of features)
     if (!flows.length)
@@ -224,6 +293,7 @@ export function featuresOf(sources: Source[], texts: Api.Markdown[]) {
         name: title,
         path: [],
         from: null,
+        needs: [],
         screens: [],
       });
   return features.sort((a, b) => a.file.localeCompare(b.file));

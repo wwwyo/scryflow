@@ -2,7 +2,7 @@
 
 [日本語](docs/README.ja.md)
 
-See every screen of your running app laid out as user flows, then point at one and say what to change. Your comments go to a file your coding agent reads. You write what the feature must do in Markdown and its screens as flows, and the flows run as tests. It runs only under `vite` and `vite preview`, so nothing reaches your build.
+See every screen of your running app laid out as user flows, then point at one and say what to change. Your comments go to a file your coding agent reads. You write user flows with what each flow and screen must do, and the flows run as tests. It runs only under `vite` and `vite preview`, so nothing reaches your build.
 
 This is an early prototype, and the syntax may change.
 
@@ -20,30 +20,21 @@ import { defineConfig } from "vite";
 export default defineConfig({ plugins: [scryflow()] });
 ```
 
-Write what the feature is for in `specs/shopping.md` and its steps in `specs/shopping.flow.ts`. Then start `vite`, and press Overview at the bottom of the page. [example](example) is a complete app.
-
-```md
-# Never forget an item
-
-Get everything on the list, every time.
-
-- Adding takes only a name
-- Say why nothing was saved
-```
+Write a feature in a `*.flow.ts` file, anywhere in the project, like next to its screen. Then start `vite`, and press Overview at the bottom of the page. [example](example) is a complete app.
 
 ```ts
 import { sf } from "scryflow";
-import text from "./shopping.md";
+import text from "./shopping.md"; // what the feature is for
 
 const add = sf
-  .flow("Add an item") // crosses as many pages as it needs
+  .flow("Add an item", { spec: "Adding takes only a name" }) // for the whole flow
   .step("The list opens", {
     act: ({ app }) => app.open("/"),
   })
   .step("The form opens", {
     act: ({ screen }) => screen.getByRole("link", "Add").click(),
-    spec: { // where the screen meets a line of the Markdown
-      "Adding takes only a name": ({ screen }) => screen.getByLabel("Name"),
+    spec: { // for this screen, checked against the element
+      "Only the name is asked": ({ screen }) => screen.getByLabel("Name"),
     },
   })
   .todo("Items are sorted by aisle"); // not built yet
@@ -70,8 +61,9 @@ Agents that read `.agents/skills` take the same link there.
 
 ## Usage
 
-- **Requirements**: the Markdown is shown to the left of the flow, and beside the app once you open a screen. Point at a line to highlight the element whose `spec` has the same words.
-- **Files**: the folder button at the top right lists everything in `specs/`. Pick a file to read it.
+- **Specs**: put them on a flow, a step or a todo, as many as you like: `spec: ["A sentence", details, { "Shown at once": ({ screen }) => screen.getByText("Milk") }]`. `details` is an imported Markdown file. A step’s specs appear under its screen, and the rest to the left of the flow. Point at one with an element to highlight it.
+- **Features**: `sf.spec(text, { flows })` takes Markdown or a string, and a file can have several.
+- **Files**: the folder button at the top right lists every `*.flow.ts` and the Markdown it imports. Pick a file to read it.
 - **Tests**: press ▶ on a feature to run its flows. A step turns red when its action fails or an element with a spec is gone. Check finer details with `sf.expect` inside `act`.
 - **Branches**: `from: add.at("The form opens")` starts a flow after that step of another one. A step name that doesn’t exist is a type error.
 - **Comments**: press Comment, then a screen, an element, a requirement or a flow, and talk or type. They are kept in `.scryflow/comments.json`, which is not committed.

@@ -7,10 +7,10 @@ import type {
 } from "node:http";
 import { text } from "node:stream/consumers";
 import type { Connect, Plugin } from "vite";
-import { scryflowServer, inject, PATH, type Options } from "./server.ts";
+import { scryflowServer, inject, PATH } from "./server.ts";
 
-function serve(use: Connect.Server["use"], root: string, options: Options) {
-  const answer = scryflowServer(root, options);
+function serve(use: Connect.Server["use"], root: string) {
+  const answer = scryflowServer(root);
   use(
     (req: IncomingMessage, res: ServerResponse, next: Connect.NextFunction) => {
       if (req.url?.startsWith(`${PATH}/`)) {
@@ -93,10 +93,10 @@ function rewrite(res: ServerResponse) {
   });
 }
 
-export const scryflow = (options: Options = {}): Plugin => ({
+export const scryflow = (): Plugin => ({
   name: "scryflow",
   configureServer: ({ middlewares, config }) =>
-    serve(middlewares.use.bind(middlewares), config.root, options),
+    serve(middlewares.use.bind(middlewares), config.root),
   configurePreviewServer: ({ middlewares, config }) =>
-    serve(middlewares.use.bind(middlewares), config.root, options),
+    serve(middlewares.use.bind(middlewares), config.root),
 });

@@ -28,10 +28,13 @@ export type Step = { at: Path; label: string } & (
   | { kind: "history"; by: number }
 );
 
-/** 要素1つの要件 */
+/** 要件1つ */
 export interface Need {
-  element: (fixtures: Fixtures) => Locator;
   text: string;
+  /** import した Markdown なら、その場所 */
+  path?: string;
+  /** 画面の中の、それを満たす要素 */
+  element?: (fixtures: Fixtures) => Locator;
 }
 /** 画面1つ。act が null なら、まだ無い画面 */
 export interface Screen {
@@ -51,6 +54,7 @@ export interface Flow {
   path: string[];
   /** 分けた元と、そのいくつ目の画面の後か */
   from: { flow: Flow; after: number } | null;
+  needs: Need[];
   screens: Screen[];
 }
 /** 機能1つ。`sf.spec` 1つ */
@@ -80,10 +84,10 @@ export type Mode = "requirements" | "tests";
 export type Theme = "light" | "dark";
 export type SizeName = "phone" | "tablet" | "desktop";
 
-/** server が返す物。specs は、フォルダの中のどれかが変わると替わる */
+/** server が返す物。specs は、フローか、そこで読む物が変わると替わる */
 export interface Design {
   specs: string;
-  /** そのフォルダの中のファイル */
+  /** フローと、そこから import した Markdown の場所 */
   files: string[];
   comments: Comment[];
 }

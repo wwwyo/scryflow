@@ -16,7 +16,14 @@ import {
   TAG,
   within,
 } from "./dom.ts";
-import { flowsOf, placeOf, sceneId, specOf, titlesTo, wayTo } from "./flows.ts";
+import {
+  flowsOf,
+  pagesOf,
+  placeOf,
+  sceneId,
+  titlesTo,
+  wayTo,
+} from "./flows.ts";
 import { Overview } from "./overview.ts";
 import { Page, shortcut } from "./page.ts";
 import { Panel, shown } from "./panel.ts";
@@ -38,7 +45,7 @@ import { wear } from "./theme.ts";
 import { sheet, tree, type Sheet } from "./tree.ts";
 import { inBar, scroll, tool } from "./ui.ts";
 import css from "./style.css?inline";
-import type { Comment, Frame, Mode, Verdict } from "./types.ts";
+import type { Comment, Flow, Frame, Mode, Screen, Verdict } from "./types.ts";
 
 export function begin() {
   const host = document.createElement(TAG);
@@ -400,34 +407,10 @@ export function begin() {
   });
   const featureOf = (flow?: string) =>
     files.features.find(({ flows }) => flows.some(({ id }) => id === flow));
-  const paperOf = (flow?: string) => {
-    const feature = featureOf(flow);
-    return feature && specOf(feature);
+  const pagesFor = (flow?: Flow, screen?: Screen) => {
+    const feature = featureOf(flow?.id);
+    return flow && feature ? pagesOf(feature, flow, screen) : [];
   };
-  /** 紙の文を指したら、同じ文を spec に書いた要素を塗る */
-  let asked: string | null = null;
-  async function light(text: string | null) {
-    asked = text;
-    const flow = current();
-    const now = marks.get("now");
-    const scenes = (text && flow ? wayTo(flow) : []).filter(
-      ({ id, screen }) =>
-        (overview || id === now) &&
-        screen.needs.some((need) => need.text === text),
-    );
-    const seen = await Promise.all(
-      scenes.map(async ({ id, screen }) => ({ frame: await get(id), screen })),
-    );
-    if (text !== asked) return;
-    pointing.lit = seen.flatMap(({ frame, screen }) =>
-      screen.needs.flatMap((need, i) => {
-        const at = frame?.needs[i];
-        return at && need.text === text
-          ? [{ page: frame.page, at, label: "", state: frame.id }]
-          : [];
-      }),
-    );
-  }
   const panel: Panel = new Panel({
     files,
     mode,
@@ -436,11 +419,12 @@ export function begin() {
     verdict: (id) => judged.get(id),
     running: () => running,
     now: () => marks.get("now"),
-    spec: () =>
-      overview || mode() === "tests"
-        ? undefined
-        : paperOf(panel.chosen ?? undefined),
-    light,
+    spec: () => {
+      const flow = panel.chosen ? current() : undefined;
+      if (overview || mode() === "tests" || !flow) return [];
+      const now = marks.get("now");
+      return pagesFor(flow, wayTo(flow).find(({ id }) => id === now)?.screen);
+    },
     about: (label, node, state) => {
       if (pointing.on) pointing.about(label, node, state);
     },
@@ -472,10 +456,12 @@ export function begin() {
       await draw();
     }
     // 要件の文なら、その要件を出す
-    const about = files.features.find(
-      ({ id, flows }) =>
-        id === comment.file || flows.some(({ file }) => file === comment.file),
+    const near = files.features.filter(
+      ({ file, flows }) =>
+        file === comment.file || flows.some((x) => x.file === comment.file),
     );
+    const about =
+      near.find(({ title }) => title === comment.screen?.[0]) ?? near[0];
     if (first && !first.at.length && !first.state && about)
       if (featureOf(current()?.id) !== about && about.flows[0]) {
         panel.choose(about.flows[0].id);
@@ -573,7 +559,7 @@ export function begin() {
             tests ? judged.get(flow.id) : undefined,
             marks.get("now"),
             sized(),
-            tests ? undefined : paperOf(flow.id),
+            tests ? undefined : pagesFor(flow),
           ),
         );
     }
@@ -595,7 +581,6 @@ export function begin() {
         scroll: device ? (device.task.scrolled?.() ?? []) : scrolled(),
       }),
       place,
-      light,
       mark: (spots) => {
         pointing.lit = spots;
       },

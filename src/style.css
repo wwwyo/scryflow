@@ -496,10 +496,19 @@ kbd {
   position: absolute;
   top: 0;
   left: 0;
+  display: grid;
+  gap: 16px;
+  transform-origin: 0 0;
+}
+.spec .page {
+  position: relative;
   border-radius: 8px;
   background: var(--paper);
   box-shadow: 0 0 0 1px var(--line);
-  transform-origin: 0 0;
+}
+/* 2枚目からは、ファイルの名前の分を空ける */
+.spec .page + .page:has(.file) {
+  margin-top: 20px;
 }
 .file {
   display: flex;
@@ -518,18 +527,21 @@ kbd {
 }
 /* 画面の枠より大きくしない。読む時は図を拡大する */
 .spec .prose {
-  padding: 12px 14px;
-  font-size: 11px;
+  padding: 10px 12px;
+  font-size: 10px;
   line-height: 1.5;
 }
 .spec .prose :is(h2, h3) {
-  font-size: 12px;
+  font-size: 11px;
 }
 .spec .prose > * + * {
   margin-top: 8px;
 }
 .spec .prose li + li {
   margin-top: 4px;
+}
+.side .page > .prose:first-child {
+  padding-top: 12px;
 }
 /* 画面を開いている間は、一覧の下に要件を出す */
 .side:has(.beside) > [data-slot="scroll-area"]:first-of-type {
@@ -673,11 +685,21 @@ kbd {
   font-size: 12px;
   line-height: 1.5;
 }
-.card .needs li {
+.card .needs > li {
+  padding: 0;
   color: var(--quiet);
+  font-size: inherit;
+  line-height: inherit;
 }
-.card .needs li:hover {
+.card .needs > li:hover {
   color: var(--ink);
+}
+.card .needs > li + li,
+.card .needs > li > * + * {
+  margin-top: 4px;
+}
+.card .needs h3 {
+  font-size: inherit;
 }
 .ring {
   fill: none;

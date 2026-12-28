@@ -1,6 +1,6 @@
 // 俯瞰に出す、フロー1本の枠を決める。
-import { type Spec, wayTo } from "./flows.ts";
-import type { Flow, Frame, Path, Verdict } from "./types.ts";
+import { type Paper, wayTo } from "./flows.ts";
+import type { Flow, Frame, Need, Path, Verdict } from "./types.ts";
 
 export interface Tile {
   id: string;
@@ -13,13 +13,13 @@ export interface Tile {
   size: Frame["size"];
   /** まだ流していなければ無い */
   frame?: Frame;
-  /** この画面の要素の要件 */
-  needs: { text: string; at: Path | null }[];
+  /** この画面の要件と、それを満たす要素の場所 */
+  needs: (Need & { at: Path | null })[];
 }
 export interface Board {
   title: string;
   /** フローの左に並べる要件 */
-  spec?: Spec;
+  pages: Paper[];
   tiles: Tile[];
   now: string | null;
 }
@@ -31,11 +31,12 @@ export function boardOf(
   now: string | null,
   /** 決めた大きさ。無ければ、写した時の大きさ */
   chosen: Frame["size"] | null,
-  spec?: Spec,
+  /** 要件。無ければ、画面の要件も出さない */
+  pages?: Paper[],
 ): Board {
   return {
     title: flow.name,
-    ...(spec && { spec }),
+    pages: pages ?? [],
     now,
     tiles: wayTo(flow).map(({ id, own, k, screen }) => {
       const frame = screen.act ? frames.get(id) : undefined;
@@ -47,9 +48,9 @@ export function boardOf(
         wrong: own ? verdict?.wrong[k] : undefined,
         size: chosen ?? frame?.size ?? { w: innerWidth, h: innerHeight },
         frame,
-        needs: spec
-          ? screen.needs.map(({ text }, i) => ({
-              text,
+        needs: pages
+          ? screen.needs.map((need, i) => ({
+              ...need,
               at: frame?.needs[i] ?? null,
             }))
           : [],

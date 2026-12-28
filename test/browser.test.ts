@@ -50,7 +50,7 @@ const SLOW = { timeout: 10_000 };
 const press = (name: string) =>
   page.getByRole("button", { name, exact: true }).click();
 
-test("要件を、俯瞰ではフローの左に、画面を開いたら左の欄に出す", async () => {
+test("フローの要件を、俯瞰では左の紙に、画面を開いたら左の欄に出す", async () => {
   await page.goto(server.resolvedUrls?.local[0] ?? "");
   await press("Overview");
   const need = page.getByRole("listitem").getByText("名前だけで足せる");
@@ -58,10 +58,17 @@ test("要件を、俯瞰ではフローの左に、画面を開いたら左の�
   expect(await page.getByText("shopping.md").count()).toBe(1);
 
   await expect.poll(() => page.locator(".stage iframe").count(), SLOW).toBe(3);
-  // 狭い窓でも、紙は画面の枠より太くならない
+  // 狭い窓でも、紙は画面の枠の7割までにする
   const wide = async (what: string) =>
     (await page.locator(what).first().boundingBox())?.width ?? 0;
-  expect(await wide(".spec")).toBeLessThanOrEqual((await wide(".stage")) + 1);
+  expect(await wide(".spec")).toBeLessThanOrEqual(
+    (await wide(".stage")) * 0.7 + 1,
+  );
+  // 画面の要件は、その画面の下に出す
+  await page
+    .locator(".needs")
+    .getByText("開いたら、名前の欄だけが出る")
+    .waitFor();
   await press("Open 一覧に足した物が出る");
   await page
     .getByRole("region", { name: "Spec" })
@@ -161,7 +168,7 @@ test("ファイルの一覧から、要件とフローの中身を開ける", as
   const files = page.getByRole("tree", { name: "Files" });
   await files.getByRole("treeitem", { name: "shopping.md" }).click();
   const doc = page.getByRole("region", { name: "specs/shopping.md" }).first();
-  await doc.getByRole("listitem").getByText("名前だけで足せる").waitFor();
+  await doc.getByText("買う物を1つも忘れない").waitFor();
   await Bun.write(
     join(root, "specs/shopping.md"),
     "# 買い忘れを無くす\n\n書き直した",
@@ -169,15 +176,19 @@ test("ファイルの一覧から、要件とフローの中身を開ける", as
   await doc.getByText("書き直した").waitFor();
 
   await files.getByRole("treeitem", { name: "shopping.flow.ts" }).click();
-  await page.getByText('.flow("思い出した物を足す")').waitFor();
+  await page.getByText('.flow("思い出した物を足す"').waitFor();
   await press("Close file");
   await press("Files");
 }, 60_000);
 
-test("要件の Markdown だけを足しても、選んで読める", async () => {
+test("画面のコードの隣に置いたフローも拾い、要件だけでも読める", async () => {
   await Bun.write(
-    join(root, "specs/share.md"),
+    join(root, "src/share/share.md"),
     "# 家族と分ける\n\n## 決めた事\n\n- 一覧は1つだけ\n",
+  );
+  await Bun.write(
+    join(root, "src/share/share.flow.ts"),
+    'import { sf } from "scryflow";\nimport text from "./share.md";\nexport const share = sf.spec(text, { flows: [] });\n',
   );
   await page.getByRole("radio", { name: "Requirements" }).click();
   await press("家族と分ける");

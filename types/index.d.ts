@@ -117,11 +117,19 @@ export interface Markdown {
   readonly text: string;
 }
 
+/** 要件。文をそのまま書くか、import した Markdown を渡す */
+export type Text = string | Markdown;
+type Many<T> = T | readonly T[];
+
+export interface TodoOptions {
+  /** その画面の要件。いくつでも書ける */
+  spec?: Many<Text>;
+}
 export interface StepOptions {
   /** する操作。前の step の続きから始まり、始めの step は `app.open()` で開く */
   act: (fixtures: Fixtures) => Promise<void>;
-  /** 操作した後の画面で満たす要件。Markdown と同じ文から、それを満たす要素を引く。その要素が見えなければ、だめになる */
-  spec?: Record<string, (fixtures: Fixtures) => Locator>;
+  /** その画面の要件。いくつでも書ける。`{ 文: それを満たす要素 }` で書くと、その要素が見えない時にだめになる */
+  spec?: Many<Text | Record<string, (fixtures: Fixtures) => Locator>>;
 }
 /** フローの中の1か所。`flow.at("step の名前")` で作る */
 export interface Point {
@@ -130,6 +138,8 @@ export interface Point {
 export interface FlowOptions {
   /** 別のフローの途中から始める時の、その場所 */
   from?: Point;
+  /** このフロー全体の要件。いくつでも書ける */
+  spec?: Many<Text>;
 }
 /**
  * ユーザーフロー。step をつなぐ。つなぐたびに新しい物を返し、元は変わらない。
@@ -143,7 +153,10 @@ export interface Flow<Step extends string> {
     options: StepOptions,
   ): Flow<Step | Name>;
   /** まだ作っていない画面 */
-  todo<const Name extends string>(name: Name): Flow<Step | Name>;
+  todo<const Name extends string>(
+    name: Name,
+    options?: TodoOptions,
+  ): Flow<Step | Name>;
   /** その step の後。別のフローの from に渡す */
   at(step: Step): Point;
 }
@@ -151,15 +164,15 @@ export interface SpecOptions {
   /** 見せる順。途中から始まるフローも、ここに並べる */
   flows: readonly Flow<string>[];
 }
-/** 機能1つ。`*.flow.ts` から `export const 名前 = sf.spec(…)` で1つ export する */
+/** 機能1つ。`*.flow.ts` から `export const 名前 = sf.spec(…)` で export する */
 export interface Spec {
-  readonly text: Markdown;
+  readonly text: Text;
 }
 
-/** 要件に、操作の流れを付ける。同じ物がそのまま test になる */
+/** 要件と、操作の流れ。同じ物がそのまま test になる */
 export declare const sf: {
-  /** Markdown の始めの `# ` が機能の名前になる */
-  spec(text: Markdown, options: SpecOptions): Spec;
+  /** 始めの行が機能の名前になり、後ろが何のためかになる */
+  spec(text: Text, options: SpecOptions): Spec;
   flow(name: string, options?: FlowOptions): Flow<never>;
   /** spec に書かない所を確かめる。act の中で使う */
   expect: {
