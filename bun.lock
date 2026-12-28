@@ -9,7 +9,7 @@
         "@phosphor-icons/core": "2.1.1",
         "@types/bun": "1.5.0",
         "@ui-sdk/core": "0.1.0-beta.26",
-        "@ui-sdk/web": "0.1.0-beta.25",
+        "@ui-sdk/web": "0.1.0-beta.26",
         "dom-accessibility-api": "0.7.1",
         "eslint": "10.17.0",
         "lit": "3.3.3",
@@ -168,7 +168,7 @@
 
     "@ui-sdk/core": ["@ui-sdk/core@0.1.0-beta.26", "", {}, "sha512-VP0AQxU2PBtFuVSXFUew4p80KVy0HuQY9rDKTgqO6C3ipRDeVSEsG7gX/nT3pJmm0Lb0ecXF6aJnURHsvcUuqw=="],
 
-    "@ui-sdk/web": ["@ui-sdk/web@0.1.0-beta.25", "", { "peerDependencies": { "@ui-sdk/core": "^0.1.0-beta.25" } }, "sha512-Nb2uax3QkYkQjvpL48hMmSv/7BV1HYeYFnUcvjSwuKAnvm2ZVbkp+Qsfu7y03f127N+vg/RD5HjufzkUJDLSDw=="],
+    "@ui-sdk/web": ["@ui-sdk/web@0.1.0-beta.26", "", { "peerDependencies": { "@ui-sdk/core": "^0.1.0-beta.26" } }, "sha512-WM96w0WqTgiIhOnij6vRXypSxcTXPv9daSXoW7TcNim6altojLq9vcJVxHsL/QK87HkORvmN/RJeFq6MnO3CpQ=="],
 
     "acorn": ["acorn@8.19.2", "", { "bin": { "acorn": "bin/acorn" } }, "sha512-UlXz1bm+5jr58+6wbIbp2doUeFW8j+aQzLQjdP5o3jymYJ4GzQcYgqEKrMXG+4GSaQ3UB6pF6TmtxQwLmLq6gA=="],
 
