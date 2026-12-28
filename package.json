@@ -31,7 +31,7 @@
     "lint:md": "bun lint -c tools/markdown.lint.config.ts '**/*.md'"
   },
   "devDependencies": {
-    "@eslint/markdown": "9.0.0",
+    "@eslint/markdown": "9.1.0",
     "@phosphor-icons/core": "2.1.1",
     "@types/bun": "1.5.0",
     "@ui-sdk/core": "0.1.0-beta.25",
@@ -40,7 +40,7 @@
     "eslint": "10.17.0",
     "lit": "3.3.3",
     "playwright-core": "1.66.1",
-    "rrweb-snapshot": "2.4.0",
+    "rrweb-snapshot": "2.4.1",
     "typescript": "7.1.2",
     "vite": "8.4.4"
   },
