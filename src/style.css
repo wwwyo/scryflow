@@ -522,7 +522,7 @@ output {
 .spec .prose {
   padding: 24px;
 }
-.spec .prose:has(> ul:last-child [data-need]) {
+.spec .prose:has(> .needs) {
   padding-bottom: 16px;
 }
 /* 画面を開いている間は、一覧の下に要件を出す */
@@ -652,7 +652,7 @@ output {
 .tip {
   fill: var(--mark);
 }
-.needs {
+.card .needs {
   position: absolute;
   top: calc(100% + 8px / var(--z));
   left: 0;
@@ -667,10 +667,10 @@ output {
   font-size: 12px;
   line-height: 1.5;
 }
-.needs li {
+.card .needs li {
   color: var(--quiet);
 }
-.needs li:hover {
+.card .needs li:hover {
   color: var(--ink);
 }
 .ring {
@@ -894,18 +894,18 @@ button.mark > :last-child {
 .prose li + li {
   margin-top: 8px;
 }
-.prose ul:has([data-need]) {
+.prose .needs {
   padding: 0;
   list-style: none;
 }
 /* 指した時の塗りは字の外へ少し出し、間の線は字の幅にそろえる */
-.prose li[data-need] {
+.prose .needs li {
   position: relative;
   margin: 0 -8px;
   padding: 8px;
   border-radius: 8px;
 }
-.prose li[data-need] + li[data-need]::before {
+.prose .needs li + li::before {
   content: "";
   position: absolute;
   inset: 0 8px auto;
@@ -917,7 +917,7 @@ button.mark > :last-child {
   cursor: crosshair;
 }
 @media (hover: hover) {
-  .prose li[data-need]:hover {
+  .prose .needs li:hover {
     background: var(--hover);
   }
   :host([data-pointing]) .side .prose > :not(ul, ol):hover,

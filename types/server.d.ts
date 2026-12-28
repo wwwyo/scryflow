@@ -1,8 +1,8 @@
 export declare const PATH = "/__specflow";
 export declare const inject: (html: string) => string;
 export interface Options {
-  /** ユーザーフローを `<機能>.e2e.ts` に書くフォルダ */
-  tests?: string;
+  /** `<機能>.md` と `<機能>.flow.ts` を置くフォルダ。無ければ `specs` */
+  specs?: string;
 }
 export declare function specflowServer(
   root: string,

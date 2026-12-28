@@ -10,8 +10,8 @@
     "types"
   ],
   "exports": {
-    "./test": {
-      "types": "./types/test.d.ts"
+    ".": {
+      "types": "./types/index.d.ts"
     },
     "./server": {
       "types": "./types/server.d.ts",

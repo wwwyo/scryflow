@@ -1,4 +1,4 @@
-// フローを、見えない iframe の中で始めから流す。`test` に渡す app・screen・browser と、`expect` もここにある。
+// フローを、見えない iframe の中で始めから流す。step に渡す app・screen・browser と、`expect` もここにある。
 import type {
   BrowserExpectation,
   LocatorExpectation,
@@ -7,7 +7,7 @@ import type {
   Locator as LocatorFixture,
   Route,
   TextMatch,
-} from "../types/test.d.ts";
+} from "../types/index.d.ts";
 import { el, sleep, textOf, words } from "./dom.ts";
 import type { Scene } from "./flows.ts";
 import type { Inside, Job, Seat } from "./inside.ts";
@@ -89,8 +89,8 @@ class Driver {
   pressed: Path[] = [];
   /** 確かめた要素。写す時に見える所へ動かす */
   looked?: Element;
-  /** 確かめた要件と、その要素 */
-  readonly met = new Map<string, Element>();
+  /** 要件が付いた要素 */
+  needs: (Element | null)[] = [];
   page?: Inside;
   readonly #root: ParentNode & Node;
   readonly #routes: { pattern: Pattern; handler: Handler }[] = [];
@@ -225,10 +225,7 @@ class Driver {
     return {
       ...this.here.shot(this.looked),
       pressed: this.pressed,
-      meets: [...this.met].map(([name, node]) => ({
-        name,
-        at: this.here.aim(node).at,
-      })),
+      needs: this.needs.map((node) => node && this.here.aim(node).at),
     };
   }
 }
@@ -407,17 +404,9 @@ async function hold(
     if (performance.now() > end) throw new Wrong(what());
 }
 
-function ofLocator(
-  locator: Locator,
-  need?: string,
-  not = false,
-): LocatorExpectation {
+function ofLocator(locator: Locator, not = false): LocatorExpectation {
   const { driver, query } = locator;
-  const found = () => {
-    const nodes = driver.here.all(query);
-    if (need && nodes[0]) driver.met.set(need, nodes[0]);
-    return nodes;
-  };
+  const found = () => driver.here.all(query);
   const visible = () => {
     const nodes = found();
     if (nodes.length > 1)
@@ -451,7 +440,7 @@ function ofLocator(
   };
   return {
     get not() {
-      return ofLocator(locator, need, !not);
+      return ofLocator(locator, !not);
     },
     toBeVisible: (wait) =>
       hold(
@@ -512,18 +501,26 @@ function ofBrowser(browser: Browser, not = false): BrowserExpectation {
       ),
   };
 }
-export function expect(
-  target: LocatorFixture,
-  need?: string,
-): LocatorExpectation;
+export function expect(target: LocatorFixture): LocatorExpectation;
 export function expect(target: BrowserFixture): BrowserExpectation;
 export function expect(
   target: LocatorFixture | BrowserFixture,
-  need?: string,
 ): LocatorExpectation | BrowserExpectation {
-  if (target instanceof Locator) return ofLocator(target, need);
+  if (target instanceof Locator) return ofLocator(target);
   if (target instanceof Browser) return ofBrowser(target);
   throw new Error("expect takes a locator or browser");
+}
+
+/** 要件が付いた要素。指すのは1つなので、見えている初めの1つにする */
+async function met(target: LocatorFixture): Promise<Element | null> {
+  if (!(target instanceof Locator))
+    throw new Error("sf.spec takes a function that returns a locator");
+  for (const end = performance.now() + WAIT; ; await sleep(25)) {
+    const node = target.driver.here
+      .all(target.query)
+      .find((x) => x.checkVisibility({ visibilityProperty: true }));
+    if (node || performance.now() > end) return node ?? null;
+  }
 }
 
 export async function run(
@@ -543,16 +540,24 @@ export async function run(
   const wrong: Verdict["wrong"] = {};
   try {
     for (const { id, own, k, screen } of scenes) {
-      if (!screen.body) return wrong;
+      if (!screen.act) return wrong;
       driver.pressed = [];
       driver.looked = undefined;
-      driver.met.clear();
+      driver.needs = [];
       let failed: unknown;
       try {
-        await screen.body(fixtures);
+        await screen.act(fixtures);
       } catch (e) {
         failed = e;
       }
+      const missing: string[] = [];
+      if (own && driver.page && (!failed || failed instanceof Wrong))
+        for (const { element, text } of screen.needs) {
+          const node = await met(element(fixtures));
+          driver.needs.push(node);
+          driver.looked ??= node ?? undefined;
+          if (!node) missing.push(text);
+        }
       const stop = failed && !(failed instanceof Wrong);
       const why = driver.page?.held()
         ? "Sends a write. Press Run to allow it"
@@ -560,7 +565,9 @@ export async function run(
           ? failed instanceof Error
             ? failed.message
             : String(failed)
-          : driver.page?.upset();
+          : missing.length
+            ? `Element not found: ${missing.join(", ")}`
+            : driver.page?.upset();
       if (own && why) wrong[k] = why;
       if (own && driver.page) await took(id, driver.shot());
       if (stop)

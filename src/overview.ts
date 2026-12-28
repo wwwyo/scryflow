@@ -134,7 +134,7 @@ export class Overview implements Stage {
       render(paper(spec, this.#act.light), this.#spec);
       this.#world.append(this.#spec);
     } else this.#spec.remove();
-    this.#title.textContent = title;
+    this.#title.textContent = tiles.length ? title : "";
     this.#now = now;
     // iframe は動かすと中身が消えるので、残る枠は置いたままにする
     const old = new Map(this.#cards.map((card) => [card.id, card]));
@@ -372,7 +372,9 @@ export class Overview implements Stage {
               "li",
               {
                 onpointerenter: () =>
-                  act.mark([{ page: "", at, label: text, state: id }]),
+                  act.mark(
+                    at ? [{ page: "", at, label: text, state: id }] : [],
+                  ),
                 onpointerleave: () => act.mark([]),
               },
               text,
@@ -473,7 +475,7 @@ export class Overview implements Stage {
         const box = node.getBoundingClientRect();
         const need = each.needs[i];
         // 要件の文を押したら、その文が付いた要素へのコメントにする
-        if (need && covers(box, x, y))
+        if (need?.at && covers(box, x, y))
           return {
             ...this.#screen(each),
             spot: {

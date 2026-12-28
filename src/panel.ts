@@ -5,7 +5,8 @@ import { html, nothing, type TemplateResult } from "lit";
 import type { Files } from "./design.ts";
 import { textOf } from "./dom.ts";
 import { wayTo, type Scene } from "./flows.ts";
-import { paper, type Light, type Spec } from "./spec.ts";
+import { paper, type Light } from "./spec.ts";
+import type { Spec } from "./flows.ts";
 import { icon, scroll, tool, type IconName } from "./ui.ts";
 import type { Feature, Flow, Mode, Verdict } from "./types.ts";
 
@@ -121,7 +122,7 @@ export class Panel {
       ${scroll(
         "Features",
         html` ${files.wrong ? html`<p class="why broken">${files.wrong}</p>` : nothing}
-        ${features.length || files.wrong ? html`<nav class="list" aria-label="Features">${features.map((feature) => this.#feature(feature))}</nav>` : html`<p class="quiet">No flows yet. Write one in tests/*.e2e.ts.</p>`}`,
+        ${features.length || files.wrong ? html`<nav class="list" aria-label="Features">${features.map((feature) => this.#feature(feature))}</nav>` : html`<p class="quiet">No flows yet. Write one in specs/.</p>`}`,
       )}${spec ? scroll("Spec", html`<div @click=${this.#asked}>${paper(spec, light)}</div>`, "beside") : nothing}`;
   }
   readonly #asked = (e: Event) => {
@@ -195,7 +196,7 @@ export class Panel {
               )
             : nothing
         }`,
-      first
+      first?.screens.length
         ? html`<ul aria-label=${title}>
             ${flows.map((flow) => html`<li>${this.#flow(flow)}</li>`)}
           </ul>`
@@ -233,7 +234,7 @@ export class Panel {
       <ui-button @action=${this.#press(screen.title, flow, id)}
         ><button
           type="button"
-          class="go step ${own ? "" : "old"} ${screen.body ? "" : "todo"}"
+          class="go step ${own ? "" : "old"} ${screen.act ? "" : "todo"}"
           aria-current=${id === this.#hooks.now() ? "true" : nothing}
         >
           <small>${i + 1}</small><span>${screen.title}</span>
@@ -259,6 +260,6 @@ export const shown = (features: Feature[], mode: Mode): Feature[] =>
         }))
         .filter(({ flows }) => flows.length);
 const playable = ({ screens }: Flow) => {
-  const at = screens.findIndex(({ body }) => !body);
+  const at = screens.findIndex(({ act }) => !act);
   return at < 0 ? screens.length : at;
 };

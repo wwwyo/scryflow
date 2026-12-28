@@ -2,7 +2,7 @@
 
 [日本語](docs/README.ja.md)
 
-See every screen of your running app laid out as user flows, then point at one and say what to change. Your comments go to a file your coding agent reads. Flows are written like E2E tests, and each `test` becomes one screen. It runs only under `vite` and `vite preview`, so nothing reaches your build.
+See every screen of your running app laid out as user flows, then point at one and say what to change. Your comments go to a file your coding agent reads. You write what the feature is for, its screens and what each element does, and the same file runs as a test. It runs only under `vite` and `vite preview`, so nothing reaches your build.
 
 This is an early prototype, and the syntax may change.
 
@@ -20,33 +20,50 @@ import { defineConfig } from "vite";
 export default defineConfig({ plugins: [specflow()] });
 ```
 
-Write a flow in `tests/shopping.e2e.ts`, start `vite`, and press Overview at the bottom of the page. [example](example) is a complete app.
+Write what the feature is for in `specs/shopping.md` and its steps in `specs/shopping.flow.ts`. Then start `vite`, and press Overview at the bottom of the page. [example](example) is a complete app.
+
+```md
+# Never forget an item
+
+Get everything on the list, every time.
+```
 
 ```ts
-import { describe, expect, test } from "specflow/test";
+import { sf } from "specflow";
+import text from "./shopping.md";
 
-describe("Never forget an item", () => {              // feature: what the user wants to do
-  describe("Add an item", () => {                     // flow: crosses as many pages as it needs
-    test("The list opens", async ({ app }) => {       // screen
-      await app.open("/");
-    });
-    test("The form opens", async ({ screen }) => {    // continues from the screen above
-      await screen.getByRole("link", "Add").click();
-      await expect(screen.getByLabel("Name"), "add").toBeVisible(); // meets the requirement "add"
-    });
-    test.todo("Items are sorted by aisle");           // not built yet
+const add = sf
+  .flow("Add an item") // crosses as many pages as it needs
+  .step("The list opens", {
+    act: ({ app }) => app.open("/"),
+  })
+  .step("The form opens", {
+    act: ({ screen }) => screen.getByRole("link", "Add").click(),
+    spec: { // what must hold on the screen after act
+      "Adding takes only a name": ({ screen }) => screen.getByLabel("Name"),
+    },
+  })
+  .todo("Items are sorted by aisle"); // not built yet
+
+const refuse = sf
+  .flow("Refuse an empty name", { from: add.at("The form opens") })
+  .step("The reason shows", {
+    act: ({ screen }) => screen.getByRole("button", "Save").click(),
   });
-});
+
+export const shopping = sf.spec(text, { flows: [add, refuse] });
 ```
 
 ## Usage
 
-- **Requirements**: write them next to the test in `tests/shopping.md`. The file is shown to the left of the flow, and beside the app once you open a screen. Point at a line such as `- add: Adding takes only a name` to highlight the element whose `expect` names it.
-- **Tests**: press ▶ on a feature to run its flows. What fails turns red.
-- **Comments**: press Comment, then a screen, an element, a requirement or a test case, and talk or type. They are kept in `.specflow/comments.json`, which is not committed. An agent replies with `"replies": [{ "by": "agent", "text": "…" }]` and closes one with `"done": true`.
+- **Requirements**: the Markdown and the specs of its elements are shown to the left of the flow, and beside the app once you open a screen. Point at one to highlight its element.
+- **Tests**: press ▶ on a feature to run its flows. A step turns red when its action fails or an element with a spec is gone. Check finer details with `sf.expect` inside `act`.
+- **Branches**: `from: add.at("The form opens")` starts a flow after that step of another one. A step name that doesn’t exist is a type error.
+- **Many files**: `export` a flow from its own `*.flow.ts`, import it by the same name, and list it in `flows`.
+- **Comments**: press Comment, then a screen, an element, a requirement or a flow, and talk or type. They are kept in `.specflow/comments.json`, which is not committed. An agent replies with `"replies": [{ "by": "agent", "text": "…" }]` and closes one with `"done": true`.
 - **Screen size and theme**: the button at the top right sets both, for the overview and the app. The theme changes `prefers-color-scheme` and `color-scheme`, not a switch of your own.
 - **Keys**: Alt+V switches between the app and the overview, Alt+C comments, Alt+R opens the left pane.
-- **Mocks**: `browser.route()` replaces an API response. The other functions are in [types/test.d.ts](types/test.d.ts).
+- **Mocks**: `browser.route()` replaces an API response. The other functions are in [types/index.d.ts](types/index.d.ts).
 - **Without Vite's server**: pass requests under `/__specflow/` to `specflowServer()` from `specflow/server`, and pass your HTML through `inject()`.
 
 ## Before you use it

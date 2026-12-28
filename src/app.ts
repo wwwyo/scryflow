@@ -16,14 +16,13 @@ import {
   TAG,
   within,
 } from "./dom.ts";
-import { flowsOf, placeOf, sceneId, titlesTo, wayTo } from "./flows.ts";
+import { flowsOf, placeOf, sceneId, specOf, titlesTo, wayTo } from "./flows.ts";
 import { Overview } from "./overview.ts";
 import { Page, shortcut } from "./page.ts";
 import { Panel, shown } from "./panel.ts";
 import { Pointing, type Hit, type Stage } from "./pointing.ts";
 import { run } from "./run.ts";
 import { settings, SIZES } from "./settings.ts";
-import type { Spec } from "./spec.ts";
 import { scrolled, show } from "./snapshot.ts";
 import {
   frames,
@@ -348,7 +347,7 @@ export function begin() {
     blank: () => Boolean(overview),
     screen: (place) => {
       const at = placeOf(files.features, place?.state ?? null);
-      if (at) return { screen: titlesTo(at), file: at.feature.id };
+      if (at) return { screen: titlesTo(at), file: at.flow.file };
       // 要件の文か、俯瞰の余白なら、出しているフローへのコメント
       const flow =
         !place?.state && (overview || place?.page === "")
@@ -358,7 +357,7 @@ export function begin() {
         flows.some((x) => x.id === flow?.id),
       );
       return flow && feature
-        ? { screen: [feature.title, ...flow.path], file: feature.id }
+        ? { screen: [feature.title, ...flow.path], file: flow.file }
         : {};
     },
     send: (change) => files.comment(change),
@@ -378,38 +377,30 @@ export function begin() {
   });
   const featureOf = (flow?: string) =>
     files.features.find(({ flows }) => flows.some(({ id }) => id === flow));
-  function specOf(flow?: string): Spec | undefined {
+  const paperOf = (flow?: string) => {
     const feature = featureOf(flow);
-    const text = feature && files.docs[feature.id];
-    return (
-      (text && {
-        file: `${feature.id.replace(/^.*\/|\.e2e\.[jt]sx?$/g, "")}.md`,
-        title: feature.title,
-        text,
-      }) ||
-      undefined
-    );
-  }
-  /** 要件の文を指したら、それを満たす要素を塗る */
-  let needed: string | null = null;
-  async function light(need: string | null) {
-    needed = need;
+    return feature && specOf(feature);
+  };
+  /** 要素の要件を指したら、その要素を塗る */
+  let asked: string | null = null;
+  async function light(text: string | null) {
+    asked = text;
     const flow = current();
-    const ids = flow ? wayTo(flow).map(({ id }) => id) : [];
-    const now = marks.get("now") ?? "";
-    const seen = need
-      ? await Promise.all((overview ? ids : [now]).map(get))
-      : [];
-    if (need !== needed) return;
-    pointing.lit = seen.flatMap((frame) =>
-      (frame?.meets ?? [])
-        .filter(({ name }) => name === need)
-        .map(({ at }) => ({
-          page: frame?.page ?? "",
-          at,
-          label: "",
-          state: frame?.id ?? null,
-        })),
+    const now = marks.get("now");
+    const scenes = (text && flow ? wayTo(flow) : []).filter(
+      ({ id }) => overview || id === now,
+    );
+    const seen = await Promise.all(
+      scenes.map(async ({ id, screen }) => ({ frame: await get(id), screen })),
+    );
+    if (text !== asked) return;
+    pointing.lit = seen.flatMap(({ frame, screen }) =>
+      screen.needs.flatMap((need, i) => {
+        const at = frame?.needs[i];
+        return at && need.text === text
+          ? [{ page: frame.page, at, label: "", state: frame.id }]
+          : [];
+      }),
     );
   }
   const panel: Panel = new Panel({
@@ -423,7 +414,7 @@ export function begin() {
     spec: () =>
       overview || mode() === "tests"
         ? undefined
-        : specOf(panel.chosen ?? undefined),
+        : paperOf(panel.chosen ?? undefined),
     light,
     about: (label, node, state) => {
       if (pointing.on) pointing.about(label, node, state);
@@ -495,32 +486,24 @@ export function begin() {
   async function flow(asked?: string[]) {
     if (files.wrong) return;
     const mine = ++round;
-    const all = files.features.flatMap(({ of, flows }) =>
-      flows.map((x) => ({ flow: x, of })),
-    );
+    const all = flowsOf(files.features);
     await prune(
-      new Set(
-        all.flatMap(({ flow: x }) => x.screens.map((_, k) => sceneId(x, k))),
-      ),
-      new Set(all.map(({ flow: x }) => x.id)),
+      new Set(all.flatMap((x) => x.screens.map((_, k) => sceneId(x, k)))),
+      new Set(all.map((x) => x.id)),
     );
     judged = new Map((await verdicts()).map((x) => [x.id, x]));
     const size = sized() ?? { w: innerWidth, h: innerHeight };
     // 大きさや theme を替えたら、流し直す
     const look = [marks.get("size"), marks.get("theme")].join();
     const stale = asked
-      ? all.filter(({ flow: x }) => asked.includes(x.id))
-      : all.filter(({ flow: x, of }) => judged.get(x.id)?.of !== of + look);
+      ? all.filter((x) => asked.includes(x.id))
+      : all.filter((x) => judged.get(x.id)?.of !== x.of + look);
     // 見ているフローから流す
     stale.sort(
-      (a, b) =>
-        Number(b.flow.id === panel.chosen) - Number(a.flow.id === panel.chosen),
+      (a, b) => Number(b.id === panel.chosen) - Number(a.id === panel.chosen),
     );
-    for (const {
-      flow: { id },
-      flow: each,
-      of,
-    } of stale) {
+    for (const each of stale) {
+      const { id, of } = each;
       if (mine !== round) return;
       running = id;
       render();
@@ -562,7 +545,7 @@ export function begin() {
             tests ? judged.get(flow.id) : undefined,
             marks.get("now"),
             sized(),
-            tests ? undefined : specOf(flow.id),
+            tests ? undefined : paperOf(flow.id),
           ),
         );
     }

@@ -2,7 +2,7 @@
 
 [English](../README.md)
 
-動いているアプリの中で、機能とユーザーフローを俯瞰し、画面を指して話すと agent への直しの依頼になる。フローは E2E テストの形で書き、1つの `test` が1枚の画面として並ぶ。`vite` と `vite preview` でだけ動き、build した物には入らない。
+動いているアプリの中で、機能とユーザーフローを俯瞰し、画面を指して話すと agent への直しの依頼になる。何のための機能か、どんな画面が続くか、要素が何のためにあるかを書くと、同じファイルがそのまま test になる。`vite` と `vite preview` でだけ動き、build した物には入らない。
 
 試作中で、書き方は変わることがある。
 
@@ -29,7 +29,7 @@ export default defineConfig({ plugins: [specflow()] });
 | Requirements | 何を作るかを決める。要件とフローを読む |
 | Tests | できているかを確かめる。機能の右端の ▶ でフローを流し、だめな所を赤く出す |
 
-コメントはどちらでも書ける。画面と要素のほか、Requirements では要件の文、Tests ではテストケースの行も押せる。
+コメントはどちらでも書ける。画面と要素のほか、Requirements では要件の文、Tests ではフローと画面の行も押せる。
 
 右上のボタンで、画面の大きさと theme を選ぶ。俯瞰にもアプリにも効く。theme で替わるのは `prefers-color-scheme` と `color-scheme` で、アプリが自分で持つ切り替えは変わらない。
 
@@ -37,41 +37,50 @@ export default defineConfig({ plugins: [specflow()] });
 
 俯瞰に出るのは、選んだフロー1本。
 
-### 要件
+### 書き方
 
-テストの隣の `tests/<機能>.md` に書く。`- empty: 文` のように名前を付けた要件は、`expect(要素, "empty")` で指すと、その画面の下に文が出る。ファイルの中身は、俯瞰ではフローの左に、画面を開いている間は左の欄の一覧の下に出る。文を指すと、満たしている要素が青くなる。
+`specs/<機能>.md` に要件を、`specs/<機能>.flow.ts` に操作の流れを書き、commit する。要件だけ先に書いても、俯瞰に出る。
 
-### フロー
+```md
+# 買い忘れを無くす
 
-`tests/<機能>.e2e.ts` に書き、commit する。
-
-```ts
-import { describe, expect, test } from "specflow/test";
-
-describe("買い忘れを無くす", () => {                   // 機能
-  describe("思い出した物を足す", () => {              // フロー
-    test("買う物の一覧が出る", async ({ app }) => {     // 画面
-      await app.open("/");
-    });
-    test("足す画面が開く", async ({ screen }) => {
-      await screen.getByRole("link", "足す").click();
-    });
-    describe("名前が無ければ断る", () => {            // すぐ上の画面から分かれたフロー
-      test("理由が出る", async ({ screen }) => {
-        await screen.getByRole("button", "保存").click();
-        await expect(screen.getByRole("alert"), "empty").toBeVisible(); // 要件 empty を満たす所
-      });
-    });
-    test.todo("店の売り場の順に並ぶ");                // まだ無い画面
-  });
-});
+店で、買う物を1つも忘れない。
 ```
 
-- いちばん上の `describe` は、ページではなく、使う人がやりたい事にする。1つのフローは、要るだけページをまたぐ
-- 名前と引数は [e2e](https://e2e.com) の `@e2e-dev/web` にそろえてある。使える物は [types/test.d.ts](../types/test.d.ts)
-- e2e と違い、`test` は前の画面の続きから始まる。このため、同じファイルを `e2e run` でそのまま流すことはできない
+```ts
+import { sf } from "specflow";
+import text from "./shopping.md";
+
+const add = sf
+  .flow("思い出した物を足す")
+  .step("買う物の一覧が出る", {
+    act: ({ app }) => app.open("/"),
+  })
+  .step("足す画面が開く", {
+    act: ({ screen }) => screen.getByRole("link", "足す").click(),
+    spec: { // act の後の画面で満たす事と、その要素
+      "思い出した時に、名前だけで足せる": ({ screen }) => screen.getByLabel("名前"),
+    },
+  })
+  .todo("店の売り場の順に並ぶ"); // まだ無い所
+
+const refuse = sf
+  .flow("名前が無ければ断る", { from: add.at("足す画面が開く") })
+  .step("理由が出る", {
+    act: ({ screen }) => screen.getByRole("button", "保存").click(),
+  });
+
+export const shopping = sf.spec(text, { flows: [add, refuse] });
+```
+
+- `# ` の行が機能の名前になる。ページではなく、使う人がやりたい事にする。続きには、決めた事のように、画面のどの要素にも付かない話を書く
+- `from` には、別の flow のどの step の後から始まるかを書く。無い step の名前は型で止まる
+- flow は、別の `*.flow.ts` に書いて `export` し、同じ名前で import して `flows` に並べる
+- 要件を付けた要素が見えなければ、その step が赤くなる。文を指すと、要素が青くなる。細かい所は、`act` の中の `sf.expect` で確かめる
+- 機能と要素の要件は、俯瞰ではフローの左に、画面を開いている間は左の欄の一覧の下に出る
+- 名前と引数は [e2e](https://e2e.com) の `@e2e-dev/web` にそろえてある。使える物は [types/index.d.ts](../types/index.d.ts)
 - API の返事は `browser.route()` で替える
-- コメントで頼まれた画面は、agent がまず `test.todo` で足し、できたら中身を書く。`test.todo` は Requirements にだけ点線で出る
+- コメントで頼まれた画面は、agent がまず `.todo` で足し、できたら `.step` に替える。`.todo` の間は Requirements にだけ点線で出る
 - 保存領域は空の仮の物で、本人の物は変えない。cookie と API は本物なので、書き込みの通信は、▶ を押した時だけ送る
 - 写した画面と `fetch` の返事は、そのブラウザの IndexedDB にだけ置く
 - CI で流す口はまだ無い。サーバーで描く画面のデータ、XHR・WebSocket・SSE、時刻と乱数は、画面を開き直した時に再現しない

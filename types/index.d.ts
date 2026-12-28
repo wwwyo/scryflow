@@ -1,7 +1,8 @@
+/// <reference path="./md.d.ts" />
 // フローを書く時の語彙。名前と引数は e2e（https://e2e.com）の `@e2e-dev/web` にそろえてある。
 export type TextMatch = string | RegExp;
 export interface TextOptions {
-  /** false なら、大文字小文字を問わず一部だけ合えばよい */
+  /** 既定は true で、前後の空白を除いた全体が合う物。false なら、大文字小文字を問わず一部だけ合えばよい */
   exact?: boolean;
   /** true なら、見えている物だけ */
   visible?: boolean;
@@ -20,6 +21,7 @@ export interface Screen {
   getByTestId(id: TextMatch): Locator;
 }
 export interface Locator extends Screen {
+  /** hasText と hasNotText は、大文字小文字を問わず一部だけ見る */
   filter(options: {
     hasText?: TextMatch;
     hasNotText?: TextMatch;
@@ -43,6 +45,7 @@ export interface Locator extends Screen {
   }): Promise<void>;
 }
 export interface App {
+  /** アプリを path で開く。既定は `/` */
   open(path?: string): Promise<void>;
 }
 export interface Route {
@@ -90,6 +93,7 @@ interface Wait {
 export interface LocatorExpectation {
   readonly not: LocatorExpectation;
   toBeVisible(options?: Wait): Promise<void>;
+  /** 要素が無い時も通る */
   toBeHidden(options?: Wait): Promise<void>;
   toBeEnabled(options?: Wait): Promise<void>;
   toBeDisabled(options?: Wait): Promise<void>;
@@ -107,16 +111,59 @@ export interface BrowserExpectation {
   toHaveTitle(title: TextMatch, options?: Wait): Promise<void>;
 }
 
-/** いちばん外は機能、その中はフロー。フローの中に書くと、すぐ上の画面から分かれたフローになる */
-export declare const describe: (title: string, body: () => void) => void;
-/** 画面1つ。すぐ上の `test` の続きから始まる */
-export declare const test: {
-  (title: string, body: (fixtures: Fixtures) => Promise<void>): void;
-  /** まだ無い画面 */
-  todo(title: string): void;
-};
-export declare const expect: {
-  /** need は、隣の `<機能>.md` に `- 名前: 文` で書いた要件の名前。画面の下に、その文が出る */
-  (target: Locator, need?: string): LocatorExpectation;
-  (target: Browser): BrowserExpectation;
+/** `import billing from "./billing.md"` で読み込んだ要件 */
+export interface Markdown {
+  readonly path: string;
+  readonly text: string;
+}
+
+export interface StepOptions {
+  /** する操作。前の step の続きから始まり、始めの step は `app.open()` で開く */
+  act: (fixtures: Fixtures) => Promise<void>;
+  /** 操作した後の画面で満たす事。文から、それを満たす要素を引く。その要素が見えなければ、だめになる */
+  spec?: Record<string, (fixtures: Fixtures) => Locator>;
+}
+/** フローの中の1か所。`flow.at("step の名前")` で作る */
+export interface Point {
+  readonly after: number;
+}
+export interface FlowOptions {
+  /** 別のフローの途中から始める時の、その場所 */
+  from?: Point;
+}
+/**
+ * ユーザーフロー。step をつなぐ。つなぐたびに新しい物を返し、元は変わらない。
+ * 流すたびに、空の保存領域で始めの step から流す。from があれば、その step までを先に流す。
+ * Step は、これまでの step の名前
+ */
+export interface Flow<Step extends string> {
+  /** 操作1つと、その後の画面 */
+  step<const Name extends string>(
+    name: Name,
+    options: StepOptions,
+  ): Flow<Step | Name>;
+  /** まだ作っていない画面 */
+  todo<const Name extends string>(name: Name): Flow<Step | Name>;
+  /** その step の後。別のフローの from に渡す */
+  at(step: Step): Point;
+}
+export interface SpecOptions {
+  /** 見せる順。途中から始まるフローも、ここに並べる */
+  flows: readonly Flow<string>[];
+}
+/** 機能1つ。`*.flow.ts` から `export const 名前 = sf.spec(…)` で1つ export する */
+export interface Spec {
+  readonly text: Markdown;
+}
+
+/** 要件に、操作の流れを付ける。同じ物がそのまま test になる */
+export declare const sf: {
+  /** Markdown の始めの `# ` が機能の名前になる */
+  spec(text: Markdown, options: SpecOptions): Spec;
+  flow(name: string, options?: FlowOptions): Flow<never>;
+  /** spec に書かない所を確かめる。act の中で使う */
+  expect: {
+    (target: Locator): LocatorExpectation;
+    (target: Browser): BrowserExpectation;
+  };
 };

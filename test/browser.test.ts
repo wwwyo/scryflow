@@ -81,7 +81,7 @@ test("フローを流し、テストケースにコメントを書ける", async
   expect(existsSync(join(root, ".specflow/.gitignore"))).toBe(true);
   expect(note).toMatchObject({
     text: "売り場の順にして",
-    file: "tests/shopping.e2e.ts",
+    file: "specs/shopping.flow.ts",
     screen: ["買い忘れを無くす", "残りだけを見る"],
   });
 }, 60_000);
@@ -129,4 +129,30 @@ test("左の欄の幅を変えると、開き直しても同じ幅で出る", as
 
   await page.reload();
   await expect.poll(width, SLOW).toBe(404);
+}, 60_000);
+
+test("要件を付けた要素が消えたら、その画面が赤くなる", async () => {
+  const file = join(root, "specs/shopping.flow.ts");
+  const text = await Bun.file(file).text();
+  await Bun.write(file, text.replace('買った物を隠す"),', '売り場"),'));
+  await press("Overview");
+  await page.getByRole("radio", { name: "Tests" }).click();
+  await press("Run");
+  await press("残りだけを見る");
+  await page
+    .getByText("Element not found: 買った物を隠して、残りだけを見られる")
+    .first()
+    .waitFor();
+}, 60_000);
+
+test("要件の Markdown だけを足しても、選んで読める", async () => {
+  await Bun.write(
+    join(root, "specs/share.md"),
+    "# 家族と分ける\n\n## 決めた事\n\n- 一覧は1つだけ\n",
+  );
+  await page.getByRole("radio", { name: "Requirements" }).click();
+  await press("家族と分ける");
+  const paper = page.locator(".spec");
+  await paper.getByRole("heading", { name: "決めた事" }).waitFor();
+  expect(await paper.getByText("一覧は1つだけ").isVisible()).toBe(true);
 }, 60_000);

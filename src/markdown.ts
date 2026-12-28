@@ -1,6 +1,4 @@
-// 要件の Markdown を HTML にする。proto（wwwyo/skills）の書き方と同じ。
-// 「- limit: 文」のように頭に名前を付けた項目は、テストの `expect(要素, "limit")` から指せる
-const ITEM = /^([a-z][\w-]*):\s+(.+)$/;
+// 要件の Markdown を HTML にする。
 const KINDS = [
   ["code", /^```/],
   ["heading", /^#{1,6}\s/],
@@ -89,23 +87,10 @@ export const markdown = (text: string): string[] => {
       }
       out.push(
         `<${kind}>${items
-          .map((item) => {
-            const text = join(item);
-            const [, id = "", body = text] = text.match(ITEM) ?? [];
-            return `<li${id ? ` data-need="${id}"` : ""}>${inline(body)}</li>`;
-          })
+          .map((item) => `<li>${inline(join(item))}</li>`)
           .join("")}</${kind}>`,
       );
     }
   }
   return out;
 };
-
-/** 名前を付けた項目。名前から文を引く */
-export const needsOf = (text: string) =>
-  new Map(
-    text.split(/\r?\n/).flatMap((line) => {
-      const [, id, body] = line.replace(/^[-*]\s/, "").match(ITEM) ?? [];
-      return id && body && /^[-*]\s/.test(line) ? [[id, body] as const] : [];
-    }),
-  );

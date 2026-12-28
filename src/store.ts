@@ -19,7 +19,7 @@ let opened: Promise<IDBDatabase> | undefined;
 type Name = "frames" | "verdicts";
 const store = async (name: Name, mode: IDBTransactionMode) => {
   opened ??= (() => {
-    const request = indexedDB.open("specflow", 4);
+    const request = indexedDB.open("specflow", 6);
     request.onupgradeneeded = () => {
       const db = request.result;
       for (const old of [...db.objectStoreNames]) db.deleteObjectStore(old);
