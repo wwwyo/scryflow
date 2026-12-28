@@ -8,7 +8,7 @@
         "@eslint/markdown": "9.1.0",
         "@phosphor-icons/core": "2.1.1",
         "@types/bun": "1.5.0",
-        "@ui-sdk/core": "0.1.0-beta.25",
+        "@ui-sdk/core": "0.1.0-beta.26",
         "@ui-sdk/web": "0.1.0-beta.25",
         "dom-accessibility-api": "0.7.1",
         "eslint": "10.17.0",
@@ -166,7 +166,7 @@
 
     "@typescript/typescript-win32-x64": ["@typescript/typescript-win32-x64@7.1.2", "", { "os": "win32", "cpu": "x64" }, "sha512-SNVdGaIOq1Ju3DwgbFp6ZgO3mLjR2Glav8VZkTVcfl3yrVVnU5XXKHLHzSNuuQzh/eB72A/+ekqeJ3vr8ofvgQ=="],
 
-    "@ui-sdk/core": ["@ui-sdk/core@0.1.0-beta.25", "", {}, "sha512-hKF2mFYdD+nzW8j6M38wXeLPWz/EP1D3DsoXN0XEjnRxTXNgTJvoAiL+MOl7xoqMPqMGQAeKx2shNeRB0xh7yg=="],
+    "@ui-sdk/core": ["@ui-sdk/core@0.1.0-beta.26", "", {}, "sha512-VP0AQxU2PBtFuVSXFUew4p80KVy0HuQY9rDKTgqO6C3ipRDeVSEsG7gX/nT3pJmm0Lb0ecXF6aJnURHsvcUuqw=="],
 
     "@ui-sdk/web": ["@ui-sdk/web@0.1.0-beta.25", "", { "peerDependencies": { "@ui-sdk/core": "^0.1.0-beta.25" } }, "sha512-Nb2uax3QkYkQjvpL48hMmSv/7BV1HYeYFnUcvjSwuKAnvm2ZVbkp+Qsfu7y03f127N+vg/RD5HjufzkUJDLSDw=="],
 
