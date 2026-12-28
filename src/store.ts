@@ -72,6 +72,12 @@ interface Marks {
   voice: boolean;
 }
 const session = window.sessionStorage;
+const local = window.localStorage;
+/** 左の欄の幅（px）。次に開いた時も同じにする */
+export const width = {
+  get: () => Number(local.getItem(`${PREFIX}width`)) || 304,
+  set: (to: number) => local.setItem(`${PREFIX}width`, String(to)),
+};
 export const marks = {
   get: <K extends keyof Marks>(key: K): Marks[K] | null =>
     JSON.parse(session.getItem(PREFIX + key) ?? "null"),

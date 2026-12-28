@@ -87,3 +87,20 @@ test("大きさと theme を選ぶと、俯瞰も本物の画面も替わる", a
   await expect.poll(() => app.getByRole("listitem").count()).toBe(1);
   expect(await app.locator("body").evaluate(seen)).toEqual(dark);
 }, 60_000);
+
+test("左の欄の幅を変えると、開き直しても同じ幅で出る", async () => {
+  const side = page.getByRole("complementary", { name: "Flows" });
+  const width = async () => Math.round((await side.boundingBox())?.width ?? 0);
+  const handle = page.getByRole("separator", { name: "Panel width" });
+  const from = await handle.boundingBox();
+  if (!from) throw new Error("no handle");
+  expect(await width()).toBe(304);
+  await page.mouse.move(from.x + 5, 400);
+  await page.mouse.down();
+  await page.mouse.move(from.x + 105, 400, { steps: 4 });
+  await page.mouse.up();
+  await expect.poll(width).toBe(404);
+
+  await page.reload();
+  await expect.poll(width).toBe(404);
+}, 60_000);

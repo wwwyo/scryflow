@@ -25,7 +25,16 @@ import { Pointing, type Hit, type Stage } from "./pointing.ts";
 import { run } from "./run.ts";
 import { settings, SIZES } from "./settings.ts";
 import { scrolled, show } from "./snapshot.ts";
-import { frames, get, judge, marks, prune, put, verdicts } from "./store.ts";
+import {
+  frames,
+  get,
+  judge,
+  marks,
+  prune,
+  put,
+  verdicts,
+  width,
+} from "./store.ts";
 import { wear } from "./theme.ts";
 import { inBar, scroll, tool } from "./ui.ts";
 import css from "./style.css?inline";
@@ -124,6 +133,48 @@ export function begin() {
         ? widthOf(".side.right") + 10
         : 0,
   });
+  // UI SDK の resizable は、shadow root の中では動かない
+  const NARROW = 264;
+  const most = () => Math.max(NARROW, Math.min(640, innerWidth * 0.6));
+  const sideWidth = () => Math.min(most(), Math.max(NARROW, width.get()));
+  function widen(to: number) {
+    width.set(Math.round(Math.min(most(), Math.max(NARROW, to))));
+    render();
+  }
+  const edge = () =>
+    html`<div
+      class="edge"
+      role="separator"
+      tabindex="0"
+      aria-label="Panel width"
+      aria-orientation="vertical"
+      aria-valuemin=${NARROW}
+      aria-valuemax=${Math.round(most())}
+      aria-valuenow=${Math.round(sideWidth())}
+      @pointerdown=${(e: PointerEvent) => {
+        if (e.button || !(e.currentTarget instanceof Element)) return;
+        const { currentTarget: handle, clientX, pointerId } = e;
+        const from = sideWidth();
+        handle.setPointerCapture(pointerId);
+        const drag = new AbortController();
+        const { signal } = drag;
+        handle.addEventListener(
+          "pointermove",
+          (to) => {
+            if (to instanceof PointerEvent) widen(from + to.clientX - clientX);
+          },
+          { signal },
+        );
+        handle.addEventListener("lostpointercapture", () => drag.abort(), {
+          signal,
+        });
+      }}
+      @dblclick=${() => widen(304)}
+      @keydown=${(e: KeyboardEvent) => {
+        const by = { ArrowLeft: -16, ArrowRight: 16 }[e.key];
+        if (by) widen(sideWidth() + by);
+      }}
+    ></div>`;
   function fold() {
     marks.set("board", !opened());
     render();
@@ -525,8 +576,12 @@ export function begin() {
     host.style.colorScheme = marks.get("theme") ?? "";
     const board = opened();
     paint(
-      html` <aside class="side float ${board ? "open" : ""}" aria-label="Flows">
-          ${board ? panel.draw() : html`${tool("panel", "Flows", fold, { key: "⌥R", expanded: false, side: "right" })}${panel.title ? html`<ui-button @action=${fold}><button type="button" class="opened">${panel.title}</button></ui-button>` : nothing}`}
+      html` <aside
+          class="side float ${board ? "open" : ""}"
+          aria-label="Flows"
+          style=${board ? `--side: ${sideWidth()}px` : ""}
+        >
+          ${board ? html`${panel.draw()}${edge()}` : html`${tool("panel", "Flows", fold, { key: "⌥R", expanded: false, side: "right" })}${panel.title ? html`<ui-button @action=${fold}><button type="button" class="opened">${panel.title}</button></ui-button>` : nothing}`}
         </aside>
         ${
           pointing.on && files.comments.length

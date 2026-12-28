@@ -275,6 +275,35 @@ kbd {
 .side.open:not(.right) {
   height: calc(100% - var(--away) * 2);
 }
+/* 左の欄の右端。引くと幅が変わる */
+.edge {
+  position: absolute;
+  inset: 0 -10px 0 auto;
+  width: 14px;
+  cursor: col-resize;
+  touch-action: none;
+}
+.edge:focus-visible {
+  outline: none;
+}
+.edge::after {
+  content: "";
+  position: absolute;
+  inset: calc(50% - 22px) 3px calc(50% - 22px) auto;
+  width: 4px;
+  border-radius: 2px;
+  background: var(--ink);
+  opacity: 0;
+  transition: opacity 0.16s;
+}
+.edge:is(:active, :focus-visible)::after {
+  opacity: 0.7;
+}
+@media (hover: hover) {
+  .edge:hover::after {
+    opacity: 0.4;
+  }
+}
 .side > header {
   display: flex;
   flex: none;
@@ -1225,6 +1254,7 @@ textarea {
     width: 40px;
     height: 40px;
   }
+  .edge,
   .side.open ~ .corner.top,
   .corner.bottom > :not(:last-child),
   .side:not(.right):has(~ .right:not([hidden])) {
