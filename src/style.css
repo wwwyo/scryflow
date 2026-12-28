@@ -904,7 +904,7 @@ button.mark > :last-child {
   padding: 8px;
   border-radius: 8px;
 }
-.prose li[data-need] + li::before {
+.prose li[data-need] + li[data-need]::before {
   content: "";
   position: absolute;
   inset: 0 8px auto;
