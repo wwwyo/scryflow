@@ -567,7 +567,11 @@ export function begin() {
           (look) => void change(look),
           (e) => {
             // 流している画面が焦点を取っても、開いたままにする
-            if (shadow.activeElement?.matches(".seat")) e.preventDefault();
+            if (
+              e.detail.reason === "focus-out" &&
+              shadow.activeElement?.matches(".seat")
+            )
+              e.preventDefault();
             else setting = e.detail.value;
           },
         )}

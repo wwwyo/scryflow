@@ -45,7 +45,7 @@ const AXES: {
 export const settings = (
   look: Look,
   pick: (change: Partial<Look>) => void,
-  turned: (e: CustomEvent<{ value: boolean }>) => void,
+  turned: (e: CustomEvent<{ value: boolean; reason: string }>) => void,
 ) =>
   html`<ui-popover class="corner top float" @openchange=${turned}
     ><ui-popover-trigger
