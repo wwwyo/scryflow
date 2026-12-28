@@ -1,4 +1,4 @@
-import { describe, expect, test } from "debug-mode/test";
+import { describe, expect, test } from "specflow/test";
 
 describe("買い忘れを無くす", () => {
   describe("思い出した物を足す", () => {

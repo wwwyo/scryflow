@@ -1,6 +1,7 @@
 import type { Path, Spot, Step } from "./types.ts";
 
-export const TAG = "debug-mode";
+/** shadow root を持てるように、名前に - が要る */
+export const TAG = "specflow-tool";
 
 export const el = <K extends keyof HTMLElementTagNameMap>(
   tag: K,
@@ -25,7 +26,7 @@ export function pathOf(target: Element): Path {
       parts.unshift(id);
       break;
     }
-    // html の子には debug mode 自身も入るので、順番では数えない
+    // html の子には specflow 自身も入るので、順番では数えない
     if (node.parentElement === target.ownerDocument.documentElement) {
       parts.unshift(node.localName);
       break;
@@ -114,7 +115,7 @@ export function seek({ at, label }: Step): Element | null {
   return named.length === 1 ? (named[0] ?? null) : null;
 }
 
-/** 画面の document と全部の shadow root。debug mode 自身は除く */
+/** 画面の document と全部の shadow root。specflow 自身は除く */
 export function* roots(
   root: Document | ShadowRoot,
 ): Generator<Document | ShadowRoot> {

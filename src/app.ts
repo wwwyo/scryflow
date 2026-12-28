@@ -46,7 +46,7 @@ export function begin() {
   if (!restore) marks.set("now", null);
   const frame = restore ? get(restore.id) : Promise.resolve(undefined);
 
-  // アプリより先に受け取り、debug mode への操作をアプリに渡さない
+  // アプリより先に受け取り、specflow への操作をアプリに渡さない
   window.addEventListener(
     "keydown",
     (e) => {

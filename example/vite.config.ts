@@ -1,4 +1,4 @@
-import { debugMode } from "debug-mode/vite";
+import { specflow } from "specflow/vite";
 import { defineConfig } from "vite";
 
-export default defineConfig({ plugins: [debugMode()] });
+export default defineConfig({ plugins: [specflow()] });

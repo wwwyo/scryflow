@@ -1,1 +1,1 @@
-export const PATH = "/__debug-mode";
+export const PATH = "/__specflow";

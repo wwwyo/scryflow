@@ -12,7 +12,7 @@ const QUIET_FOCUS: FocusOptions & { focusVisible: boolean } = {
 const NO_BODY = [101, 204, 205, 304];
 const DROPPED = ["content-encoding", "content-length", "set-cookie"];
 
-/** debug mode 自身の通信に使う。記録に入らない */
+/** specflow 自身の通信に使う。記録に入らない */
 export const realFetch = window.fetch.bind(window);
 
 /** 流す時の決まり */
@@ -217,11 +217,11 @@ export class Page {
           const asks = ["GET", "HEAD"].includes(method);
           if (!asks && this.#run && !this.#run.writes) {
             this.held = true;
-            throw new TypeError("Write blocked by debug mode");
+            throw new TypeError("Write blocked by specflow");
           }
           if (this.restoring && !asks)
             throw new TypeError(
-              "Write blocked while debug mode restores the screen",
+              "Write blocked while specflow restores the screen",
             );
           const response = await real(request).catch((e: unknown) => {
             if (!signal.aborted) exchange.reply = { kind: "failed" };

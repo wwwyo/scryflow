@@ -1,7 +1,7 @@
 // 流して写した画面は IndexedDB に、ページをまたいで要る印は sessionStorage に置く。どちらもこのブラウザの外へは出ない。
 import type { Frame, Mode, Storages, Verdict } from "./types.ts";
 
-const PREFIX = "debug-mode:";
+const PREFIX = "specflow:";
 
 const asked = <T>(request: IDBRequest<T>) =>
   new Promise<T>((done, fail) => {
@@ -12,7 +12,7 @@ let opened: Promise<IDBDatabase> | undefined;
 type Name = "frames" | "verdicts";
 const store = async (name: Name, mode: IDBTransactionMode) => {
   opened ??= (() => {
-    const request = indexedDB.open("debug-mode", 4);
+    const request = indexedDB.open("specflow", 4);
     request.onupgradeneeded = () => {
       const db = request.result;
       for (const old of [...db.objectStoreNames]) db.deleteObjectStore(old);

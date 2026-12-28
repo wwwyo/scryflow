@@ -6,7 +6,7 @@ import type { Comment, CommentChange, Design, Feature } from "./types.ts";
 
 declare global {
   interface Window {
-    debugTests?: {
+    specflowTests?: {
       file: typeof file;
       describe: typeof describe;
       test: typeof test;
@@ -17,7 +17,7 @@ declare global {
 
 /** テストのファイルを読み込んで、機能とフローにする */
 async function loaded(version: string): Promise<Feature[]> {
-  window.debugTests = { file, describe, test, expect };
+  window.specflowTests = { file, describe, test, expect };
   const script = Object.assign(document.createElement("script"), {
     src: `${PATH}/tests.js?${version}`,
   });
@@ -35,7 +35,7 @@ async function loaded(version: string): Promise<Feature[]> {
   });
   window.removeEventListener("error", upset, true);
   script.remove();
-  delete window.debugTests;
+  delete window.specflowTests;
   const features = collected();
   if (why !== undefined) throw new Error(why);
   return features;

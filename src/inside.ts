@@ -31,12 +31,12 @@ export interface Inside {
   shot(node?: Element): Shot;
 }
 export interface Seat extends HTMLIFrameElement {
-  debugJob?: Job;
+  specflowJob?: Job;
 }
 
 /** フローを流す iframe の中なら、その役をして true を返す */
 export function hired(): boolean {
-  const job = (window.frameElement as Seat | null)?.debugJob;
+  const job = (window.frameElement as Seat | null)?.specflowJob;
   if (!job) return false;
   pretend(job.local, job.session);
   // なめらかに動くスクロールの途中を写さない

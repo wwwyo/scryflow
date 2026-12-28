@@ -1,4 +1,4 @@
-# debug-mode
+# specflow
 
 [English](../README.md)
 
@@ -9,15 +9,15 @@
 ## QuickStart
 
 ```bash
-bun add -d https://github.com/wwwyo/debug-mode/releases/download/v0.1.0/debug-mode-0.1.0.tgz
+bun add -d https://github.com/wwwyo/specflow/releases/download/v0.1.0/specflow-0.1.0.tgz
 ```
 
 ```ts
 // vite.config.ts
-import { debugMode } from "debug-mode/vite";
+import { specflow } from "specflow/vite";
 import { defineConfig } from "vite";
 
-export default defineConfig({ plugins: [debugMode()] });
+export default defineConfig({ plugins: [specflow()] });
 ```
 
 `vite` を起動して、画面の下の Overview を押す。書き方の見本は [example](../example)。
@@ -44,7 +44,7 @@ export default defineConfig({ plugins: [debugMode()] });
 `tests/<機能>.e2e.ts` に書き、commit する。
 
 ```ts
-import { describe, expect, test } from "debug-mode/test";
+import { describe, expect, test } from "specflow/test";
 
 describe("買い忘れを無くす", () => {                   // 機能
   describe("思い出した物を足す", () => {              // フロー
@@ -76,11 +76,11 @@ describe("買い忘れを無くす", () => {                   // 機能
 
 ### コメント
 
-`.debug-mode/comments.json`（commit しない）。`screen` と `file` が、どのフローのどの画面かを指す。`places` が空なら、フロー全体への要望。agent はこれを読み、返信を `replies` に `{ "by": "agent", "text": "…" }` で足し、直したら `"done": true` にする。画面には数秒で出る。
+`.specflow/comments.json`（commit しない）。`screen` と `file` が、どのフローのどの画面かを指す。`places` が空なら、フロー全体への要望。agent はこれを読み、返信を `replies` に `{ "by": "agent", "text": "…" }` で足し、直したら `"done": true` にする。画面には数秒で出る。
 
 所を押すと聞き始め、話した言葉がコメントに入る。打ち始めると止まり、マイクを押すと声を使わない設定になる。ブラウザの音声認識を使うので、Chrome は音声を Google に送る。
 
-Vite を使わないサーバーは、`debug-mode/server` の `debugServer()` に `/__debug-mode/` の依頼を渡し、HTML を `inject()` に通す。
+Vite を使わないサーバーは、`specflow/server` の `specflowServer()` に `/__specflow/` の依頼を渡し、HTML を `inject()` に通す。
 
 ## ライセンス
 

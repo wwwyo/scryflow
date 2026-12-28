@@ -1,4 +1,4 @@
-// debug mode の script と、テストのファイルをまとめた script を配り、コメントをファイルに残す。画面側の script は build.ts が隣に作る。
+// specflow の script と、テストのファイルをまとめた script を配り、コメントをファイルに残す。画面側の script は build.ts が隣に作る。
 import { createHash } from "node:crypto";
 import {
   existsSync,
@@ -40,38 +40,38 @@ export async function script(
       write: false,
       minify,
       cssMinify: false,
-      lib: { entry, formats: ["iife"], name: "debugMode" },
+      lib: { entry, formats: ["iife"], name: "specflow" },
     },
   });
   const [first] = [out].flat();
   if (!first || !("output" in first))
-    throw new Error("debug mode failed to build");
+    throw new Error("specflow failed to build");
   return first.output[0].code;
 }
 const stamp = (text: string) =>
   createHash("sha1").update(text).digest("hex").slice(0, 12);
 
-const [ENTRY, API] = ["debug-mode:tests", "debug-mode:api"];
-/** テストのファイルを全部読む script。`debug-mode/test` は、俯瞰の中の物につなぐ */
+const [ENTRY, API] = ["specflow:tests", "specflow:api"];
+/** テストのファイルを全部読む script。`specflow/test` は、俯瞰の中の物につなぐ */
 const testScript = (root: string, files: string[]) =>
   script(ENTRY, false, [
     {
-      name: "debug-mode:tests",
+      name: "specflow:tests",
       enforce: "pre",
       // vite は入口の名前を絶対 path に直してから渡す
       resolveId: (id) =>
-        id.endsWith(ENTRY) ? ENTRY : id === "debug-mode/test" ? API : undefined,
+        id.endsWith(ENTRY) ? ENTRY : id === "specflow/test" ? API : undefined,
       load: (id) =>
         id === ENTRY
           ? files
               .map((name) => `import ${JSON.stringify(join(root, name))};`)
               .join("\n")
           : id === API
-            ? "export const { describe, test, expect } = window.debugTests;"
+            ? "export const { describe, test, expect } = window.specflowTests;"
             : undefined,
       transform: (code, id) =>
         files.some((name) => join(root, name) === id)
-          ? `window.debugTests.file(${JSON.stringify(relative(root, id))}, ${JSON.stringify(stamp(code))});${code}`
+          ? `window.specflowTests.file(${JSON.stringify(relative(root, id))}, ${JSON.stringify(stamp(code))});${code}`
           : undefined,
     },
   ]);
@@ -84,9 +84,12 @@ export interface Options {
   tests?: string;
 }
 /** PATH の下への依頼に答える */
-export function debugServer(root: string, { tests = "tests" }: Options = {}) {
+export function specflowServer(
+  root: string,
+  { tests = "tests" }: Options = {},
+) {
   let built: { of: string; code: Promise<string> } | undefined;
-  const kept = join(root, ".debug-mode");
+  const kept = join(root, ".specflow");
   const noted = join(kept, "comments.json");
 
   const files = () =>

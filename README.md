@@ -1,4 +1,4 @@
-# debug-mode
+# specflow
 
 [日本語](docs/README.ja.md)
 
@@ -9,21 +9,21 @@ This is an early prototype, and the syntax may change.
 ## QuickStart
 
 ```bash
-bun add -d https://github.com/wwwyo/debug-mode/releases/download/v0.1.0/debug-mode-0.1.0.tgz
+bun add -d https://github.com/wwwyo/specflow/releases/download/v0.1.0/specflow-0.1.0.tgz
 ```
 
 ```ts
 // vite.config.ts
-import { debugMode } from "debug-mode/vite";
+import { specflow } from "specflow/vite";
 import { defineConfig } from "vite";
 
-export default defineConfig({ plugins: [debugMode()] });
+export default defineConfig({ plugins: [specflow()] });
 ```
 
 Write a flow in `tests/shopping.e2e.ts`, start `vite`, and press Overview at the bottom of the page. [example](example) is a complete app.
 
 ```ts
-import { describe, expect, test } from "debug-mode/test";
+import { describe, expect, test } from "specflow/test";
 
 describe("Never forget an item", () => {              // feature: what the user wants to do
   describe("Add an item", () => {                     // flow: crosses as many pages as it needs
@@ -43,10 +43,10 @@ describe("Never forget an item", () => {              // feature: what the user 
 
 - **Requirements**: write them next to the test in `tests/shopping.md`. A line such as `- add: Adding takes only a name` appears under the screen whose `expect` names it.
 - **Tests**: press ▶ on a feature to run its flows. What fails turns red.
-- **Comments**: press Comment, then a screen, an element, a requirement or a test case, and talk or type. They are kept in `.debug-mode/comments.json`, which is not committed. An agent replies with `"replies": [{ "by": "agent", "text": "…" }]` and closes one with `"done": true`.
+- **Comments**: press Comment, then a screen, an element, a requirement or a test case, and talk or type. They are kept in `.specflow/comments.json`, which is not committed. An agent replies with `"replies": [{ "by": "agent", "text": "…" }]` and closes one with `"done": true`.
 - **Keys**: Alt+V switches between the app and the overview, Alt+C comments, Alt+R opens the left pane.
 - **Mocks**: `browser.route()` replaces an API response. The other functions are in [types/test.d.ts](types/test.d.ts).
-- **Without Vite's server**: pass requests under `/__debug-mode/` to `debugServer()` from `debug-mode/server`, and pass your HTML through `inject()`.
+- **Without Vite's server**: pass requests under `/__specflow/` to `specflowServer()` from `specflow/server`, and pass your HTML through `inject()`.
 
 ## Before you use it
 

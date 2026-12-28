@@ -130,7 +130,7 @@ class Driver {
       tabIndex: -1,
       ariaHidden: "true",
     });
-    seat.debugJob = this.#job;
+    seat.specflowJob = this.#job;
     seat.style.width = `${innerWidth}px`;
     seat.style.height = `${innerHeight}px`;
     seat.src = path;
