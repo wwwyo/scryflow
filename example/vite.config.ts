@@ -1,4 +1,4 @@
-import { specflow } from "specflow/vite";
+import { scryflow } from "scryflow/vite";
 import { defineConfig } from "vite";
 
-export default defineConfig({ plugins: [specflow()] });
+export default defineConfig({ plugins: [scryflow()] });

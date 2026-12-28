@@ -1,4 +1,4 @@
-# specflow
+# scryflow
 
 [日本語](docs/README.ja.md)
 
@@ -9,15 +9,15 @@ This is an early prototype, and the syntax may change.
 ## QuickStart
 
 ```bash
-bun add -d https://github.com/wwwyo/specflow/releases/download/v0.1.0/specflow-0.1.0.tgz
+bun add -d https://github.com/wwwyo/scryflow/releases/download/v0.2.0/scryflow-0.2.0.tgz
 ```
 
 ```ts
 // vite.config.ts
-import { specflow } from "specflow/vite";
+import { scryflow } from "scryflow/vite";
 import { defineConfig } from "vite";
 
-export default defineConfig({ plugins: [specflow()] });
+export default defineConfig({ plugins: [scryflow()] });
 ```
 
 Write what the feature is for in `specs/shopping.md` and its steps in `specs/shopping.flow.ts`. Then start `vite`, and press Overview at the bottom of the page. [example](example) is a complete app.
@@ -29,7 +29,7 @@ Get everything on the list, every time.
 ```
 
 ```ts
-import { sf } from "specflow";
+import { sf } from "scryflow";
 import text from "./shopping.md";
 
 const add = sf
@@ -56,11 +56,11 @@ export const shopping = sf.spec(text, { flows: [add, refuse] });
 
 ## Teach your agent
 
-The package has a [skill](skills/specflow/SKILL.md) that tells a coding agent how to write the flows, run them and answer the comments. Link it, so it always matches the version you installed:
+The package has a [skill](skills/scryflow/SKILL.md) that tells a coding agent how to write the flows, run them and answer the comments. Link it, so it always matches the version you installed:
 
 ```bash
 mkdir -p .claude/skills
-ln -s ../../node_modules/specflow/skills/specflow .claude/skills/specflow
+ln -s ../../node_modules/scryflow/skills/scryflow .claude/skills/scryflow
 ```
 
 Agents that read `.agents/skills` take the same link there.
@@ -70,11 +70,11 @@ Agents that read `.agents/skills` take the same link there.
 - **Requirements**: the Markdown and the specs of its elements are shown to the left of the flow, and beside the app once you open a screen. Point at one to highlight its element.
 - **Tests**: press ▶ on a feature to run its flows. A step turns red when its action fails or an element with a spec is gone. Check finer details with `sf.expect` inside `act`.
 - **Branches**: `from: add.at("The form opens")` starts a flow after that step of another one. A step name that doesn’t exist is a type error.
-- **Comments**: press Comment, then a screen, an element, a requirement or a flow, and talk or type. They are kept in `.specflow/comments.json`, which is not committed.
+- **Comments**: press Comment, then a screen, an element, a requirement or a flow, and talk or type. They are kept in `.scryflow/comments.json`, which is not committed.
 - **Screen size and theme**: the button at the top right sets both, for the overview and the app. The theme changes `prefers-color-scheme` and `color-scheme`, not a switch of your own.
 - **Keys**: Alt+V switches between the app and the overview, Alt+C comments, Alt+R opens the left pane.
 - **Mocks**: `browser.route()` replaces an API response. The other functions are in [types/index.d.ts](types/index.d.ts).
-- **Without Vite's server**: pass requests under `/__specflow/` to `specflowServer()` from `specflow/server`, and pass your HTML through `inject()`.
+- **Without Vite's server**: pass requests under `/__scryflow/` to `scryflowServer()` from `scryflow/server`, and pass your HTML through `inject()`.
 
 ## Before you use it
 

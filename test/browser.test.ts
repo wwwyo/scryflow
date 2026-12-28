@@ -5,7 +5,7 @@ import { cp, mkdtemp, rm, symlink } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { chromium, type Browser, type Page } from "playwright-core";
-import { specflow } from "specflow/vite";
+import { scryflow } from "scryflow/vite";
 import { createServer, type ViteDevServer } from "vite";
 
 const repo = join(import.meta.dir, "..");
@@ -17,10 +17,10 @@ let [root, server, browser, page] = [] as unknown as [
 ];
 
 beforeAll(async () => {
-  root = await mkdtemp(join(tmpdir(), "specflow-"));
+  root = await mkdtemp(join(tmpdir(), "scryflow-"));
   await cp(join(repo, "example"), root, {
     recursive: true,
-    filter: (from) => !from.includes(".specflow"),
+    filter: (from) => !from.includes(".scryflow"),
   });
   await symlink(join(repo, "node_modules"), join(root, "node_modules"));
   server = await createServer({
@@ -28,7 +28,7 @@ beforeAll(async () => {
     configFile: false,
     logLevel: "error",
     server: { host: "127.0.0.1", port: 0 },
-    plugins: [specflow()],
+    plugins: [scryflow()],
   });
   await server.listen();
   browser = await chromium.launch(
@@ -77,8 +77,8 @@ test("フローを流し、テストケースにコメントを書ける", async
   await page.getByRole("textbox", { name: "Comment" }).fill("売り場の順にして");
   await page.keyboard.press("Enter");
   await page.getByText("売り場の順にして").waitFor();
-  const [note] = await Bun.file(join(root, ".specflow/comments.json")).json();
-  expect(existsSync(join(root, ".specflow/.gitignore"))).toBe(true);
+  const [note] = await Bun.file(join(root, ".scryflow/comments.json")).json();
+  expect(existsSync(join(root, ".scryflow/.gitignore"))).toBe(true);
   expect(note).toMatchObject({
     text: "売り場の順にして",
     file: "specs/shopping.flow.ts",

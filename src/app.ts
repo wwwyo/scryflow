@@ -52,7 +52,7 @@ export function begin() {
   if (!restore) marks.set("now", null);
   const frame = restore ? get(restore.id) : Promise.resolve(undefined);
 
-  // アプリより先に受け取り、specflow への操作をアプリに渡さない
+  // アプリより先に受け取り、scryflow への操作をアプリに渡さない
   const keyed = (e: KeyboardEvent) => {
     const stop = () => {
       e.preventDefault();
@@ -245,7 +245,7 @@ export function begin() {
     };
     const mine = { root, seat, task, busy: true };
     device = mine;
-    seat.specflowTask = task;
+    seat.scryflowTask = task;
     seat.src = url;
     shadow.insertBefore(
       el("div", { className: "ground" }, root),

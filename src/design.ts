@@ -7,7 +7,7 @@ import type { Comment, CommentChange, Design, Feature } from "./types.ts";
 
 declare global {
   interface Window {
-    specflowSpecs?: {
+    scryflowSpecs?: {
       sf: { spec: typeof spec; flow: typeof flow; expect: typeof expect };
       /** 読み終えると、script がここに入れる */
       made?: { sources: Source[]; texts: Markdown[] };
@@ -17,8 +17,8 @@ declare global {
 
 /** `*.flow.ts` を読み込んで、機能とフローにする */
 async function loaded(version: string): Promise<Feature[]> {
-  const specs: Window["specflowSpecs"] = { sf: { spec, flow, expect } };
-  window.specflowSpecs = specs;
+  const specs: Window["scryflowSpecs"] = { sf: { spec, flow, expect } };
+  window.scryflowSpecs = specs;
   const script = Object.assign(document.createElement("script"), {
     src: `${PATH}/specs.js?${version}`,
   });
@@ -36,7 +36,7 @@ async function loaded(version: string): Promise<Feature[]> {
   });
   window.removeEventListener("error", upset, true);
   script.remove();
-  delete window.specflowSpecs;
+  delete window.scryflowSpecs;
   if (why !== undefined) throw new Error(why);
   if (!specs.made) throw new Error("Couldn’t read the specs");
   return featuresOf(specs.made.sources, specs.made.texts);

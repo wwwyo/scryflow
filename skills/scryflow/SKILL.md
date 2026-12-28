@@ -1,9 +1,9 @@
 ---
-name: specflow
-description: Write what a feature is for and its user flows (`specs/*.md`, `specs/*.flow.ts`), run them, and act on the comments people leave on the running app. Use in a project that has specflow when adding or changing a feature, a screen or its requirements, or when asked to look at the comments.
+name: scryflow
+description: Write what a feature is for and its user flows (`specs/*.md`, `specs/*.flow.ts`), run them, and act on the comments people leave on the running app. Use in a project that has scryflow when adding or changing a feature, a screen or its requirements, or when asked to look at the comments.
 ---
 
-# specflow
+# scryflow
 
 A feature is `specs/<feature>.md`, what it is for, and `specs/<feature>.flow.ts`, the steps people take. People read them as an overview of the app's screens, and the same file runs as the test.
 
@@ -14,7 +14,7 @@ Get everything on the list, every time.
 ```
 
 ```ts
-import { sf } from "specflow";
+import { sf } from "scryflow";
 import text from "./shopping.md";
 
 const add = sf
@@ -43,7 +43,7 @@ const refuse = sf
 export const shopping = sf.spec(text, { flows: [add, refuse] });
 ```
 
-Every function and its defaults are in `node_modules/specflow/types/index.d.ts`.
+Every function and its defaults are in `node_modules/scryflow/types/index.d.ts`.
 
 ## Write
 
@@ -62,6 +62,6 @@ Every function and its defaults are in `node_modules/specflow/types/index.d.ts`.
 
 ## Answer the comments
 
-They are in `.specflow/comments.json`. `screen` names the feature, the flow and, when it is about one screen, the step. The names are from when it was written, so go by `file` when one has changed. `places` are the elements it points at, if any.
+They are in `.scryflow/comments.json`. `screen` names the feature, the flow and, when it is about one screen, the step. The names are from when it was written, so go by `file` when one has changed. `places` are the elements it points at, if any.
 
 Fix what it asks and run the feature. If the app already does it, add the `spec` that shows so. Then add `{ "by": "agent", "text": "…" }` to its `replies` (create the list if there is none), and set `"done": true`. The app writes to this file too, so read it again right before you write, and change only those two fields.

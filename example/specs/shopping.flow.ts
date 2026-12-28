@@ -1,4 +1,4 @@
-import { sf } from "specflow";
+import { sf } from "scryflow";
 import text from "./shopping.md";
 
 const add = sf

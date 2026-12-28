@@ -7,7 +7,7 @@ import {
 import { el, find, pathOf, roots, TAG } from "./dom.ts";
 import type { Frame, Html, Take } from "./types.ts";
 
-/** 今の画面を、script の無い HTML にする。specflow 自身は写さない */
+/** 今の画面を、script の無い HTML にする。scryflow 自身は写さない */
 export function shoot(): Pick<Frame, "title" | "page" | "size" | "html"> {
   // rrweb-snapshot は adoptedStyleSheets を写さないので、その間だけ style 要素にする
   const added = [...roots(document)].flatMap((root) =>
@@ -39,7 +39,7 @@ export function shoot(): Pick<Frame, "title" | "page" | "size" | "html"> {
   };
 }
 
-/** specflow 自身を除く。script の動かない iframe では canvas が描かれないので、その時の絵にする */
+/** scryflow 自身を除く。script の動かない iframe では canvas が描かれないので、その時の絵にする */
 function settle(node: Html, mirror: ReturnType<typeof createMirror>) {
   if (!("childNodes" in node)) return;
   node.childNodes = node.childNodes.filter(

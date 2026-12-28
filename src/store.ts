@@ -8,7 +8,7 @@ import type {
   Verdict,
 } from "./types.ts";
 
-const PREFIX = "specflow:";
+const PREFIX = "scryflow:";
 
 const asked = <T>(request: IDBRequest<T>) =>
   new Promise<T>((done, fail) => {
@@ -19,7 +19,7 @@ let opened: Promise<IDBDatabase> | undefined;
 type Name = "frames" | "verdicts";
 const store = async (name: Name, mode: IDBTransactionMode) => {
   opened ??= (() => {
-    const request = indexedDB.open("specflow", 6);
+    const request = indexedDB.open("scryflow", 6);
     request.onupgradeneeded = () => {
       const db = request.result;
       for (const old of [...db.objectStoreNames]) db.deleteObjectStore(old);

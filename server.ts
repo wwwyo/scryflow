@@ -1,4 +1,4 @@
-// specflow の script と、`*.flow.ts` をまとめた script を配り、コメントをファイルに残す。画面側の script は build.ts が隣に作る。
+// scryflow の script と、`*.flow.ts` をまとめた script を配り、コメントをファイルに残す。画面側の script は build.ts が隣に作る。
 import { createHash } from "node:crypto";
 import {
   existsSync,
@@ -40,19 +40,19 @@ export async function script(
       write: false,
       minify,
       cssMinify: false,
-      lib: { entry, formats: ["iife"], name: "specflow" },
+      lib: { entry, formats: ["iife"], name: "scryflow" },
     },
   });
   const [first] = [out].flat();
   if (!first || !("output" in first))
-    throw new Error("specflow failed to build");
+    throw new Error("scryflow failed to build");
   return first.output[0].code;
 }
 const stamp = (text: string) =>
   createHash("sha1").update(text).digest("hex").slice(0, 12);
 
-const [ENTRY, API] = ["specflow:specs", "specflow:api"];
-/** 要件とフローを全部読む script。`specflow` は、俯瞰の中の物につなぐ */
+const [ENTRY, API] = ["scryflow:specs", "scryflow:api"];
+/** 要件とフローを全部読む script。`scryflow` は、俯瞰の中の物につなぐ */
 const specScript = (root: string, files: string[]) => {
   const all = files.map((path, i) => ({ path, name: `file${i}` }));
   const [texts, flows] = [".md", ".flow.ts"].map((end) =>
@@ -65,20 +65,20 @@ const specScript = (root: string, files: string[]) => {
     ),
     `const sources = [${flows.map(({ path, name }) => `{ path: ${q(path)}, of: ${q(stamp(readFileSync(join(root, path), "utf8")))}, made: ${name} }`).join()}];`,
     `const texts = [${texts.map(({ name }) => `${name}.default`).join()}];`,
-    "window.specflowSpecs.made = { sources, texts };",
+    "window.scryflowSpecs.made = { sources, texts };",
   ].join("\n");
   return script(ENTRY, false, [
     {
-      name: "specflow:specs",
+      name: "scryflow:specs",
       enforce: "pre",
       // vite は入口の名前を絶対 path に直してから渡す
       resolveId: (id) =>
-        id.endsWith(ENTRY) ? ENTRY : id === "specflow" ? API : undefined,
+        id.endsWith(ENTRY) ? ENTRY : id === "scryflow" ? API : undefined,
       load: (id) =>
         id === ENTRY
           ? entry
           : id === API
-            ? "export const { sf } = window.specflowSpecs;"
+            ? "export const { sf } = window.scryflowSpecs;"
             : id.endsWith(".md")
               ? `export default ${q({ path: relative(root, id), text: readFileSync(id, "utf8") })};`
               : undefined,
@@ -94,12 +94,12 @@ export interface Options {
   specs?: string;
 }
 /** PATH の下への依頼に答える */
-export function specflowServer(
+export function scryflowServer(
   root: string,
   { specs = "specs" }: Options = {},
 ) {
   let built: { of: string; code: Promise<string> } | undefined;
-  const kept = join(root, ".specflow");
+  const kept = join(root, ".scryflow");
   const noted = join(kept, "comments.json");
 
   const files = () =>

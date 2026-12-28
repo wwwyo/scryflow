@@ -133,7 +133,7 @@ class Driver {
       tabIndex: -1,
       ariaHidden: "true",
     });
-    seat.specflowJob = this.#job;
+    seat.scryflowJob = this.#job;
     seat.style.width = `${this.#size.w}px`;
     seat.style.height = `${this.#size.h}px`;
     seat.src = path;

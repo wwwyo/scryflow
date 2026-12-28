@@ -1,4 +1,4 @@
-# specflow
+# scryflow
 
 [English](../README.md)
 
@@ -9,15 +9,15 @@
 ## QuickStart
 
 ```bash
-bun add -d https://github.com/wwwyo/specflow/releases/download/v0.1.0/specflow-0.1.0.tgz
+bun add -d https://github.com/wwwyo/scryflow/releases/download/v0.2.0/scryflow-0.2.0.tgz
 ```
 
 ```ts
 // vite.config.ts
-import { specflow } from "specflow/vite";
+import { scryflow } from "scryflow/vite";
 import { defineConfig } from "vite";
 
-export default defineConfig({ plugins: [specflow()] });
+export default defineConfig({ plugins: [scryflow()] });
 ```
 
 `vite` を起動して、画面の下の Overview を押す。書き方の見本は [example](../example)。
@@ -48,7 +48,7 @@ export default defineConfig({ plugins: [specflow()] });
 ```
 
 ```ts
-import { sf } from "specflow";
+import { sf } from "scryflow";
 import text from "./shopping.md";
 
 const add = sf
@@ -82,20 +82,20 @@ export const shopping = sf.spec(text, { flows: [add, refuse] });
 
 ### agent に書いてもらう
 
-書き方・流し方・コメントへの答え方は、package の中の [skill](../skills/specflow/SKILL.md) にある。link で置くと、入れた版といつも同じになる。`.agents/skills` を読む agent には、同じ link をそこに置く。
+書き方・流し方・コメントへの答え方は、package の中の [skill](../skills/scryflow/SKILL.md) にある。link で置くと、入れた版といつも同じになる。`.agents/skills` を読む agent には、同じ link をそこに置く。
 
 ```bash
 mkdir -p .claude/skills
-ln -s ../../node_modules/specflow/skills/specflow .claude/skills/specflow
+ln -s ../../node_modules/scryflow/skills/scryflow .claude/skills/scryflow
 ```
 
 ### コメント
 
-`.specflow/comments.json` に残る（commit しない）。agent が直して返信すると、画面に数秒で出る。
+`.scryflow/comments.json` に残る（commit しない）。agent が直して返信すると、画面に数秒で出る。
 
 所を押すと聞き始め、話した言葉がコメントに入る。打ち始めると止まり、マイクを押すと声を使わない設定になる。ブラウザの音声認識を使うので、Chrome は音声を Google に送る。
 
-Vite を使わないサーバーは、`specflow/server` の `specflowServer()` に `/__specflow/` の依頼を渡し、HTML を `inject()` に通す。
+Vite を使わないサーバーは、`scryflow/server` の `scryflowServer()` に `/__scryflow/` の依頼を渡し、HTML を `inject()` に通す。
 
 ## ライセンス
 
