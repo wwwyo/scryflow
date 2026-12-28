@@ -28,7 +28,7 @@ interface Hooks {
   stage: () => Stage;
   comments: () => Comment[];
   /** その画面の名前と、書いたファイル */
-  screen: (state: string | null) => Pick<Comment, "screen" | "file">;
+  screen: (place?: Place) => Pick<Comment, "screen" | "file">;
   /** できなければ、その理由 */
   send: (change: CommentChange) => Promise<string | null>;
   /** 指すのを始めた・やめた */
@@ -59,6 +59,8 @@ export class Pointing {
   };
   /** 聞き取りをやめる */
   #hush?: () => void;
+  /** 要件を満たす所。要件の文を指している間だけ塗る */
+  lit: (Spot & { state: string | null })[] = [];
   /** コメントを付ける所 */
   #places: Place[] = [];
 
@@ -221,7 +223,7 @@ export class Pointing {
     const stage = this.#hooks.stage();
     fill(
       this.#rings,
-      this.#places.flatMap((x) => stage.boxes(x, x.state)),
+      [...this.#places, ...this.lit].flatMap((x) => stage.boxes(x, x.state)),
       () => el("div", { className: "box" }),
       place,
     );
@@ -343,7 +345,7 @@ export class Pointing {
           made: new Date().toISOString(),
           text,
           places: this.#places,
-          ...this.#hooks.screen(this.#places[0]?.state ?? null),
+          ...this.#hooks.screen(this.#places[0]),
         })) ?? "";
       if (why) {
         this.#card?.paint();

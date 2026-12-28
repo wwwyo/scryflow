@@ -311,23 +311,6 @@ kbd {
   gap: 4px;
   padding: 6px 6px 6px 8px;
 }
-/* 要件の題。押すと一覧へ戻る */
-.up {
-  display: flex;
-  flex: 1;
-  align-items: center;
-  gap: 4px;
-  min-height: 34px;
-  padding: 4px 10px 4px 4px;
-  border-radius: 12px;
-  text-align: start;
-}
-.up b {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  font-size: 14px;
-  font-weight: 600;
-}
 /* 右上の設定と、右下の倍率に重ねない */
 .side.right {
   top: calc(max(var(--away), env(safe-area-inset-top)) + 54px);
@@ -521,6 +504,42 @@ output {
     0 calc(1px / var(--z)) calc(2px / var(--z)) rgb(0 0 0 / 0.04),
     0 calc(8px / var(--z)) calc(20px / var(--z)) rgb(0 0 0 / 0.06);
 }
+/* 要件の紙。Figma と同じく、薄い枠の中に名前と白い紙を置く */
+.spec {
+  position: absolute;
+  top: 0;
+  left: 0;
+  padding: 0 7px 7px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: light-dark(#fafafa, #1d1d1d);
+  transform-origin: 0 0;
+}
+.file {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 6px;
+  color: var(--quiet);
+  font-size: 12px;
+}
+.file .icon {
+  scale: 0.9;
+}
+.spec .prose {
+  padding: 22px 20px 26px;
+  border-radius: 4px;
+  background: var(--paper);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.14);
+}
+/* 画面を開いている間は、一覧の下に要件を出す */
+.side:has(.beside) > [data-slot="scroll-area"]:first-of-type {
+  flex: 0 1 auto;
+  max-height: 50%;
+}
+.side > [data-slot="scroll-area"]:has(.beside) {
+  border-top: 1px solid var(--line);
+}
 .title {
   position: absolute;
   bottom: auto;
@@ -664,9 +683,6 @@ output {
 .needs li:hover {
   border-color: var(--ink);
   color: var(--ink);
-}
-.lit {
-  fill: var(--blue);
 }
 .ring {
   fill: none;
@@ -863,20 +879,16 @@ button.mark > :last-child {
   word-break: auto-phrase;
   overflow-wrap: anywhere;
 }
-.turned {
-  animation: turned 0.4s var(--spring);
-}
-@keyframes turned {
-  from {
-    opacity: 0;
-    translate: 24px;
-  }
-}
 .prose > * {
   margin: 0;
 }
 .prose > * + * {
   margin-top: 12px;
+}
+.prose h2 {
+  font-size: 18px;
+  font-weight: 650;
+  line-height: 1.4;
 }
 .prose h3 {
   font-size: 13.5px;
@@ -907,11 +919,16 @@ button.mark > :last-child {
 .prose li[data-need] + li {
   border-top: 1px solid var(--line);
 }
-:host([data-pointing]) li[data-need] {
+:host([data-pointing]) .side .prose > :not(ul, ol),
+:host([data-pointing]) .side .prose li {
   cursor: crosshair;
 }
 @media (hover: hover) {
-  :host([data-pointing]) li[data-need]:hover {
+  .prose li[data-need]:hover {
+    background: var(--hover);
+  }
+  :host([data-pointing]) .side .prose > :not(ul, ol):hover,
+  :host([data-pointing]) .side .prose li:hover {
     background: var(--blue);
   }
 }

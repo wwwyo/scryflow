@@ -48,6 +48,21 @@ afterAll(async () => {
 const press = (name: string) =>
   page.getByRole("button", { name, exact: true }).click();
 
+test("要件を、俯瞰ではフローの左に、画面を開いたら左の欄に出す", async () => {
+  await page.goto(server.resolvedUrls?.local[0] ?? "");
+  await press("Overview");
+  const need = page.getByRole("listitem").getByText("名前だけで足せる");
+  await need.first().waitFor();
+  expect(await page.getByText("shopping.md").count()).toBe(1);
+
+  await expect.poll(() => page.locator(".stage iframe").count()).toBe(3);
+  await press("Open 一覧に足した物が出る");
+  await page
+    .getByRole("region", { name: "Spec" })
+    .getByText("名前だけで足せる")
+    .waitFor();
+}, 60_000);
+
 test("フローを流し、テストケースにコメントを書ける", async () => {
   await page.goto(server.resolvedUrls?.local[0] ?? "");
   await press("Overview");
@@ -86,6 +101,13 @@ test("大きさと theme を選ぶと、俯瞰も本物の画面も替わる", a
   const app = page.frameLocator('iframe[title="App"]');
   await expect.poll(() => app.getByRole("listitem").count()).toBe(1);
   expect(await app.locator("body").evaluate(seen)).toEqual(dark);
+
+  // 窓の大きさに戻すと開き直すが、続けて theme も選べる
+  await press("Settings");
+  await page.getByRole("radio", { name: "Window" }).click();
+  await app.owner().waitFor({ state: "detached" });
+  await page.getByRole("radio", { name: "System" }).click();
+  await page.keyboard.press("Escape");
 }, 60_000);
 
 test("左の欄の幅を変えると、開き直しても同じ幅で出る", async () => {

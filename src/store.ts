@@ -68,6 +68,8 @@ interface Marks {
   size: SizeName;
   /** アプリの見た目。無ければ OS の設定のまま */
   theme: Theme;
+  /** 設定から開き直した。続けて選べるよう、設定を開いて出す */
+  setting: boolean;
   /** コメントを声で書くか。無ければ書く */
   voice: boolean;
 }

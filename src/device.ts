@@ -39,6 +39,11 @@ export function boarded(): boolean {
   );
   void page
     .replay()
-    .then((skipped) => task.opened(skipped, !restore || alike(restore)));
+    .then((skipped) =>
+      task.opened(
+        skipped,
+        !restore || restore.size.w !== innerWidth || alike(restore),
+      ),
+    );
   return true;
 }
