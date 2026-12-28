@@ -31,13 +31,13 @@ export interface Actions {
   inset(): { left: number; right: number };
 }
 /** 枠と枠の間（画面での px） */
-const GAP = { x: 52, y: 58 };
+const GAP = { x: 52, y: 56 };
 /** 枠の下の要件の高さ（画面での px） */
 const FOOT = 96;
 /** 枠の上の見出しの高さ（画面での px） */
 const HEAD = 28;
 /** 上と下の道具に隠れない所（画面での px） */
-const [TOP, BOTTOM] = [98, 72];
+const [TOP, BOTTOM] = [96, 72];
 /** 図を全部見せる時の倍率。小さい方は、何の画面かが分かる所で止める */
 const [LEAST, MOST] = [0.075, 0.6];
 /** 1列のまま見せる倍率。これより小さくなるなら折り返す */
@@ -261,7 +261,7 @@ export class Overview implements Stage {
   #fit(
     w: number,
     h: number,
-    width = this.root.clientWidth - (this.root.clientWidth > 760 ? 314 : 0),
+    width = this.root.clientWidth - (this.root.clientWidth > 760 ? 316 : 0),
   ) {
     return Math.min(
       (width - 72) / w,

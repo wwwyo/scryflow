@@ -127,10 +127,10 @@ export function begin() {
   const widthOf = (selector: string) =>
     shell.querySelector<HTMLElement>(selector)?.offsetWidth ?? 0;
   const inset = () => ({
-    left: wide() && opened() ? widthOf(".side.open") + 10 : 0,
+    left: wide() && opened() ? widthOf(".side.open") + 12 : 0,
     right:
       wide() && pointing.on && files.comments.length
-        ? widthOf(".side.right") + 10
+        ? widthOf(".side.right") + 12
         : 0,
   });
   // UI SDK の resizable は、shadow root の中では動かない

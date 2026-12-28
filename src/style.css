@@ -15,15 +15,15 @@
   --quiet: light-dark(#5c5c5c, #ababab);
   --faint: light-dark(#9b9b9b, #7d7d7d);
   --mark: light-dark(#d6336c, #ff7aa8);
-  --line: light-dark(rgb(0 0 0 / .13), rgb(255 255 255 / .16));
+  --line: light-dark(rgb(0 0 0 / .1), rgb(255 255 255 / .12));
   --hover: light-dark(rgb(0 0 0 / .06), rgb(255 255 255 / .1));
-  --fill: light-dark(rgb(0 0 0 / .085), rgb(255 255 255 / .15));
+  --fill: light-dark(rgb(0 0 0 / .08), rgb(255 255 255 / .12));
   --glass: light-dark(rgb(255 255 255 / .58), rgb(44 44 46 / .54));
-  --thick: light-dark(rgb(255 255 255 / .84), rgb(40 40 42 / .84));
+  --thick: light-dark(rgb(255 255 255 / .94), rgb(34 34 34 / .94));
   --blue: rgb(111 168 220 / .6);
   --good: light-dark(#1f7a3d, #7bd69a);
   --bad: light-dark(#b3261e, #ff8a80);
-  --away: 10px;
+  --away: 12px;
   --side: 304px;
   --spring: cubic-bezier(.22, 1, .36, 1);
   font:
@@ -102,25 +102,20 @@ iframe {
   display: block;
 }
 
-/* ---- ガラス。奥をぼかして色を少し濃くし、縁に光を入れる。帯より大きくぼかすと、奥の字がそのまま透ける */
+/* ---- ガラス。奥をぼかし、縁は細い線1本にする。帯より大きくぼかすと、奥の字がそのまま透ける */
 .float {
   background: var(--glass);
-  backdrop-filter: blur(9px) saturate(1.9);
-  -webkit-backdrop-filter: blur(9px) saturate(1.9);
+  backdrop-filter: blur(9px) saturate(1.6);
+  -webkit-backdrop-filter: blur(9px) saturate(1.6);
   box-shadow:
-    inset 0 0 0 0.5px
-      light-dark(rgb(255 255 255 / 0.7), rgb(255 255 255 / 0.12)),
-    inset 0 1px 0.5px light-dark(#fff, rgb(255 255 255 / 0.28)),
-    inset 0 -1px 0.5px
-      light-dark(rgb(255 255 255 / 0.6), rgb(255 255 255 / 0.08)),
-    0 0 0 0.5px light-dark(rgb(0 0 0 / 0.14), rgb(0 0 0 / 0.7)),
-    0 2px 6px rgb(0 0 0 / 0.07),
-    0 12px 32px rgb(0 0 0 / 0.13);
+    0 0 0 1px var(--line),
+    0 8px 24px light-dark(rgb(0 0 0 / 0.08), transparent);
 }
+/* 読む物を載せる面は、奥の字が混ざらない濃さにする */
 :is(.side.open, .note-card, .menu).float {
   background: var(--thick);
-  backdrop-filter: blur(14px) saturate(1.9);
-  -webkit-backdrop-filter: blur(14px) saturate(1.9);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
 }
 @media (prefers-reduced-transparency: reduce) {
   .float.float {
@@ -132,16 +127,15 @@ iframe {
   display: grid;
   flex: none;
   place-items: center;
-  width: 34px;
-  height: 34px;
+  width: 32px;
+  height: 32px;
   padding: 0;
   transition:
     background 0.12s,
-    scale 0.3s var(--spring);
+    scale 0.12s var(--spring);
 }
 .tool:active {
-  scale: 0.92;
-  transition-duration: 0s;
+  scale: 0.97;
 }
 .tool[aria-pressed="true"] {
   background: var(--ink);
@@ -149,7 +143,7 @@ iframe {
 }
 /* 道具の名前とキー */
 .hint {
-  padding: 4px 9px;
+  padding: 4px 8px;
   border: 0;
   border-radius: 8px;
   background: var(--ink);
@@ -176,8 +170,8 @@ kbd {
   align-items: center;
   gap: 8px;
   width: auto;
-  padding: 0 14px 0 12px;
-  font-weight: 550;
+  padding: 0 12px;
+  font-weight: 500;
 }
 /* 溝の上を、白い印が滑る */
 .switch {
@@ -186,15 +180,15 @@ kbd {
   flex: 1;
   isolation: isolate;
   padding: 2px;
-  border-radius: 99px;
+  border-radius: 8px;
   background: var(--fill);
 }
 [data-slot="segmented-control-item"] {
   flex: 1;
-  padding: 5px 10px;
-  border-radius: 99px;
+  padding: 4px 8px;
+  border-radius: 6px;
   color: var(--quiet);
-  font-weight: 550;
+  font-weight: 500;
   text-align: center;
   cursor: pointer;
 }
@@ -205,15 +199,14 @@ kbd {
   position: absolute;
   z-index: -1;
   top: var(--segmented-control-indicator-top);
-  left: var(--segmented-control-indicator-left);
+  left: 0;
+  translate: var(--segmented-control-indicator-left);
   width: var(--segmented-control-indicator-width);
   height: var(--segmented-control-indicator-height);
-  border-radius: 99px;
-  background: light-dark(#fff, #5c5c5c);
-  box-shadow: 0 1px 3px rgb(0 0 0 / 0.14);
-  transition:
-    left 0.4s var(--spring),
-    width 0.4s var(--spring);
+  border-radius: 6px;
+  background: light-dark(#fff, #525252);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.08);
+  transition: translate 0.2s var(--spring);
 }
 [data-slot="segmented-control-indicator"][data-activation-direction="none"] {
   transition: none;
@@ -229,8 +222,8 @@ kbd {
   translate: -50%;
   display: flex;
   align-items: center;
-  gap: 2px;
-  padding: 5px;
+  gap: 4px;
+  padding: 4px;
   border-radius: 99px;
   pointer-events: auto;
 }
@@ -249,19 +242,20 @@ kbd {
   display: flex;
   flex-direction: column;
   max-height: calc(100% - var(--away) * 2);
-  border-radius: 22px;
+  border-radius: 16px;
   pointer-events: auto;
 }
 .side:not(.open) {
   flex-direction: row;
   align-items: center;
-  max-width: min(var(--side), calc(100vw - var(--away) * 3 - 50px));
-  padding: 5px;
+  max-width: min(var(--side), calc(100vw - var(--away) * 3 - 40px));
+  padding: 4px;
+  border-radius: 99px;
 }
 .opened {
   flex: 0 1 auto;
-  min-height: 34px;
-  padding: 0 12px 0 6px;
+  min-height: 32px;
+  padding: 0 12px 0 4px;
   overflow: hidden;
   border-radius: 99px;
   font-size: 14px;
@@ -309,15 +303,15 @@ kbd {
   flex: none;
   align-items: center;
   gap: 4px;
-  padding: 6px 6px 6px 8px;
+  padding: 8px;
 }
 /* 右上の設定と、右下の倍率に重ねない */
 .side.right {
-  top: calc(max(var(--away), env(safe-area-inset-top)) + 54px);
+  top: calc(max(var(--away), env(safe-area-inset-top)) + 52px);
   right: var(--away);
   left: auto;
-  padding-top: 10px;
-  max-height: calc(100% - var(--away) * 4 - 88px);
+  padding-top: 4px;
+  max-height: calc(100% - var(--away) * 4 - 80px);
 }
 .corner {
   position: absolute;
@@ -325,8 +319,8 @@ kbd {
   right: var(--away);
   display: flex;
   align-items: center;
-  gap: 2px;
-  padding: 5px;
+  gap: 4px;
+  padding: 4px;
   border-radius: 99px;
   cursor: default;
   pointer-events: auto;
@@ -373,7 +367,7 @@ output {
   pointer-events: auto;
   transition:
     opacity 0.2s,
-    translate 0.32s var(--spring);
+    translate 0.2s var(--spring);
 }
 .note:is([data-starting-style], [data-ending-style]) {
   opacity: 0;
@@ -391,11 +385,10 @@ output {
   position: absolute;
   overflow: hidden;
   transform-origin: 0 0;
-  border-radius: 10px;
+  border-radius: 12px;
   box-shadow:
     0 0 0 1px var(--line),
-    0 2px 6px rgb(0 0 0 / 0.05),
-    0 24px 60px rgb(0 0 0 / 0.14);
+    0 8px 24px light-dark(rgb(0 0 0 / 0.08), transparent);
 }
 .device > iframe {
   width: 100%;
@@ -406,35 +399,35 @@ output {
   display: grid;
   min-width: 176px;
   margin: 0;
-  padding: 5px;
+  padding: 4px;
   border: 0;
-  border-radius: 14px;
+  border-radius: 12px;
   color: inherit;
   pointer-events: auto;
   transform-origin: var(--transform-origin);
   transition:
     opacity 0.16s,
-    scale 0.32s var(--spring);
+    scale 0.2s var(--spring);
 }
 .menu:is([data-starting-style], [data-ending-style]) {
   opacity: 0;
-  scale: 0.94;
+  scale: 0.97;
 }
 .menu ui-radio-group {
   display: grid;
 }
 .menu ui-radio-group + ui-radio-group {
-  margin-top: 5px;
-  padding-top: 5px;
+  margin-top: 4px;
+  padding-top: 4px;
   border-top: 1px solid var(--line);
 }
 .menu label {
   display: flex;
   align-items: center;
-  gap: 6px;
-  min-height: 30px;
-  padding: 0 10px 0 7px;
-  border-radius: 9px;
+  gap: 8px;
+  min-height: 32px;
+  padding: 0 12px 0 8px;
+  border-radius: 8px;
   cursor: pointer;
 }
 .menu label:has(:focus-visible) {
@@ -499,38 +492,38 @@ output {
   overflow: hidden;
   border-radius: calc(10px / var(--z));
   background: Canvas;
-  box-shadow:
-    0 0 0 calc(1px / var(--z)) var(--line),
-    0 calc(1px / var(--z)) calc(2px / var(--z)) rgb(0 0 0 / 0.04),
-    0 calc(8px / var(--z)) calc(20px / var(--z)) rgb(0 0 0 / 0.06);
+  box-shadow: 0 0 0 calc(1px / var(--z)) var(--line);
 }
-/* 要件の紙。Figma と同じく、薄い枠の中に名前と白い紙を置く */
+/* 要件の紙。Figma と同じく、名前は画面の名前と同じ高さで紙の上に置く */
 .spec {
   position: absolute;
   top: 0;
   left: 0;
-  padding: 0 7px 7px;
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  background: light-dark(#fafafa, #1d1d1d);
+  border-radius: 8px;
+  background: var(--paper);
+  box-shadow: 0 0 0 1px var(--line);
   transform-origin: 0 0;
 }
 .file {
   display: flex;
   align-items: center;
-  gap: 6px;
-  padding: 7px 6px;
+  gap: 8px;
+  padding: 12px 16px 8px;
   color: var(--quiet);
   font-size: 12px;
+  line-height: 16px;
 }
-.file .icon {
-  scale: 0.9;
+.spec .file {
+  position: absolute;
+  bottom: 100%;
+  left: 0;
+  padding: 0 0 8px;
 }
 .spec .prose {
-  padding: 22px 20px 26px;
-  border-radius: 4px;
-  background: var(--paper);
-  box-shadow: 0 1px 3px rgb(0 0 0 / 0.14);
+  padding: 24px;
+}
+.spec .prose:has(> ul:last-child [data-need]) {
+  padding-bottom: 16px;
 }
 /* 画面を開いている間は、一覧の下に要件を出す */
 .side:has(.beside) > [data-slot="scroll-area"]:first-of-type {
@@ -544,8 +537,8 @@ output {
   position: absolute;
   bottom: auto;
   margin: 0;
-  font-size: 17px;
-  font-weight: 650;
+  font-size: 18px;
+  font-weight: 600;
   white-space: nowrap;
   transform: scale(calc(1 / var(--z))) translateY(calc(-100% - 32px));
   transform-origin: 0 0;
@@ -586,13 +579,12 @@ output {
   left: calc(8px / var(--z));
   bottom: calc(8px / var(--z));
   max-width: calc((var(--w) * var(--z) - 16px));
-  padding: 0 6px;
-  border: solid var(--bad);
-  border-width: 3px;
-  border-radius: 9px;
+  padding: 0 4px;
+  border: 4px solid var(--bad);
+  border-radius: 8px;
   background: var(--bad);
   color: var(--paper);
-  font-size: 11px;
+  font-size: 12px;
   line-height: 1.4;
   display: -webkit-box;
   -webkit-box-orient: vertical;
@@ -662,10 +654,10 @@ output {
 }
 .needs {
   position: absolute;
-  top: calc(100% + 10px / var(--z));
+  top: calc(100% + 8px / var(--z));
   left: 0;
   display: grid;
-  gap: 6px;
+  gap: 4px;
   width: calc(var(--w) * var(--z));
   margin: 0;
   padding: 0;
@@ -673,15 +665,12 @@ output {
   transform: scale(calc(1 / var(--z)));
   transform-origin: 0 0;
   font-size: 12px;
-  line-height: 1.45;
+  line-height: 1.5;
 }
 .needs li {
-  padding-left: 9px;
-  border-left: 1.5px solid var(--faint);
   color: var(--quiet);
 }
 .needs li:hover {
-  border-color: var(--ink);
   color: var(--ink);
 }
 .ring {
@@ -702,7 +691,7 @@ output {
 .ends {
   display: flex;
   justify-content: end;
-  gap: 6px;
+  gap: 8px;
 }
 
 /* ---- 左と右の欄 */
@@ -718,10 +707,9 @@ output {
   flex: 1;
   min-height: 0;
   overscroll-behavior: contain;
-  border-radius: 12px;
   mask-image: linear-gradient(
     transparent,
-    #000 6px calc(100% - 16px),
+    #000 4px calc(100% - 16px),
     transparent
   );
 }
@@ -739,7 +727,7 @@ output {
   background: var(--faint);
 }
 .body {
-  padding: 4px 8px 16px;
+  padding: 4px 8px 8px;
 }
 .body > ol {
   margin: 0;
@@ -757,7 +745,7 @@ output {
   list-style: none;
 }
 .list ul {
-  margin: 2px 0 8px;
+  margin-bottom: 12px;
   padding-left: 24px;
 }
 .list ul::before {
@@ -769,16 +757,20 @@ output {
 }
 /* 番号は、フローの icon の真下に置く */
 .list ol {
-  padding: 2px 0 6px;
+  padding-bottom: 4px;
 }
 .row {
   display: flex;
-  align-items: center;
-  border-radius: 10px;
+  border-radius: 8px;
 }
 .row.on {
   background: var(--fill);
   font-weight: 600;
+}
+/* 塗るのは、今いる所の1つだけにする */
+ui-collapsible[data-open]
+  > .row.on:has(+ ui-collapsible-panel .step[aria-current]) {
+  background: none;
 }
 .row small {
   padding-right: 10px;
@@ -787,25 +779,24 @@ output {
   font-variant-numeric: tabular-nums;
 }
 .row .tool {
-  width: 30px;
-  height: 30px;
-  margin-right: 3px;
+  width: 32px;
+  height: 32px;
   color: var(--quiet);
 }
 .mark {
   display: grid;
   flex: none;
-  align-self: stretch;
   place-items: center;
-  padding: 0 7px;
-  border-radius: 10px;
+  height: 32px;
+  padding: 0 8px;
+  border-radius: 8px;
   color: var(--quiet);
 }
 .mark > * {
   grid-area: 1 / 1;
   transition:
     opacity 0.14s,
-    rotate 0.24s var(--spring);
+    rotate 0.2s var(--spring);
 }
 button.mark > :last-child {
   opacity: 0;
@@ -827,7 +818,8 @@ button.mark > :last-child {
   gap: 8px;
   width: 100%;
   padding: 6px 8px 6px 0;
-  border-radius: 10px;
+  border-radius: 8px;
+  line-height: 20px;
   text-align: start;
   white-space: normal;
   word-break: auto-phrase;
@@ -835,10 +827,6 @@ button.mark > :last-child {
 }
 .go:disabled {
   cursor: default;
-}
-.go.feature {
-  padding-block: 8px;
-  font-size: 14px;
 }
 .go.here {
   font-weight: 600;
@@ -864,7 +852,7 @@ button.mark > :last-child {
   height: var(--collapsible-panel-height);
   overflow: hidden;
   transition:
-    height 0.4s var(--spring),
+    height 0.2s var(--spring),
     opacity 0.2s;
 }
 [data-slot="collapsible-panel"]:is([data-starting-style], [data-ending-style]) {
@@ -873,9 +861,9 @@ button.mark > :last-child {
 }
 /* 要件の文章 */
 .prose {
-  padding: 0 8px 8px;
-  font-size: 13.5px;
-  line-height: 1.75;
+  padding: 0 16px 16px;
+  font-size: 14px;
+  line-height: 1.6;
   word-break: auto-phrase;
   overflow-wrap: anywhere;
 }
@@ -887,19 +875,18 @@ button.mark > :last-child {
 }
 .prose h2 {
   font-size: 18px;
-  font-weight: 650;
+  font-weight: 600;
   line-height: 1.4;
 }
 .prose h3 {
-  font-size: 13.5px;
-  font-weight: 650;
-  line-height: 1.5;
+  font-size: 14px;
+  font-weight: 600;
 }
 .prose > * + h3 {
-  margin-top: 26px;
+  margin-top: 24px;
 }
 .prose > h3 + * {
-  margin-top: 6px;
+  margin-top: 8px;
 }
 .prose :is(ul, ol) {
   padding-left: 1.25em;
@@ -909,15 +896,21 @@ button.mark > :last-child {
 }
 .prose ul:has([data-need]) {
   padding: 0;
-  border-block: 1px solid var(--line);
   list-style: none;
 }
+/* 指した時の塗りは字の外へ少し出し、間の線は字の幅にそろえる */
 .prose li[data-need] {
-  margin: 0;
-  padding: 9px 0;
+  position: relative;
+  margin: 0 -8px;
+  padding: 8px;
+  border-radius: 8px;
 }
-.prose li[data-need] + li {
-  border-top: 1px solid var(--line);
+.prose li[data-need] + li[data-need]::before {
+  content: "";
+  position: absolute;
+  inset: 0 8px auto;
+  height: 1px;
+  background: var(--line);
 }
 :host([data-pointing]) .side .prose > :not(ul, ol),
 :host([data-pointing]) .side .prose li {
@@ -945,25 +938,25 @@ button.mark > :last-child {
   border-radius: 6px;
   background: var(--fill);
   font:
-    12px/1.6 ui-monospace,
+    12px/1.5 ui-monospace,
     Menlo,
     monospace;
 }
 .prose code {
-  padding: 1px 5px;
+  padding: 1px 4px;
 }
 .prose pre {
-  padding: 10px 12px;
+  padding: 12px;
   overflow-x: auto;
 }
 .prose table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 12.5px;
-  line-height: 1.6;
+  font-size: 13px;
+  line-height: 1.5;
 }
 .prose :is(th, td) {
-  padding: 7px 8px 7px 0;
+  padding: 8px 8px 8px 0;
   border-bottom: 1px solid var(--line);
   text-align: start;
   vertical-align: top;
@@ -976,10 +969,6 @@ button.mark > :last-child {
   place-items: center;
   width: 16px;
   height: 16px;
-}
-.state .icon {
-  width: 13px;
-  height: 13px;
 }
 .state.ok {
   color: var(--good);
@@ -1003,15 +992,17 @@ button.mark > :last-child {
   }
 }
 .list .why {
-  padding: 2px 8px 6px 31px;
+  padding: 0 8px 8px 32px;
   font-size: 12px;
 }
 .step {
+  gap: 8px;
   padding: 4px 8px;
 }
 .step small {
   flex: none;
-  min-width: 1.2em;
+  width: 16px;
+  text-align: center;
   color: var(--quiet);
   font-size: 12px;
   font-variant-numeric: tabular-nums;
@@ -1020,8 +1011,8 @@ button.mark > :last-child {
   color: var(--quiet);
 }
 .step[aria-current] {
-  background: var(--ink);
-  color: var(--paper);
+  background: var(--fill);
+  font-weight: 600;
 }
 .step[aria-current] small {
   color: inherit;
@@ -1034,31 +1025,33 @@ button.mark > :last-child {
   text-underline-offset: 4px;
 }
 .broken {
-  margin: 4px 8px 10px;
+  margin: 4px 8px 8px;
   overflow: auto;
   white-space: pre;
   font:
-    11px/1.5 ui-monospace,
+    12px/1.5 ui-monospace,
     Menlo,
     monospace;
 }
 textarea {
-  padding: 8px 10px;
+  padding: 8px 12px;
   border: 1px solid var(--line);
-  border-radius: 12px;
-  background: light-dark(rgb(255 255 255 / 0.6), rgb(0 0 0 / 0.2));
-}
-textarea {
+  border-radius: 8px;
+  background: light-dark(#fff, #1a1a1a);
   resize: none;
   overscroll-behavior: contain;
 }
+textarea:focus-visible {
+  outline: none;
+  border-color: var(--ink);
+}
 .comment {
   display: flex;
-  align-items: baseline;
-  gap: 10px;
+  gap: 8px;
   width: 100%;
   padding: 8px;
-  border-radius: 12px;
+  border-radius: 8px;
+  line-height: 20px;
   text-align: start;
   white-space: normal;
   overflow-wrap: anywhere;
@@ -1086,13 +1079,13 @@ textarea {
   color: var(--paper);
   font-size: 11px;
   font-style: normal;
-  font-weight: 650;
+  font-weight: 600;
 }
 .comment.done {
   color: var(--quiet);
 }
 .comment.done i {
-  background: var(--faint);
+  background: var(--quiet);
 }
 .quiet {
   margin: 4px 8px;
@@ -1147,12 +1140,12 @@ textarea {
 .name {
   display: flex;
   gap: 12px;
-  padding: 5px 10px;
-  border-radius: 7px;
+  padding: 4px 8px;
+  border-radius: 6px;
   background: var(--paper);
   box-shadow:
-    0 0 0 0.5px var(--line),
-    0 2px 10px rgb(0 0 0 / 0.22);
+    0 0 0 1px var(--line),
+    0 8px 24px rgb(0 0 0 / 0.08);
   font-size: 12px;
   white-space: nowrap;
 }
@@ -1189,36 +1182,34 @@ textarea {
   background: var(--ink);
   color: var(--paper);
   font-size: 11px;
-  font-weight: 650;
-  box-shadow:
-    0 0 0 2px var(--paper),
-    0 2px 6px rgb(0 0 0 / 0.25);
+  font-weight: 600;
+  box-shadow: 0 0 0 2px var(--paper);
   pointer-events: auto;
 }
 .pin:is(:hover, :active) {
   background: var(--ink);
 }
 .pin.done {
-  background: var(--faint);
+  background: var(--quiet);
 }
 .note-card {
   width: 288px;
   max-height: calc(100vh - 24px);
   margin: 0;
-  padding: 14px;
+  padding: 12px;
   overflow: auto;
   border: 0;
-  border-radius: 20px;
+  border-radius: 16px;
   color: inherit;
   pointer-events: auto;
   transform-origin: var(--transform-origin);
   transition:
     opacity 0.16s,
-    scale 0.32s var(--spring);
+    scale 0.2s var(--spring);
 }
 .note-card:is([data-starting-style], [data-ending-style]) {
   opacity: 0;
-  scale: 0.94;
+  scale: 0.97;
 }
 .note-card form {
   display: flex;
@@ -1257,7 +1248,7 @@ textarea {
   font: inherit;
 }
 .note-card textarea[rows="1"] {
-  min-height: 38px;
+  min-height: 36px;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -1283,5 +1274,12 @@ textarea {
   }
   .note-card textarea {
     font-size: 16px;
+  }
+}
+/* 真ん中に置くと右の道具に重なる幅 */
+@media (max-width: 360px) {
+  .modes {
+    left: var(--away);
+    translate: none;
   }
 }
