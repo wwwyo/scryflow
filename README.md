@@ -61,7 +61,7 @@ Agents that read `.agents/skills` take the same link there.
 
 ## Usage
 
-- **Specs**: put them on a flow, a step or a todo, as many as you like: `spec: ["A sentence", details, { "Shown at once": ({ screen }) => screen.getByText("Milk") }]`. `details` is an imported Markdown file. A step’s specs appear under its screen, and the rest to the left of the flow. Point at one with an element to highlight it.
+- **Specs**: put them on a flow, a step or a todo, as many as you like: `spec: ["A sentence", details, { "Shown at once": ({ screen }) => screen.getByText("Milk") }]`. `details` is an imported Markdown file, and `{ name: "Sorting", text: "…" }` gives a text its own named sheet. A step’s specs appear under its screen, and the rest on sheets to the left of the flow. Click a sheet to read it full screen. Point at one with an element to highlight it.
 - **Features**: `sf.spec(text, { flows })` takes Markdown or a string, and a file can have several.
 - **Files**: the folder button at the top right lists every `*.flow.ts` and the Markdown it imports. Pick a file to read it.
 - **Tests**: press ▶ on a feature to run its flows. A step turns red when its action fails or an element with a spec is gone. Check finer details with `sf.expect` inside `act`.

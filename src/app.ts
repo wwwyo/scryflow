@@ -75,7 +75,7 @@ export function begin() {
       if (!back && !reading && !overview) return;
       stop();
       if (back) return;
-      if (reading) void peruse(null);
+      if (reading) shut();
       else close();
       return;
     }
@@ -187,19 +187,28 @@ export function begin() {
   let filing = false;
   let reading: Sheet | null = null;
   let wanted: string | null = null;
-  async function peruse(path: string | null) {
+  async function peruse(path: string) {
     wanted = path;
-    const text = path && (await files.read(path));
+    const text = await files.read(path);
     // 読んでいる間に、別のファイルを選ぶか閉じた
     if (wanted !== path) return;
-    reading = path && typeof text === "string" ? { path, text } : null;
+    if (text === null) {
+      shut();
+      return;
+    }
+    reading = { name: path, path, text };
+    render();
+  }
+  function shut() {
+    wanted = reading = null;
+    overview?.fold();
     render();
   }
   function file(on: boolean) {
     if (on && pointing.on) pointing.turn(false);
     filing = on;
-    if (!on) wanted = reading = null;
-    render();
+    if (on) render();
+    else shut();
   }
 
   function fold() {
@@ -367,7 +376,12 @@ export function begin() {
   };
   const files = new Files((fresh) => {
     render();
-    if (fresh && reading) void peruse(reading.path);
+    if (fresh && reading?.path) void peruse(reading.path);
+    else if (fresh && reading) {
+      const { name } = reading;
+      reading = pagesFor(current()).find((x) => x.name === name) ?? null;
+      if (!reading) shut();
+    }
     if (overview && fresh) void draw().then(() => flow());
   });
   const pointing = new Pointing({
@@ -435,6 +449,8 @@ export function begin() {
         await look(id);
         return;
       }
+      // 一覧から選んだら、広げていた紙は閉じる
+      wanted = reading = null;
       await draw();
       if (id) overview.one(id);
       else overview.whole();
@@ -581,6 +597,14 @@ export function begin() {
         scroll: device ? (device.task.scrolled?.() ?? []) : scrolled(),
       }),
       place,
+      read: (page) => {
+        if (page.path) {
+          void peruse(page.path);
+          return;
+        }
+        reading = page;
+        render();
+      },
       mark: (spots) => {
         pointing.lit = spots;
       },
@@ -608,6 +632,7 @@ export function begin() {
     overview?.root.remove();
     overview?.corner.remove();
     overview = null;
+    wanted = reading = null;
     pointing.close();
     render();
   }
@@ -689,7 +714,7 @@ export function begin() {
               </aside>`
             : nothing
         }
-        ${reading ? sheet(reading, () => void peruse(null)) : nothing}
+        ${reading ? sheet(reading, shut) : nothing}
         <div class="corner top float">
           ${tool("folder", "Files", () => file(!filing), { pressed: filing, side: "bottom" })}${settings(
             { size: marks.get("size"), theme: marks.get("theme") },

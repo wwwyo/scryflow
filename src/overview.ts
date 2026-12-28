@@ -1,10 +1,11 @@
 // フロー1本の画面を、順に右へ並べる。入らなければ次の段へ折り返す。
-import { html, render } from "lit";
+import { html, nothing, render } from "lit";
 import type { Board, Tile } from "./board.ts";
 import { Camera } from "./camera.ts";
-import { el, find, hitIn, spotOf, textOf, within } from "./dom.ts";
+import { el, find, hitIn, sleep, spotOf, textOf, within } from "./dom.ts";
 import { show } from "./snapshot.ts";
 import type { Hit, Stage } from "./pointing.ts";
+import type { Paper } from "./flows.ts";
 import { papers, prose } from "./spec.ts";
 import { button, inBar, tool } from "./ui.ts";
 import type { Frame, Spot } from "./types.ts";
@@ -22,6 +23,8 @@ export interface Actions {
   bare(): void;
   /** 本物の画面の、今のページとスクロールの位置 */
   live(): { page: string; scroll: Frame["scroll"] };
+  /** 広げた紙を読む */
+  read(page: Paper): void;
   /** 枠の下の文を指した */
   mark(spots: (Spot & { state: string })[]): void;
   /** 本物の画面を出す所 */
@@ -43,6 +46,8 @@ const [LEAST, MOST] = [0.075, 0.6];
 const ENOUGH = 0.15;
 /** 要件の紙の幅（画面での px）。画面の枠より目立たせず、長い時だけ広げる */
 const PAPER = [200, 280];
+/** 広げた紙の、文章の幅（画面での px）。style.css の .sheet .prose と同じ */
+const READ = 720;
 /** 続けて描く時間（ms） */
 const BREATH = 12;
 const SVG = "http://www.w3.org/2000/svg";
@@ -139,7 +144,10 @@ export class Overview implements Stage {
   }
   draw({ title, tiles, now, pages }: Board) {
     if (pages.length) {
-      render(papers(pages), this.#spec);
+      render(
+        papers(pages, (page, node) => void this.#spread(page, node)),
+        this.#spec,
+      );
       this.#world.append(this.#spec);
     } else this.#spec.remove();
     this.#title.textContent = tiles.length ? title : "";
@@ -236,7 +244,34 @@ export class Overview implements Stage {
     const pose = this.over(id);
     if (pose) await this.#camera.glide(pose);
   }
+  /** 紙を広げる前の、図の位置 */
+  #before?: ReturnType<Overview["over"]>;
+  /** 紙が読む大きさになるまで近づいてから、中身を出す */
+  async #spread(page: Paper, node: Element) {
+    const { pose } = this.#camera;
+    const box = node.getBoundingClientRect();
+    const { left, width } = this.#room();
+    const w = Math.min(READ, width - 48);
+    const by = w / box.width;
+    this.#before = pose;
+    // 途中で図を動かされても、中身は出す
+    await Promise.race([
+      this.#camera.glide({
+        x: left + (width - w) / 2 - (box.x - pose.x) * by,
+        y: TOP - (box.y - pose.y) * by,
+        z: pose.z * by,
+      }),
+      sleep(500),
+    ]);
+    this.#act.read(page);
+  }
+  /** 広げた紙を閉じたら、元の位置に戻す */
+  fold() {
+    if (this.#before) void this.#camera.glide(this.#before);
+    this.#before = undefined;
+  }
   whole(now = false) {
+    this.#before = undefined;
     this.#place();
     if (!this.#cards.length && !this.#paper) return;
     const { w } = this.#camera.size;
@@ -405,14 +440,14 @@ export class Overview implements Stage {
       const list = el("ul", { className: "needs" });
       render(
         needs.map(
-          ({ text, at }) =>
+          ({ name, text, at }) =>
             html`<li
               class="prose"
               @pointerenter=${() =>
                 act.mark(at ? [{ page: "", at, label: text, state: id }] : [])}
               @pointerleave=${() => act.mark([])}
             >
-              ${prose(text)}
+              ${name ? html`<h3>${name}</h3>` : nothing}${prose(text)}
             </li>`,
         ),
         list,
@@ -682,6 +717,7 @@ export class Overview implements Stage {
   /** 枠1つを大きく出す */
   one(id: string) {
     const card = this.#cards.find((x) => x.id === id);
+    this.#before = undefined;
     if (card) void this.#camera.glide(this.#centered(card));
   }
   wheel(e: WheelEvent) {

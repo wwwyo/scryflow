@@ -2,7 +2,9 @@ import { sf } from "scryflow";
 import text from "./shopping.md";
 
 const add = sf
-  .flow("思い出した物を足す", { spec: "思い出した時に、名前だけで足せる" })
+  .flow("思い出した物を足す", {
+    spec: { name: "足し方", text: "思い出した時に、名前だけで足せる" },
+  })
   .step("買う物の一覧が出る", {
     act: ({ app }) => app.open("/"),
     spec: {

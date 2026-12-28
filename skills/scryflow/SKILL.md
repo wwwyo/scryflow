@@ -44,8 +44,8 @@ Every function and its defaults are in `node_modules/scryflow/types/index.d.ts`.
 - Name features, flows and steps in the language of the people who read them. A feature is something they want to get done, and may cross many pages. A step says what the screen shows after `act`.
 - Put a new file where the project already keeps its flows, or next to the screen when there are none.
 - Unless the person says where a spec goes, write it where it holds: in the step when it is about that screen, in the flow when it is about the whole flow. Write each one in one place only.
-- `spec` takes one or an array of: a sentence, an imported Markdown file, or, in a step, `{ "sentence": element }`. Use a Markdown file when the person asks for one or it needs headings and tables.
-- `sf.spec(text, { flows })` is the feature. `text` is Markdown or a string: its name, and why it exists. A file can export several.
+- `spec` takes one or an array of: a sentence, `{ name, text }`, an imported Markdown file, or, in a step, `{ "sentence": element }`. Unnamed sentences share one sheet named after the flow, so name a text that has its own subject. Use a Markdown file when the person asks for one or it needs headings and tables.
+- `sf.spec(text, { flows })` is the feature. `text` is Markdown, `{ name, text }` or a string: its name, and why it exists. A file can export several.
 - Give a step's spec its element whenever the screen shows it. Choose the whole card, not its label. It passes when the element is visible. Add `filter({ hasText })`, a string or a RegExp, when it is there before it has its content.
 - Check details that are not requirements with `sf.expect` inside `act`.
 - Storage starts empty in every flow. Cookies and APIs are real, so replace answers that change with `browser.route()` before `app.open()`.

@@ -44,19 +44,21 @@ export function tree(
   >`;
 }
 
+/** 広げて読む物。path が無ければ、フローに直接書いた要件 */
 export interface Sheet {
-  path: string;
+  name: string;
   text: string;
+  path?: string;
 }
-export const sheet = ({ path, text }: Sheet, close: () => void) =>
-  html`<section class="sheet" aria-label=${path}>
+export const sheet = ({ name, path, text }: Sheet, close: () => void) =>
+  html`<section class="sheet" aria-label=${name}>
     <header>
-      ${tool("back", "Close file", close, { key: "Esc", side: "bottom" })}
-      <h2>${path}</h2>
+      ${tool("back", "Close", close, { key: "Esc", side: "bottom" })}
+      <h2>${name}</h2>
     </header>
     ${scroll(
-      path,
-      path.endsWith(".md")
+      name,
+      !path || path.endsWith(".md")
         ? html`<article class="prose">${prose(text)}</article>`
         : html`<pre>${text}</pre>`,
     )}

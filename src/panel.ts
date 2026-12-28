@@ -65,7 +65,7 @@ export class Panel {
       flows.some((x) => x.id === id),
     );
     if (feature) this.#opened.add(feature.id);
-    this.#open(id);
+    this.#opened.add(id);
     this.#hooks.draw();
   }
   #visit(flow: string, screen?: string) {
@@ -82,15 +82,6 @@ export class Panel {
       if (row && this.#hooks.mode() === "tests")
         this.#hooks.about(label, row, screen);
     };
-  /** 画面の一覧は、1本のフローだけ開く */
-  #open(key: string) {
-    const flows = this.#hooks.files.features.flatMap((x) =>
-      x.flows.map(({ id }) => id),
-    );
-    if (flows.includes(key)) for (const id of flows) this.#opened.delete(id);
-    this.#opened.add(key);
-  }
-
   draw(): TemplateResult {
     const { files, mode, turn, fold } = this.#hooks;
     const spec = this.#hooks.spec();
@@ -146,7 +137,7 @@ export class Panel {
       .open=${this.#opened.has(key)}
       @openchange=${(e: CustomEvent<{ value: boolean }>) => {
         e.stopPropagation();
-        if (e.detail.value) this.#open(key);
+        if (e.detail.value) this.#opened.add(key);
         else this.#opened.delete(key);
         this.#hooks.draw();
       }}

@@ -506,8 +506,14 @@ kbd {
   background: var(--paper);
   box-shadow: 0 0 0 1px var(--line);
 }
+.spec .face {
+  border-radius: inherit;
+}
+.spec .face:focus-visible {
+  outline-width: 2px;
+}
 /* 2枚目からは、ファイルの名前の分を空ける */
-.spec .page + .page:has(.file) {
+.spec .page + .page {
   margin-top: 20px;
 }
 .file {
@@ -539,9 +545,6 @@ kbd {
 }
 .spec .prose li + li {
   margin-top: 4px;
-}
-.side .page > .prose:first-child {
-  padding-top: 12px;
 }
 /* 画面を開いている間は、一覧の下に要件を出す */
 .side:has(.beside) > [data-slot="scroll-area"]:first-of-type {
@@ -630,7 +633,10 @@ kbd {
   outline-offset: calc(2px / var(--z));
 }
 @media (hover: hover) {
-  .face:hover {
+  .spec .page:has(.face:hover) {
+    box-shadow: 0 0 0 1.5px var(--faint);
+  }
+  .card .face:hover {
     box-shadow: 0 0 0 calc(1.5px / var(--z)) var(--faint);
   }
 }
@@ -958,7 +964,7 @@ button.mark > :last-child {
   flex-direction: column;
   /* 左の欄を閉じている間は、題の下から出す */
   padding: 56px calc(var(--away) * 2) 0;
-  background: var(--ground);
+  background: var(--paper);
   pointer-events: auto;
 }
 .side.open:not(.right) ~ .sheet {
@@ -984,6 +990,7 @@ button.mark > :last-child {
 }
 .sheet .prose {
   max-width: 720px;
+  margin-inline: auto;
   padding: 16px 8px 80px;
 }
 .sheet .prose > h3:first-child {

@@ -67,8 +67,8 @@ const refuse = sf
 export const shopping = sf.spec(text, { flows: [add, refuse] });
 ```
 
-- `spec` は flow・step・todo に何個でも書ける: `spec: ["文", details, { "文": 要素 }]`。`details` は import した Markdown
-- step の `spec` はその画面の下に、ほかは左の紙に出る。要素を付けた文を指すと、その要素が青くなり、見えなければ step が赤くなる
+- `spec` は flow・step・todo に何個でも書ける: `spec: ["文", details, { "文": 要素 }]`。`details` は import した Markdown。`{ name: "足し方", text: "…" }` と書くと、その名前の紙になる
+- step の `spec` はその画面の下に、ほかは左の紙に出る。紙を押すと全画面で読める。要素を付けた文を指すと、その要素が青くなり、見えなければ step が赤くなる
 - 機能は `sf.spec(text, { flows })`。`text` は Markdown でも文でもよく、1つのファイルに何個も書ける
 - `from` には、別の flow のどの step の後から始まるかを書く。無い step の名前は型で止まる
 - 名前と引数は [e2e](https://e2e.com) の `@e2e-dev/web` にそろえてある。使える物は [types/index.d.ts](../types/index.d.ts)

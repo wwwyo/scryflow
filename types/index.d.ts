@@ -117,8 +117,12 @@ export interface Markdown {
   readonly text: string;
 }
 
-/** 要件。文をそのまま書くか、import した Markdown を渡す */
-export type Text = string | Markdown;
+/** 要件。文をそのまま書くか、import した Markdown を渡す。`{ name, text }` で書くと、その名前の1枚になる */
+export type Text = string | Markdown | Named;
+export interface Named {
+  readonly name: string;
+  readonly text: string | Markdown;
+}
 type Many<T> = T | readonly T[];
 
 export interface TodoOptions {
@@ -171,7 +175,7 @@ export interface Spec {
 
 /** 要件と、操作の流れ。同じ物がそのまま test になる */
 export declare const sf: {
-  /** 始めの行が機能の名前になり、後ろが何のためかになる */
+  /** name か、text の始めの行が機能の名前になり、後ろが何のためかになる */
   spec(text: Text, options: SpecOptions): Spec;
   flow(name: string, options?: FlowOptions): Flow<never>;
   /** spec に書かない所を確かめる。act の中で使う */

@@ -69,21 +69,34 @@ test("spec は、文・要素・Markdown をいくつでも書け、書いた順
 });
 test("フローの紙に、画面の要件は混ぜない。画面を開いている間は先に出す", () => {
   const made = feature(
-    flow("元", { spec: ["a", "b", more] }).step("1", {
+    flow("元", {
+      spec: ["a", { name: "足し方", text: "長い話" }, "b", more],
+    }).step("1", {
       act,
       spec: { c: element },
     }),
   );
   const [first] = made?.flows ?? [];
   if (!made || !first) throw new Error("no flow");
-  const about = { file: "a.md", title: "機能", text: "\n\n何のためか" };
+  const about = {
+    name: "a.md",
+    title: "機能",
+    text: "\n\n何のためか",
+    path: "specs/a.md",
+  };
   const own = [
-    { title: "元", text: "- a\n- b" },
-    { file: "more.md", title: "細かい決め事", text: "\n\n長い文" },
+    { name: "元", text: "- a\n- b" },
+    { name: "足し方", text: "長い話" },
+    {
+      name: "more.md",
+      title: "細かい決め事",
+      text: "\n\n長い文",
+      path: "specs/more.md",
+    },
   ];
   expect(pagesOf(made, first)).toEqual([about, ...own]);
   expect(pagesOf(made, first, first.screens[0])).toEqual([
-    { title: "1", text: "- c" },
+    { name: "1", text: "- c" },
     ...own,
     about,
   ]);
@@ -92,16 +105,19 @@ test("1つのファイルに sf.spec を何個も書け、文だけでも書け�
   const made = featuresOf([
     source({
       a: spec("足す", { flows: [flow("元").step("1", { act })] }),
-      b: spec("# 消す\n\n間違えた時のため", {
-        flows: [flow("元").step("1", { act })],
-      }),
+      b: spec(
+        { name: "消す", text: "間違えた時のため" },
+        {
+          flows: [flow("元").step("1", { act })],
+        },
+      ),
     }),
   ]);
   expect(
     made.map(({ title, text, flows }) => [title, text, flows[0]?.id]),
   ).toEqual([
     ["足す", "", "specs/a.flow.ts/足す/元"],
-    ["消す", "\n\n間違えた時のため", "specs/a.flow.ts/消す/元"],
+    ["消す", "間違えた時のため", "specs/a.flow.ts/消す/元"],
   ]);
   const twice = spec("足す", { flows: [] });
   expect(() =>

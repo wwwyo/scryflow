@@ -53,7 +53,7 @@ const press = (name: string) =>
 test("フローの要件を、俯瞰では左の紙に、画面を開いたら左の欄に出す", async () => {
   await page.goto(server.resolvedUrls?.local[0] ?? "");
   await press("Overview");
-  const need = page.getByRole("listitem").getByText("名前だけで足せる");
+  const need = page.locator(".spec").getByText("名前だけで足せる");
   await need.first().waitFor();
   expect(await page.getByText("shopping.md").count()).toBe(1);
 
@@ -69,6 +69,19 @@ test("フローの要件を、俯瞰では左の紙に、画面を開いたら�
     .locator(".needs")
     .getByText("開いたら、名前の欄だけが出る")
     .waitFor();
+  // 直接書いた spec も名前で出て、押すと広がる。閉じると俯瞰に戻る
+  await press("Open 足し方");
+  const wideOpen = page.getByRole("region", { name: "足し方" }).first();
+  await wideOpen.getByText("名前だけで足せる").waitFor();
+  await page.keyboard.press("Escape");
+  await wideOpen.waitFor({ state: "detached" });
+  // 広げたままアプリに戻っても、文書は残らない
+  await press("Open 足し方");
+  await wideOpen.waitFor();
+  await press("Back to app");
+  await wideOpen.waitFor({ state: "detached" });
+  await press("Overview");
+
   await press("Open 一覧に足した物が出る");
   await page
     .getByRole("region", { name: "Spec" })
@@ -177,7 +190,7 @@ test("ファイルの一覧から、要件とフローの中身を開ける", as
 
   await files.getByRole("treeitem", { name: "shopping.flow.ts" }).click();
   await page.getByText('.flow("思い出した物を足す"').waitFor();
-  await press("Close file");
+  await press("Close");
   await press("Files");
 }, 60_000);
 

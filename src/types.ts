@@ -31,6 +31,8 @@ export type Step = { at: Path; label: string } & (
 /** 要件1つ */
 export interface Need {
   text: string;
+  /** 付けた名前 */
+  name?: string;
   /** import した Markdown なら、その場所 */
   path?: string;
   /** 画面の中の、それを満たす要素 */

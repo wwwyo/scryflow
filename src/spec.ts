@@ -7,14 +7,34 @@ import { icon } from "./ui.ts";
 
 export const prose = (text: string) =>
   markdown(text).map((part) => unsafeHTML(part));
-export const papers = (pages: Paper[]) =>
+/** open があれば、紙を押して開ける */
+export const papers = (
+  pages: Paper[],
+  open?: (page: Paper, node: Element) => void,
+) =>
   pages.map(
-    ({ file, title, text }) =>
+    (page) =>
       html`<article class="page">
-        ${file ? html`<header class="file">${icon("text")}${file}</header>` : nothing}
+        <header class="file">${icon("text")}${page.name}</header>
         <div class="prose">
-          <h2>${title}</h2>
-          ${prose(text)}
+          ${page.title ? html`<h2>${page.title}</h2>` : nothing}${prose(page.text)}
         </div>
+        ${
+          open
+            ? html`<ui-button
+                @action=${({ currentTarget }: Event) => {
+                  const node =
+                    currentTarget instanceof Element &&
+                    currentTarget.closest(".page");
+                  if (node) open(page, node);
+                }}
+                ><button
+                  type="button"
+                  class="face"
+                  aria-label=${`Open ${page.name}`}
+                ></button
+              ></ui-button>`
+            : nothing
+        }
       </article>`,
   );

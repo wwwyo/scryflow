@@ -45,35 +45,36 @@ export const titlesTo = ({
 
 /** 要件の紙1枚 */
 export interface Paper {
-  /** Markdown のファイルの名前 */
-  file?: string;
-  title: string;
+  /** 紙の上に出す名前。付けた名前、Markdown のファイル名、書いてある所の名前の順で選ぶ */
+  name: string;
+  /** Markdown の始めの `# ` */
+  title?: string;
   text: string;
+  /** Markdown の場所 */
+  path?: string;
 }
 const baseOf = (path: string) => path.replace(/^.*\//, "");
-/** 始めの `# ` を題にする。無ければ none */
-const split = (text: string, none: string) => {
-  const [, title = none, rest = text] =
-    text.trim().match(/^#\s+(.+)([^]*)$/) ?? [];
-  return { title: title.trim(), text: rest };
+/** 始めの `# ` を題にする */
+const split = (text: string) => {
+  const [, title, rest = text] = text.trim().match(/^#\s+(.+)([^]*)$/) ?? [];
+  return { ...(title && { title: title.trim() }), text: rest };
 };
-/** 文は1枚にまとめ、Markdown は1つずつの紙にする */
-const pagesIn = (title: string, needs: Need[]): Paper[] => {
-  const said = needs.filter(({ path }) => !path);
+/** 名前の無い文は1枚にまとめ、名前を付けた物と Markdown は1つずつの紙にする */
+const pagesIn = (at: string, needs: Need[]): Paper[] => {
+  const [said, own] = [
+    needs.filter(({ name, path }) => !name && !path),
+    needs.filter(({ name, path }) => name || path),
+  ];
+  const text = said
+    .map((x) => (/^\S.*$/.test(x.text) ? `- ${x.text}` : x.text))
+    .join("\n");
   return [
-    ...(said.length
-      ? [
-          {
-            title,
-            text: said
-              .map(({ text }) => (/^\S.*$/.test(text) ? `- ${text}` : text))
-              .join("\n"),
-          },
-        ]
-      : []),
-    ...needs.flatMap(({ path, text }) =>
-      path ? [{ file: baseOf(path), ...split(text, nameOf(path)) }] : [],
-    ),
+    ...(said.length ? [{ name: at, text }] : []),
+    ...own.map(({ name, path, text }) => ({
+      name: name ?? baseOf(path ?? at),
+      ...split(text),
+      ...(path && { path }),
+    })),
   ];
 };
 /** 機能とフローの要件。screen があれば、その画面の要件を先に出す */
@@ -82,9 +83,11 @@ export const pagesOf = (
   flow: Flow,
   screen?: Screen,
 ): Paper[] => {
-  const about = text.trim()
-    ? [{ ...(file.endsWith(".md") && { file: baseOf(file) }), title, text }]
-    : [];
+  const about = !text.trim()
+    ? []
+    : file.endsWith(".md")
+      ? [{ name: baseOf(file), title, text, path: file }]
+      : [{ name: title, text }];
   const own = pagesIn(flow.name, flow.needs);
   return screen
     ? [...pagesIn(screen.title, screen.needs), ...own, ...about]
@@ -94,15 +97,17 @@ export const pagesOf = (
 type Written = Api.Text | Exclude<Api.StepOptions["spec"], undefined>;
 const isText = (x: Written): x is Api.Markdown =>
   typeof x === "object" && "path" in x && typeof x.path === "string";
+const isNamed = (x: Written): x is Api.Named =>
+  typeof x === "object" && "name" in x && typeof x.name === "string";
 /** `spec` に書いた物を、書いた順の要件にする */
-const needsOf = (spec: Written = []): Need[] =>
-  Array.isArray(spec)
-    ? spec.flatMap((x) => needsOf(x))
-    : typeof spec === "string"
-      ? [{ text: spec.trim() }]
-      : isText(spec)
-        ? [{ text: spec.text, path: spec.path }]
-        : Object.entries(spec).map(([text, element]) => ({ text, element }));
+const needsOf = (spec: Written = []): Need[] => {
+  if (Array.isArray(spec)) return spec.flatMap((x) => needsOf(x));
+  if (typeof spec === "string") return [{ text: spec.trim() }];
+  if (isNamed(spec))
+    return needsOf(spec.text).map((x) => ({ ...x, name: spec.name }));
+  if (isText(spec)) return [{ text: spec.text, path: spec.path }];
+  return Object.entries(spec).map(([text, element]) => ({ text, element }));
+};
 
 /** `sf.flow` で書いた物。つなぐたびに新しい物を返すので、途中の物から何本でも作れる */
 class FlowChain implements Api.Flow<string> {
@@ -243,19 +248,15 @@ export function featuresOf(sources: Source[]) {
     return flows.map(flowOf);
   };
   const feature = (text: Api.Text, id: string): Feature => {
-    if (typeof text === "string")
-      return {
-        id,
-        file: id,
-        ...split(text.trim().replace(/^(?!#\s)/, "# "), id),
-        flows: [],
-      };
-    return {
-      id,
-      file: text.path,
-      ...split(text.text, nameOf(text.path)),
-      flows: [],
-    };
+    if (isNamed(text))
+      return typeof text.text === "string"
+        ? { id, file: id, title: text.name, text: text.text, flows: [] }
+        : { ...feature(text.text, id), title: text.name };
+    const [file, said] =
+      typeof text === "string"
+        ? [id, text.trim().replace(/^(?!#\s)/, "# ")]
+        : [text.path, text.text];
+    return { id, file, title: nameOf(file), ...split(said), flows: [] };
   };
   const features = sources.flatMap((source) => {
     const sheets = Object.values(source.made).filter(
