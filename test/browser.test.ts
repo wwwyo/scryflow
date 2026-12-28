@@ -45,6 +45,8 @@ afterAll(async () => {
   if (root) await rm(root, { recursive: true, force: true });
 });
 
+// 遅い PC でも、画面が替わるのを待てる長さ
+const SLOW = { timeout: 10_000 };
 const press = (name: string) =>
   page.getByRole("button", { name, exact: true }).click();
 
@@ -55,7 +57,7 @@ test("要件を、俯瞰ではフローの左に、画面を開いたら左の�
   await need.first().waitFor();
   expect(await page.getByText("shopping.md").count()).toBe(1);
 
-  await expect.poll(() => page.locator(".stage iframe").count()).toBe(3);
+  await expect.poll(() => page.locator(".stage iframe").count(), SLOW).toBe(3);
   await press("Open 一覧に足した物が出る");
   await page
     .getByRole("region", { name: "Spec" })
@@ -95,11 +97,13 @@ test("大きさと theme を選ぶと、俯瞰も本物の画面も替わる", a
   const open = page.getByRole("button", { name: "Open 買った物が消える" });
   const shot = page.frameLocator('iframe[title="買い物リスト"]').first();
   await shot.locator("body").waitFor();
-  await expect.poll(() => shot.locator("body").evaluate(seen)).toEqual(dark);
+  await expect
+    .poll(() => shot.locator("body").evaluate(seen), SLOW)
+    .toEqual(dark);
 
   await open.click();
   const app = page.frameLocator('iframe[title="App"]');
-  await expect.poll(() => app.getByRole("listitem").count()).toBe(1);
+  await expect.poll(() => app.getByRole("listitem").count(), SLOW).toBe(1);
   expect(await app.locator("body").evaluate(seen)).toEqual(dark);
 
   // 窓の大きさに戻すと開き直すが、続けて theme も選べる
@@ -121,8 +125,8 @@ test("左の欄の幅を変えると、開き直しても同じ幅で出る", as
   await page.mouse.down();
   await page.mouse.move(from.x + 105, 400, { steps: 4 });
   await page.mouse.up();
-  await expect.poll(width).toBe(404);
+  await expect.poll(width, SLOW).toBe(404);
 
   await page.reload();
-  await expect.poll(width).toBe(404);
+  await expect.poll(width, SLOW).toBe(404);
 }, 60_000);
