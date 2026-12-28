@@ -1,5 +1,7 @@
 // 俯瞰に出す、フロー1本の枠を決める。
 import { wayTo } from "./flows.ts";
+import { needsOf } from "./markdown.ts";
+import type { Spec } from "./spec.ts";
 import type { Flow, Frame, Path, Verdict } from "./types.ts";
 
 export interface Tile {
@@ -18,6 +20,8 @@ export interface Tile {
 }
 export interface Board {
   title: string;
+  /** フローの左に並べる要件 */
+  spec?: Spec;
   tiles: Tile[];
   now: string | null;
 }
@@ -29,10 +33,12 @@ export function boardOf(
   now: string | null,
   /** 決めた大きさ。無ければ、写した時の大きさ */
   chosen: Frame["size"] | null,
-  needs?: Map<string, string>,
+  spec?: Spec,
 ): Board {
+  const needs = spec && needsOf(spec.text);
   return {
     title: flow.name,
+    ...(spec && { spec }),
     now,
     tiles: wayTo(flow).map(({ id, own, k, screen }) => {
       const frame = screen.body ? frames.get(id) : undefined;

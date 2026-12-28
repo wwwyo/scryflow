@@ -17,15 +17,24 @@ import {
   within,
 } from "./dom.ts";
 import { flowsOf, placeOf, sceneId, titlesTo, wayTo } from "./flows.ts";
-import { needsOf } from "./markdown.ts";
 import { Overview } from "./overview.ts";
 import { Page, shortcut } from "./page.ts";
 import { Panel, shown } from "./panel.ts";
 import { Pointing, type Hit, type Stage } from "./pointing.ts";
 import { run } from "./run.ts";
 import { settings, SIZES } from "./settings.ts";
+import type { Spec } from "./spec.ts";
 import { scrolled, show } from "./snapshot.ts";
-import { frames, get, judge, marks, prune, put, verdicts } from "./store.ts";
+import {
+  frames,
+  get,
+  judge,
+  marks,
+  prune,
+  put,
+  verdicts,
+  width,
+} from "./store.ts";
 import { wear } from "./theme.ts";
 import { inBar, scroll, tool } from "./ui.ts";
 import css from "./style.css?inline";
@@ -124,6 +133,48 @@ export function begin() {
         ? widthOf(".side.right") + 10
         : 0,
   });
+  // UI SDK の resizable は、shadow root の中では動かない
+  const NARROW = 264;
+  const most = () => Math.max(NARROW, Math.min(640, innerWidth * 0.6));
+  const sideWidth = () => Math.min(most(), Math.max(NARROW, width.get()));
+  function widen(to: number) {
+    width.set(Math.round(Math.min(most(), Math.max(NARROW, to))));
+    render();
+  }
+  const edge = () =>
+    html`<div
+      class="edge"
+      role="separator"
+      tabindex="0"
+      aria-label="Panel width"
+      aria-orientation="vertical"
+      aria-valuemin=${NARROW}
+      aria-valuemax=${Math.round(most())}
+      aria-valuenow=${Math.round(sideWidth())}
+      @pointerdown=${(e: PointerEvent) => {
+        if (e.button || !(e.currentTarget instanceof Element)) return;
+        const { currentTarget: handle, clientX, pointerId } = e;
+        const from = sideWidth();
+        handle.setPointerCapture(pointerId);
+        const drag = new AbortController();
+        const { signal } = drag;
+        handle.addEventListener(
+          "pointermove",
+          (to) => {
+            if (to instanceof PointerEvent) widen(from + to.clientX - clientX);
+          },
+          { signal },
+        );
+        handle.addEventListener("lostpointercapture", () => drag.abort(), {
+          signal,
+        });
+      }}
+      @dblclick=${() => widen(304)}
+      @keydown=${(e: KeyboardEvent) => {
+        const by = { ArrowLeft: -16, ArrowRight: 16 }[e.key];
+        if (by) widen(sideWidth() + by);
+      }}
+    ></div>`;
   function fold() {
     marks.set("board", !opened());
     render();
@@ -211,6 +262,7 @@ export function begin() {
   }
   /** iframe をやめて、窓の大きさで開き直す */
   async function leave() {
+    marks.set("setting", true);
     const to = await touched();
     if (to) open(to);
     else {
@@ -294,11 +346,14 @@ export function begin() {
     stage: () => overview ?? live,
     comments: () => files.comments,
     blank: () => Boolean(overview),
-    screen: (id) => {
-      const at = placeOf(files.features, id);
+    screen: (place) => {
+      const at = placeOf(files.features, place?.state ?? null);
       if (at) return { screen: titlesTo(at), file: at.feature.id };
-      // 俯瞰の余白なら、出しているフローへのコメント
-      const flow = overview && !id ? current() : undefined;
+      // 要件の文か、俯瞰の余白なら、出しているフローへのコメント
+      const flow =
+        !place?.state && (overview || place?.page === "")
+          ? current()
+          : undefined;
       const feature = files.features.find(({ flows }) =>
         flows.some((x) => x.id === flow?.id),
       );
@@ -321,6 +376,42 @@ export function begin() {
         });
     },
   });
+  const featureOf = (flow?: string) =>
+    files.features.find(({ flows }) => flows.some(({ id }) => id === flow));
+  function specOf(flow?: string): Spec | undefined {
+    const feature = featureOf(flow);
+    const text = feature && files.docs[feature.id];
+    return (
+      (text && {
+        file: `${feature.id.replace(/^.*\/|\.e2e\.[jt]sx?$/g, "")}.md`,
+        title: feature.title,
+        text,
+      }) ||
+      undefined
+    );
+  }
+  /** 要件の文を指したら、それを満たす要素を塗る */
+  let needed: string | null = null;
+  async function light(need: string | null) {
+    needed = need;
+    const flow = current();
+    const ids = flow ? wayTo(flow).map(({ id }) => id) : [];
+    const now = marks.get("now") ?? "";
+    const seen = need
+      ? await Promise.all((overview ? ids : [now]).map(get))
+      : [];
+    if (need !== needed) return;
+    pointing.lit = seen.flatMap((frame) =>
+      (frame?.meets ?? [])
+        .filter(({ name }) => name === need)
+        .map(({ at }) => ({
+          page: frame?.page ?? "",
+          at,
+          label: "",
+          state: frame?.id ?? null,
+        })),
+    );
+  }
   const panel: Panel = new Panel({
     files,
     mode,
@@ -329,12 +420,16 @@ export function begin() {
     verdict: (id) => judged.get(id),
     running: () => running,
     now: () => marks.get("now"),
+    spec: () =>
+      overview || mode() === "tests"
+        ? undefined
+        : specOf(panel.chosen ?? undefined),
+    light,
     about: (label, node, state) => {
       if (pointing.on) pointing.about(label, node, state);
     },
     run: (ids) => void flow(ids),
     draw: render,
-    look: () => void look(),
     show: async (id) => {
       if (!overview) {
         await look(id);
@@ -360,6 +455,14 @@ export function begin() {
       panel.choose(at.flow.id);
       await draw();
     }
+    // 要件の文なら、その要件を出す
+    const about = files.features.find(({ id }) => id === comment.file);
+    if (first && !first.at.length && !first.state && about)
+      if (featureOf(current()?.id) !== about && about.flows[0]) {
+        panel.choose(about.flows[0].id);
+        await draw();
+        overview?.whole();
+      }
     if (first && overview) overview.bring(first, first.state);
     else if (first)
       find(first.at, inside().doc)?.scrollIntoView({
@@ -436,6 +539,8 @@ export function begin() {
           },
         ),
       };
+      // 流している間に大きさや中身が替わったら、次の回の結果を使う
+      if (mine !== round) return;
       await judge(verdict);
       await draw();
     }
@@ -449,9 +554,6 @@ export function begin() {
     if (overview) {
       const shots = new Map((await frames()).map((x) => [x.id, x]));
       const [flow, tests] = [current(), mode() === "tests"];
-      const feature = files.features.find(({ flows }) =>
-        flows.some((x) => x.id === flow?.id),
-      );
       if (flow)
         overview?.draw(
           boardOf(
@@ -460,7 +562,7 @@ export function begin() {
             tests ? judged.get(flow.id) : undefined,
             marks.get("now"),
             sized(),
-            tests ? undefined : needsOf(files.docs[feature?.id ?? ""] ?? ""),
+            tests ? undefined : specOf(flow.id),
           ),
         );
     }
@@ -482,6 +584,10 @@ export function begin() {
         scroll: device ? (device.task.scrolled?.() ?? []) : scrolled(),
       }),
       place,
+      light,
+      mark: (spots) => {
+        pointing.lit = spots;
+      },
       inset,
     });
     // 俯瞰で開いた左の欄は、画面に移っても出したままにする
@@ -510,7 +616,9 @@ export function begin() {
     render();
   }
 
-  let setting = false;
+  const reset = marks.get("setting") ?? false;
+  marks.set("setting", null);
+  let setting = reset;
   function told(skipped: number, same: boolean) {
     if (skipped) say(`${skipped} step(s) couldn’t be replayed`);
     else if (!same) say("This screen has changed since the last run");
@@ -525,8 +633,12 @@ export function begin() {
     host.style.colorScheme = marks.get("theme") ?? "";
     const board = opened();
     paint(
-      html` <aside class="side float ${board ? "open" : ""}" aria-label="Flows">
-          ${board ? panel.draw() : html`${tool("panel", "Flows", fold, { key: "⌥R", expanded: false, side: "right" })}${panel.title ? html`<ui-button @action=${fold}><button type="button" class="opened">${panel.title}</button></ui-button>` : nothing}`}
+      html` <aside
+          class="side float ${board ? "open" : ""}"
+          aria-label="Flows"
+          style=${board ? `--side: ${sideWidth()}px` : ""}
+        >
+          ${board ? html`${panel.draw()}${edge()}` : html`${tool("panel", "Flows", fold, { key: "⌥R", expanded: false, side: "right" })}${panel.title ? html`<ui-button @action=${fold}><button type="button" class="opened">${panel.title}</button></ui-button>` : nothing}`}
         </aside>
         ${
           pointing.on && files.comments.length
@@ -567,9 +679,14 @@ export function begin() {
           (look) => void change(look),
           (e) => {
             // 流している画面が焦点を取っても、開いたままにする
-            if (shadow.activeElement?.matches(".seat")) e.preventDefault();
+            if (
+              e.detail.reason === "focus-out" &&
+              shadow.activeElement?.matches(".seat")
+            )
+              e.preventDefault();
             else setting = e.detail.value;
           },
+          reset,
         )}
         <ui-toolbar class="modes float" aria-label="Tools">
           ${inBar(tool("comment", "Comment", () => pointing.turn(!pointing.on), { key: "⌥C", pressed: pointing.on, named: true }))}

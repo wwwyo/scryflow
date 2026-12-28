@@ -41,7 +41,7 @@ describe("Never forget an item", () => {              // feature: what the user 
 
 ## Usage
 
-- **Requirements**: write them next to the test in `tests/shopping.md`. A line such as `- add: Adding takes only a name` appears under the screen whose `expect` names it.
+- **Requirements**: write them next to the test in `tests/shopping.md`. The file is shown to the left of the flow, and beside the app once you open a screen. Point at a line such as `- add: Adding takes only a name` to highlight the element whose `expect` names it.
 - **Tests**: press ▶ on a feature to run its flows. What fails turns red.
 - **Comments**: press Comment, then a screen, an element, a requirement or a test case, and talk or type. They are kept in `.specflow/comments.json`, which is not committed. An agent replies with `"replies": [{ "by": "agent", "text": "…" }]` and closes one with `"done": true`.
 - **Screen size and theme**: the button at the top right sets both, for the overview and the app. The theme changes `prefers-color-scheme` and `color-scheme`, not a switch of your own.

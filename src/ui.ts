@@ -19,7 +19,6 @@ import whole from "@phosphor-icons/core/bold/corners-out-bold.svg?raw";
 import run from "@phosphor-icons/core/bold/play-bold.svg?raw";
 import board from "@phosphor-icons/core/bold/squares-four-bold.svg?raw";
 import next from "@phosphor-icons/core/bold/caret-right-bold.svg?raw";
-import back from "@phosphor-icons/core/bold/caret-left-bold.svg?raw";
 import feature from "@phosphor-icons/core/bold/cube-bold.svg?raw";
 import flow from "@phosphor-icons/core/bold/flow-arrow-bold.svg?raw";
 import page from "@phosphor-icons/core/bold/file-bold.svg?raw";
@@ -39,7 +38,6 @@ const ICONS = {
   run,
   board,
   next,
-  back,
   feature,
   flow,
   page,
