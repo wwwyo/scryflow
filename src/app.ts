@@ -487,6 +487,8 @@ export function begin() {
           },
         ),
       };
+      // 流している間に大きさや中身が替わったら、次の回の結果を使う
+      if (mine !== round) return;
       await judge(verdict);
       await draw();
     }
