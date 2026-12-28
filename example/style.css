@@ -46,3 +46,23 @@ button,
 [role="alert"] {
   color: #b3261e;
 }
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+  }
+  body {
+    color: #ededed;
+    background: #181818;
+  }
+  li label {
+    border-color: #383838;
+  }
+  button,
+  .button {
+    color: #1b1b1b;
+    background: #ededed;
+  }
+  [role="alert"] {
+    color: #ff8a80;
+  }
+}

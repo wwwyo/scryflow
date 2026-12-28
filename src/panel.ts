@@ -1,11 +1,11 @@
-// 左の欄。機能の一覧と、その要件。見せ方は proto（wwwyo/skills）にそろえる。Tests の間だけ、流した結果を付ける。
+// 左の欄。機能の一覧。見せ方は proto（wwwyo/skills）にそろえる。Tests の間だけ、流した結果を付ける。
 import "@ui-sdk/web/collapsible";
 import "@ui-sdk/web/segmented-control";
 import { html, nothing, type TemplateResult } from "lit";
-import { unsafeHTML } from "lit/directives/unsafe-html.js";
 import type { Files } from "./design.ts";
+import { textOf } from "./dom.ts";
 import { wayTo, type Scene } from "./flows.ts";
-import { markdown } from "./markdown.ts";
+import { paper, type Light, type Spec } from "./spec.ts";
 import { icon, scroll, tool, type IconName } from "./ui.ts";
 import type { Feature, Flow, Mode, Verdict } from "./types.ts";
 
@@ -19,10 +19,12 @@ export interface Hooks {
   running: () => string | null;
   /** 今開いている画面 */
   now: () => string | null;
-  /** 俯瞰に移る。もう俯瞰なら何もしない */
-  look: () => void;
   /** 俯瞰に移って、選んでいるフローか、id の画面を見せる */
   show: (id?: string) => void;
+  /** 画面を開いている間、一覧の下に出す要件 */
+  spec: () => Spec | undefined;
+  /** 要件の文を指した */
+  light: Light;
   /** 要件の文か、テストケースを押した。コメントを書く間だけ働く */
   about: (label: string, node: Element, state?: string) => void;
   /** フローを流す */
@@ -46,8 +48,6 @@ const stateOf = (verdict: Verdict | undefined) =>
 export class Panel {
   /** 選んでいるフローの id */
   chosen: string | null = null;
-  /** 要件を開いている機能 */
-  #spec: string | null = null;
   /** 一覧で下を開いた行 */
   readonly #opened = new Set<string>();
   readonly #hooks: Hooks;
@@ -68,8 +68,6 @@ export class Panel {
     );
     if (feature) this.#opened.add(feature.id);
     this.#open(id);
-    // 要件を開いている間は、見ているフローの機能の要件にする
-    if (this.#spec) this.#spec = feature?.id ?? null;
     this.#hooks.draw();
   }
   #visit(flow: string, screen?: string) {
@@ -94,32 +92,16 @@ export class Panel {
     if (flows.includes(key)) for (const id of flows) this.#opened.delete(id);
     this.#opened.add(key);
   }
-  #turnTo(spec: string | null) {
-    this.#spec = spec;
-    this.#hooks.draw();
-  }
 
   draw(): TemplateResult {
-    const { files, mode, turn, fold } = this.#hooks;
+    const { files, mode, turn, fold, light } = this.#hooks;
+    const spec = this.#hooks.spec();
     const features = shown(files.features, mode());
-    const spec =
-      mode() === "requirements"
-        ? features.find(({ id }) => id === this.#spec && files.docs[id])
-        : undefined;
     const hide = tool("panel", "Hide", fold, {
       key: "⌥R",
       expanded: true,
       side: "right",
     });
-    if (spec)
-      return html`<header>
-          <ui-button @action=${() => this.#turnTo(null)}
-            ><button type="button" class="up" aria-label="Back to features">
-              ${icon("back")}<b>${spec.title}</b>
-            </button></ui-button
-          >${hide}
-        </header>
-        ${scroll("Requirements", html`<div class="prose turned" @click=${this.#asked}>${markdown(files.docs[spec.id] ?? "").map((part) => unsafeHTML(part))}</div>`)}`;
     return html`<header>
         <ui-segmented-control
           class="switch"
@@ -140,12 +122,14 @@ export class Panel {
         "Features",
         html` ${files.wrong ? html`<p class="why broken">${files.wrong}</p>` : nothing}
         ${features.length || files.wrong ? html`<nav class="list" aria-label="Features">${features.map((feature) => this.#feature(feature))}</nav>` : html`<p class="quiet">No flows yet. Write one in tests/*.e2e.ts.</p>`}`,
-      )}`;
+      )}${spec ? scroll("Spec", html`<div @click=${this.#asked}>${paper(spec, light)}</div>`, "beside") : nothing}`;
   }
   readonly #asked = (e: Event) => {
-    const need =
-      e.target instanceof Element ? e.target.closest("[data-need]") : null;
-    if (need) this.#hooks.about(need.textContent.trim(), need);
+    const said =
+      e.target instanceof Element
+        ? e.target.closest(".prose li, .prose tr, .prose > *")
+        : null;
+    if (said) this.#hooks.about(textOf(said), said);
   };
   /** 行と、その下に畳める物。先頭の icon を指すと矢印に替わる */
   #folds(
@@ -180,7 +164,7 @@ export class Panel {
     >`;
   }
   #feature({ id, title, flows }: Feature) {
-    const { files, mode, verdict } = this.#hooks;
+    const { mode, verdict } = this.#hooks;
     const tests = mode() === "tests";
     const wrong =
       tests && flows.some((flow) => stateOf(verdict(flow.id)) === "wrong");
@@ -209,20 +193,7 @@ export class Panel {
                 },
                 { side: "right" },
               )
-            : files.docs[id]
-              ? tool(
-                  "page",
-                  "Requirements",
-                  () => {
-                    this.#spec = id;
-                    if (here) {
-                      this.#hooks.draw();
-                      this.#hooks.look();
-                    } else visit();
-                  },
-                  { side: "right" },
-                )
-              : nothing
+            : nothing
         }`,
       first
         ? html`<ul aria-label=${title}>

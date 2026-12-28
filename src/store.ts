@@ -1,5 +1,12 @@
 // 流して写した画面は IndexedDB に、ページをまたいで要る印は sessionStorage に置く。どちらもこのブラウザの外へは出ない。
-import type { Frame, Mode, Storages, Verdict } from "./types.ts";
+import type {
+  Frame,
+  Mode,
+  SizeName,
+  Storages,
+  Theme,
+  Verdict,
+} from "./types.ts";
 
 const PREFIX = "specflow:";
 
@@ -57,10 +64,22 @@ interface Marks {
   /** 左の欄を開いているか */
   board: boolean;
   mode: Mode;
+  /** 画面の大きさ。無ければブラウザの窓のまま */
+  size: SizeName;
+  /** アプリの見た目。無ければ OS の設定のまま */
+  theme: Theme;
+  /** 設定から開き直した。続けて選べるよう、設定を開いて出す */
+  setting: boolean;
   /** コメントを声で書くか。無ければ書く */
   voice: boolean;
 }
 const session = window.sessionStorage;
+const local = window.localStorage;
+/** 左の欄の幅（px）。次に開いた時も同じにする */
+export const width = {
+  get: () => Number(local.getItem(`${PREFIX}width`)) || 304,
+  set: (to: number) => local.setItem(`${PREFIX}width`, String(to)),
+};
 export const marks = {
   get: <K extends keyof Marks>(key: K): Marks[K] | null =>
     JSON.parse(session.getItem(PREFIX + key) ?? "null"),

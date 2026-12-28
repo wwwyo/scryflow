@@ -8,6 +8,7 @@ import { html, nothing, type TemplateResult } from "lit";
 import { ifDefined } from "lit/directives/if-defined.js";
 import { unsafeHTML } from "lit/directives/unsafe-html.js";
 import { el } from "./dom.ts";
+import tune from "@phosphor-icons/core/bold/sliders-horizontal-bold.svg?raw";
 import cursor from "@phosphor-icons/core/bold/cursor-bold.svg?raw";
 import comment from "@phosphor-icons/core/bold/chat-bold.svg?raw";
 import talk from "@phosphor-icons/core/bold/microphone-bold.svg?raw";
@@ -18,7 +19,6 @@ import whole from "@phosphor-icons/core/bold/corners-out-bold.svg?raw";
 import run from "@phosphor-icons/core/bold/play-bold.svg?raw";
 import board from "@phosphor-icons/core/bold/squares-four-bold.svg?raw";
 import next from "@phosphor-icons/core/bold/caret-right-bold.svg?raw";
-import back from "@phosphor-icons/core/bold/caret-left-bold.svg?raw";
 import feature from "@phosphor-icons/core/bold/cube-bold.svg?raw";
 import flow from "@phosphor-icons/core/bold/flow-arrow-bold.svg?raw";
 import page from "@phosphor-icons/core/bold/file-bold.svg?raw";
@@ -27,6 +27,7 @@ import close from "@phosphor-icons/core/bold/x-bold.svg?raw";
 import again from "@phosphor-icons/core/bold/arrow-counter-clockwise-bold.svg?raw";
 
 const ICONS = {
+  tune,
   cursor,
   comment,
   talk,
@@ -37,7 +38,6 @@ const ICONS = {
   run,
   board,
   next,
-  back,
   feature,
   flow,
   page,

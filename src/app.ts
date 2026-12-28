@@ -4,6 +4,7 @@ import { createToaster } from "@ui-sdk/web";
 import { html, nothing, render as paint } from "lit";
 import { boardOf } from "./board.ts";
 import { Files } from "./design.ts";
+import { alike, type Device, type Task } from "./device.ts";
 import {
   el,
   find,
@@ -16,22 +17,28 @@ import {
   within,
 } from "./dom.ts";
 import { flowsOf, placeOf, sceneId, titlesTo, wayTo } from "./flows.ts";
-import { differ, gridOf } from "./grid.ts";
-import { needsOf } from "./markdown.ts";
 import { Overview } from "./overview.ts";
 import { Page, shortcut } from "./page.ts";
 import { Panel, shown } from "./panel.ts";
 import { Pointing, type Hit, type Stage } from "./pointing.ts";
 import { run } from "./run.ts";
-import { show } from "./snapshot.ts";
-import { frames, get, judge, marks, prune, put, verdicts } from "./store.ts";
+import { settings, SIZES } from "./settings.ts";
+import type { Spec } from "./spec.ts";
+import { scrolled, show } from "./snapshot.ts";
+import {
+  frames,
+  get,
+  judge,
+  marks,
+  prune,
+  put,
+  verdicts,
+  width,
+} from "./store.ts";
+import { wear } from "./theme.ts";
 import { inBar, scroll, tool } from "./ui.ts";
 import css from "./style.css?inline";
 import type { Comment, Frame, Mode, Verdict } from "./types.ts";
-
-/** これより小さい違い（時刻の字など）は、同じ画面とみなす */
-const SAME = 0.003;
-const alike = ({ grid, size }: Frame) => differ(grid, gridOf(), size) < SAME;
 
 export function begin() {
   const host = document.createElement(TAG);
@@ -47,46 +54,43 @@ export function begin() {
   const frame = restore ? get(restore.id) : Promise.resolve(undefined);
 
   // アプリより先に受け取り、specflow への操作をアプリに渡さない
-  window.addEventListener(
-    "keydown",
-    (e) => {
-      const stop = () => {
-        e.preventDefault();
-        e.stopImmediatePropagation();
-      };
-      const [first] = e.composedPath();
-      const typing =
-        first instanceof HTMLElement &&
-        first.matches("input, textarea, select");
-      if (e.key === "Escape") {
-        const back = pointing.back();
-        if (!back && !overview) return;
-        stop();
-        if (back) return;
-        close();
-        return;
-      }
-      const zoom =
-        overview && !typing && !e.metaKey && !e.ctrlKey
-          ? { "+": 1.25, "=": 1.25, "-": 0.8, "0": 0 }[e.key]
-          : undefined;
-      if (zoom !== undefined) {
-        stop();
-        if (zoom) overview?.zoom(zoom);
-        else overview?.whole();
-        return;
-      }
-      const asked = shortcut(e);
-      if (!asked) return;
+  const keyed = (e: KeyboardEvent) => {
+    const stop = () => {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+    };
+    const [first] = e.composedPath();
+    const typing =
+      first instanceof HTMLElement && first.matches("input, textarea, select");
+    if (e.key === "Escape") {
+      if (setting) return;
+      const back = pointing.back();
+      if (!back && !overview) return;
       stop();
-      if (page.restoring) return;
-      if (asked === "comment") pointing.turn(!pointing.on);
-      else if (asked === "panel") fold();
-      else if (overview) close();
-      else void look();
-    },
-    true,
-  );
+      if (back) return;
+      close();
+      return;
+    }
+    const zoom =
+      overview && !typing && !e.metaKey && !e.ctrlKey
+        ? { "+": 1.25, "=": 1.25, "-": 0.8, "0": 0 }[e.key]
+        : undefined;
+    if (zoom !== undefined) {
+      stop();
+      if (zoom) overview?.zoom(zoom);
+      else overview?.whole();
+      return;
+    }
+    const asked = shortcut(e);
+    if (!asked) return;
+    stop();
+    if (page.restoring || device?.busy) return;
+    if (asked === "comment") pointing.turn(!pointing.on);
+    else if (asked === "panel") fold();
+    else if (overview) close();
+    else void look();
+  };
+  window.addEventListener("keydown", keyed, true);
   for (const type of [
     "pointerdown",
     "mousedown",
@@ -129,32 +133,209 @@ export function begin() {
         ? widthOf(".side.right") + 10
         : 0,
   });
+  // UI SDK の resizable は、shadow root の中では動かない
+  const NARROW = 264;
+  const most = () => Math.max(NARROW, Math.min(640, innerWidth * 0.6));
+  const sideWidth = () => Math.min(most(), Math.max(NARROW, width.get()));
+  function widen(to: number) {
+    width.set(Math.round(Math.min(most(), Math.max(NARROW, to))));
+    render();
+  }
+  const edge = () =>
+    html`<div
+      class="edge"
+      role="separator"
+      tabindex="0"
+      aria-label="Panel width"
+      aria-orientation="vertical"
+      aria-valuemin=${NARROW}
+      aria-valuemax=${Math.round(most())}
+      aria-valuenow=${Math.round(sideWidth())}
+      @pointerdown=${(e: PointerEvent) => {
+        if (e.button || !(e.currentTarget instanceof Element)) return;
+        const { currentTarget: handle, clientX, pointerId } = e;
+        const from = sideWidth();
+        handle.setPointerCapture(pointerId);
+        const drag = new AbortController();
+        const { signal } = drag;
+        handle.addEventListener(
+          "pointermove",
+          (to) => {
+            if (to instanceof PointerEvent) widen(from + to.clientX - clientX);
+          },
+          { signal },
+        );
+        handle.addEventListener("lostpointercapture", () => drag.abort(), {
+          signal,
+        });
+      }}
+      @dblclick=${() => widen(304)}
+      @keydown=${(e: KeyboardEvent) => {
+        const by = { ArrowLeft: -16, ArrowRight: 16 }[e.key];
+        if (by) widen(sideWidth() + by);
+      }}
+    ></div>`;
   function fold() {
     marks.set("board", !opened());
     render();
   }
 
+  // ---- 本物の画面。大きさを決めたら、窓の代わりに iframe で動かす
+  let device: {
+    root: HTMLElement;
+    seat: Device;
+    task: Task;
+    /** 開き終えるまで true */ busy: boolean;
+  } | null = null;
+  const sized = () => {
+    const name = marks.get("size");
+    return name && SIZES[name];
+  };
+  /** 本物の画面を出す所。大きければ、道具に重ならないよう縮める */
+  const place = () => {
+    const size = sized();
+    if (!size) return new DOMRect(0, 0, innerWidth, innerHeight);
+    const [w, h] = [innerWidth - 20, innerHeight - 76];
+    const z = Math.min(1, w / size.w, h / size.h);
+    return new DOMRect(
+      (innerWidth - size.w * z) / 2,
+      10 + (h - size.h * z) / 2,
+      size.w * z,
+      size.h * z,
+    );
+  };
+  const inside = () => {
+    const { x, y, width } = place();
+    const page = device?.seat.contentWindow ?? window;
+    return {
+      page,
+      doc: page.document,
+      at: page.location.pathname,
+      z: width / (sized()?.w ?? innerWidth),
+      x,
+      y,
+    };
+  };
+  function fit() {
+    const size = sized();
+    if (!device || !size) return;
+    const { x, y, z } = inside();
+    Object.assign(device.root.style, {
+      width: `${size.w}px`,
+      height: `${size.h}px`,
+      transform: `translate(${x}px, ${y}px) scale(${z})`,
+    });
+  }
+  addEventListener("resize", fit);
+  /** 決めた大きさの iframe で開く。to があれば、その画面に戻す */
+  function enter(url: string, to?: Frame) {
+    device?.root.parentElement?.remove();
+    const seat: Device = el("iframe", { title: "App" });
+    const cover = el("div", { className: "cover" });
+    const root = el("div", { className: "device" }, seat, cover);
+    const task: Task = {
+      restore: to,
+      keyed,
+      opened: (skipped, same) => {
+        cover.remove();
+        if (mine.busy) told(skipped, same);
+        mine.busy = false;
+        const { href } = inside().page.location;
+        if (device === mine) history.replaceState(null, "", href);
+      },
+    };
+    const mine = { root, seat, task, busy: true };
+    device = mine;
+    seat.specflowTask = task;
+    seat.src = url;
+    shadow.insertBefore(
+      el("div", { className: "ground" }, root),
+      overview?.root ?? shell,
+    );
+    fit();
+    if (to) show(cover, { ...to, size: sized() ?? to.size });
+  }
+  /** 開いているのがフローの画面なら、それ。大きさを替えても、その画面のままにする */
+  async function touched() {
+    const now = await get(marks.get("now") ?? "");
+    return now?.page === inside().at ? now : undefined;
+  }
+  /** iframe をやめて、窓の大きさで開き直す */
+  async function leave() {
+    if (setting) marks.set("setting", true);
+    const to = await touched();
+    if (to) open(to);
+    else {
+      history.replaceState(null, "", inside().page.location.href);
+      reopen();
+    }
+  }
+  async function change(look: Parameters<Parameters<typeof settings>[1]>[0]) {
+    if (look.theme !== undefined) {
+      marks.set("theme", look.theme);
+      wear(look.theme);
+      device?.task.wear?.(look.theme);
+    }
+    if (look.size !== undefined) {
+      marks.set("size", look.size);
+      if (look.size) {
+        const { href } = inside().page.location;
+        const to = await touched();
+        enter(to?.opened ?? href, to);
+      } else if (!overview) await leave();
+    }
+    await draw();
+    if (overview) {
+      if (look.size !== undefined) overview.whole();
+      await flow();
+    }
+  }
+
   /** 本物の画面で、要素を指す */
+  const onScreen = (box: DOMRect) => {
+    const { x, y, z } = inside();
+    return new DOMRect(
+      box.x * z + x,
+      box.y * z + y,
+      box.width * z,
+      box.height * z,
+    );
+  };
   const hit = (node: Element): Hit => ({
-    ...spotOf(node, location.pathname),
+    ...spotOf(node, inside().at),
     state: marks.get("now"),
-    scale: 1,
-    box: node.getBoundingClientRect(),
+    scale: inside().z,
+    box: onScreen(node.getBoundingClientRect()),
   });
   const live: Stage = {
     pick: (x, y) => {
-      const node = hitIn(document, x, y);
+      const to = inside();
+      const node = hitIn(to.doc, (x - to.x) / to.z, (y - to.y) / to.z);
       return node && hit(node);
     },
-    sweep: (area) => within(document, area).map(hit),
+    sweep: (area) => {
+      const { doc, x, y, z } = inside();
+      return within(
+        doc,
+        new DOMRect(
+          (area.x - x) / z,
+          (area.y - y) / z,
+          area.width / z,
+          area.height / z,
+        ),
+      ).map(hit);
+    },
     boxes: (spot, state) => {
       if (!spot.at.length)
-        return state && state === marks.get("now")
-          ? [new DOMRect(0, 0, innerWidth, innerHeight)]
-          : [];
-      const node = spot.page === location.pathname ? find(spot.at) : null;
-      const box = node?.checkVisibility() ? node.getBoundingClientRect() : null;
-      return box?.width ? [box] : [];
+        return state && state === marks.get("now") ? [place()] : [];
+      const { doc, at } = inside();
+      const node = spot.page === at ? find(spot.at, doc) : null;
+      const box =
+        node?.checkVisibility() && onScreen(node.getBoundingClientRect());
+      const { top, bottom } = place();
+      return box && box.width && box.bottom > top && box.top < bottom
+        ? [box]
+        : [];
     },
   };
   const files = new Files((fresh) => {
@@ -165,11 +346,14 @@ export function begin() {
     stage: () => overview ?? live,
     comments: () => files.comments,
     blank: () => Boolean(overview),
-    screen: (id) => {
-      const at = placeOf(files.features, id);
+    screen: (place) => {
+      const at = placeOf(files.features, place?.state ?? null);
       if (at) return { screen: titlesTo(at), file: at.feature.id };
-      // 俯瞰の余白なら、出しているフローへのコメント
-      const flow = overview && !id ? current() : undefined;
+      // 要件の文か、俯瞰の余白なら、出しているフローへのコメント
+      const flow =
+        !place?.state && (overview || place?.page === "")
+          ? current()
+          : undefined;
       const feature = files.features.find(({ flows }) =>
         flows.some((x) => x.id === flow?.id),
       );
@@ -184,9 +368,50 @@ export function begin() {
     },
     wheel: (e) => {
       if (overview) overview.wheel(e);
-      else scrollBy({ left: e.deltaX, top: e.deltaY, behavior: "instant" });
+      else
+        inside().page.scrollBy({
+          left: e.deltaX,
+          top: e.deltaY,
+          behavior: "instant",
+        });
     },
   });
+  const featureOf = (flow?: string) =>
+    files.features.find(({ flows }) => flows.some(({ id }) => id === flow));
+  function specOf(flow?: string): Spec | undefined {
+    const feature = featureOf(flow);
+    const text = feature && files.docs[feature.id];
+    return (
+      (text && {
+        file: `${feature.id.replace(/^.*\/|\.e2e\.[jt]sx?$/g, "")}.md`,
+        title: feature.title,
+        text,
+      }) ||
+      undefined
+    );
+  }
+  /** 要件の文を指したら、それを満たす要素を塗る */
+  let needed: string | null = null;
+  async function light(need: string | null) {
+    needed = need;
+    const flow = current();
+    const ids = flow ? wayTo(flow).map(({ id }) => id) : [];
+    const now = marks.get("now") ?? "";
+    const seen = need
+      ? await Promise.all((overview ? ids : [now]).map(get))
+      : [];
+    if (need !== needed) return;
+    pointing.lit = seen.flatMap((frame) =>
+      (frame?.meets ?? [])
+        .filter(({ name }) => name === need)
+        .map(({ at }) => ({
+          page: frame?.page ?? "",
+          at,
+          label: "",
+          state: frame?.id ?? null,
+        })),
+    );
+  }
   const panel: Panel = new Panel({
     files,
     mode,
@@ -195,12 +420,16 @@ export function begin() {
     verdict: (id) => judged.get(id),
     running: () => running,
     now: () => marks.get("now"),
+    spec: () =>
+      overview || mode() === "tests"
+        ? undefined
+        : specOf(panel.chosen ?? undefined),
+    light,
     about: (label, node, state) => {
       if (pointing.on) pointing.about(label, node, state);
     },
     run: (ids) => void flow(ids),
     draw: render,
-    look: () => void look(),
     show: async (id) => {
       if (!overview) {
         await look(id);
@@ -226,14 +455,31 @@ export function begin() {
       panel.choose(at.flow.id);
       await draw();
     }
+    // 要件の文なら、その要件を出す
+    const about = files.features.find(({ id }) => id === comment.file);
+    if (first && !first.at.length && !first.state && about)
+      if (featureOf(current()?.id) !== about && about.flows[0]) {
+        panel.choose(about.flows[0].id);
+        await draw();
+        overview?.whole();
+      }
     if (first && overview) overview.bring(first, first.state);
     else if (first)
-      find(first.at)?.scrollIntoView({ block: "center", behavior: "instant" });
+      find(first.at, inside().doc)?.scrollIntoView({
+        block: "center",
+        behavior: "instant",
+      });
     pointing.read(comment, row);
   }
 
   /** その画面の本物を開く。保存領域は仮の物なので、本人の物は変わらない */
   function open(to: Frame) {
+    if (sized()) {
+      marks.set("now", to.id);
+      enter(to.opened, to);
+      close();
+      return;
+    }
     marks.set("restore", { id: to.id, url: to.opened, storages: to.storages });
     marks.set("now", to.id);
     history.replaceState(null, "", to.opened);
@@ -259,9 +505,12 @@ export function begin() {
       new Set(all.map(({ flow: x }) => x.id)),
     );
     judged = new Map((await verdicts()).map((x) => [x.id, x]));
+    const size = sized() ?? { w: innerWidth, h: innerHeight };
+    // 大きさや theme を替えたら、流し直す
+    const look = [marks.get("size"), marks.get("theme")].join();
     const stale = asked
       ? all.filter(({ flow: x }) => asked.includes(x.id))
-      : all.filter(({ flow: x, of }) => judged.get(x.id)?.of !== of);
+      : all.filter(({ flow: x, of }) => judged.get(x.id)?.of !== of + look);
     // 見ているフローから流す
     stale.sort(
       (a, b) =>
@@ -277,16 +526,21 @@ export function begin() {
       render();
       const verdict: Verdict = {
         id,
-        of,
+        of: of + look,
         made: Date.now(),
         wrong: await run(
           shadow,
           wayTo(each),
+          size,
           Boolean(asked),
           free,
-          (scene, shot) => put({ ...shot, id: scene }),
+          async (scene, shot) => {
+            if (mine === round) await put({ ...shot, id: scene });
+          },
         ),
       };
+      // 流している間に大きさや中身が替わったら、次の回の結果を使う
+      if (mine !== round) return;
       await judge(verdict);
       await draw();
     }
@@ -300,9 +554,6 @@ export function begin() {
     if (overview) {
       const shots = new Map((await frames()).map((x) => [x.id, x]));
       const [flow, tests] = [current(), mode() === "tests"];
-      const feature = files.features.find(({ flows }) =>
-        flows.some((x) => x.id === flow?.id),
-      );
       if (flow)
         overview?.draw(
           boardOf(
@@ -310,8 +561,8 @@ export function begin() {
             shots,
             tests ? judged.get(flow.id) : undefined,
             marks.get("now"),
-            { w: innerWidth, h: innerHeight },
-            tests ? undefined : needsOf(files.docs[feature?.id ?? ""] ?? ""),
+            sized(),
+            tests ? undefined : specOf(flow.id),
           ),
         );
     }
@@ -328,6 +579,15 @@ export function begin() {
         else open(to);
       },
       bare: unbuilt,
+      live: () => ({
+        page: inside().at,
+        scroll: device ? (device.task.scrolled?.() ?? []) : scrolled(),
+      }),
+      place,
+      light,
+      mark: (spots) => {
+        pointing.lit = spots;
+      },
       inset,
     });
     // 俯瞰で開いた左の欄は、画面に移っても出したままにする
@@ -345,6 +605,10 @@ export function begin() {
     await flow();
   }
   function close() {
+    if (device && !sized()) {
+      void leave();
+      return;
+    }
     overview?.root.remove();
     overview?.corner.remove();
     overview = null;
@@ -352,16 +616,29 @@ export function begin() {
     render();
   }
 
+  const reset = marks.get("setting") ?? false;
+  marks.set("setting", null);
+  let setting = reset;
+  function told(skipped: number, same: boolean) {
+    if (skipped) say(`${skipped} step(s) couldn’t be replayed`);
+    else if (!same) say("This screen has changed since the last run");
+  }
   const unbuilt = () => say("This screen isn’t built yet");
   function say(text: string) {
     toaster.dismiss();
     toaster(text);
   }
   function render() {
+    // 暗いアプリの上に明るい道具を置くと、ガラスが濁る
+    host.style.colorScheme = marks.get("theme") ?? "";
     const board = opened();
     paint(
-      html` <aside class="side float ${board ? "open" : ""}" aria-label="Flows">
-          ${board ? panel.draw() : html`${tool("panel", "Flows", fold, { key: "⌥R", expanded: false, side: "right" })}${panel.title ? html`<ui-button @action=${fold}><button type="button" class="opened">${panel.title}</button></ui-button>` : nothing}`}
+      html` <aside
+          class="side float ${board ? "open" : ""}"
+          aria-label="Flows"
+          style=${board ? `--side: ${sideWidth()}px` : ""}
+        >
+          ${board ? html`${panel.draw()}${edge()}` : html`${tool("panel", "Flows", fold, { key: "⌥R", expanded: false, side: "right" })}${panel.title ? html`<ui-button @action=${fold}><button type="button" class="opened">${panel.title}</button></ui-button>` : nothing}`}
         </aside>
         ${
           pointing.on && files.comments.length
@@ -397,6 +674,20 @@ export function begin() {
               </aside>`
             : nothing
         }
+        ${settings(
+          { size: marks.get("size"), theme: marks.get("theme") },
+          (look) => void change(look),
+          (e) => {
+            // 流している画面が焦点を取っても、開いたままにする
+            if (
+              e.detail.reason === "focus-out" &&
+              shadow.activeElement?.matches(".seat")
+            )
+              e.preventDefault();
+            else setting = e.detail.value;
+          },
+          reset,
+        )}
         <ui-toolbar class="modes float" aria-label="Tools">
           ${inBar(tool("comment", "Comment", () => pointing.turn(!pointing.on), { key: "⌥C", pressed: pointing.on, named: true }))}
           ${inBar(
@@ -426,6 +717,7 @@ export function begin() {
       requestAnimationFrame(stay);
     };
     stay();
+    if (sized()) enter(location.href);
     render();
     const cover = el("div", { className: "cover" });
     if (restore) shadow.append(cover);
@@ -436,9 +728,7 @@ export function begin() {
       const same = to.size.w === innerWidth && to.size.h === innerHeight;
       // 遅れて変わる所があるので、少し待つ
       for (let i = 0; i < 10 && same && !alike(to); i++) await sleep(50);
-      if (skipped) say(`${skipped} step(s) couldn’t be replayed`);
-      else if (same && !alike(to))
-        say("This screen has changed since the last run");
+      told(skipped, !same || alike(to));
     }
     cover.remove();
     render();

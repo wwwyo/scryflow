@@ -117,7 +117,7 @@ iframe {
     0 2px 6px rgb(0 0 0 / 0.07),
     0 12px 32px rgb(0 0 0 / 0.13);
 }
-:is(.side.open, .note-card).float {
+:is(.side.open, .note-card, .menu).float {
   background: var(--thick);
   backdrop-filter: blur(14px) saturate(1.9);
   -webkit-backdrop-filter: blur(14px) saturate(1.9);
@@ -255,7 +255,7 @@ kbd {
 .side:not(.open) {
   flex-direction: row;
   align-items: center;
-  max-width: min(var(--side), calc(100vw - var(--away) * 2));
+  max-width: min(var(--side), calc(100vw - var(--away) * 3 - 50px));
   padding: 5px;
 }
 .opened {
@@ -275,6 +275,35 @@ kbd {
 .side.open:not(.right) {
   height: calc(100% - var(--away) * 2);
 }
+/* 左の欄の右端。引くと幅が変わる */
+.edge {
+  position: absolute;
+  inset: 0 -10px 0 auto;
+  width: 14px;
+  cursor: col-resize;
+  touch-action: none;
+}
+.edge:focus-visible {
+  outline: none;
+}
+.edge::after {
+  content: "";
+  position: absolute;
+  inset: calc(50% - 22px) 3px calc(50% - 22px) auto;
+  width: 4px;
+  border-radius: 2px;
+  background: var(--ink);
+  opacity: 0;
+  transition: opacity 0.16s;
+}
+.edge:is(:active, :focus-visible)::after {
+  opacity: 0.7;
+}
+@media (hover: hover) {
+  .edge:hover::after {
+    opacity: 0.4;
+  }
+}
 .side > header {
   display: flex;
   flex: none;
@@ -282,29 +311,13 @@ kbd {
   gap: 4px;
   padding: 6px 6px 6px 8px;
 }
-/* 要件の題。押すと一覧へ戻る */
-.up {
-  display: flex;
-  flex: 1;
-  align-items: center;
-  gap: 4px;
-  min-height: 34px;
-  padding: 4px 10px 4px 4px;
-  border-radius: 12px;
-  text-align: start;
-}
-.up b {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  font-size: 14px;
-  font-weight: 600;
-}
-/* 右下の倍率に重ねない */
+/* 右上の設定と、右下の倍率に重ねない */
 .side.right {
+  top: calc(max(var(--away), env(safe-area-inset-top)) + 54px);
   right: var(--away);
   left: auto;
   padding-top: 10px;
-  max-height: calc(100% - var(--away) * 3 - 44px);
+  max-height: calc(100% - var(--away) * 4 - 88px);
 }
 .corner {
   position: absolute;
@@ -317,6 +330,9 @@ kbd {
   border-radius: 99px;
   cursor: default;
   pointer-events: auto;
+}
+.corner.top {
+  top: max(var(--away), env(safe-area-inset-top));
 }
 .corner.bottom {
   bottom: max(var(--away), env(safe-area-inset-bottom));
@@ -362,6 +378,83 @@ output {
 .note:is([data-starting-style], [data-ending-style]) {
   opacity: 0;
   translate: -50% -12px;
+}
+/* 決めた大きさの、本物の画面 */
+.ground {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background: var(--ground);
+  pointer-events: auto;
+}
+.device {
+  position: absolute;
+  overflow: hidden;
+  transform-origin: 0 0;
+  border-radius: 10px;
+  box-shadow:
+    0 0 0 1px var(--line),
+    0 2px 6px rgb(0 0 0 / 0.05),
+    0 24px 60px rgb(0 0 0 / 0.14);
+}
+.device > iframe {
+  width: 100%;
+  height: 100%;
+}
+/* 設定。1行に1つ並べ、選んだ物に印を付ける */
+.menu {
+  display: grid;
+  min-width: 176px;
+  margin: 0;
+  padding: 5px;
+  border: 0;
+  border-radius: 14px;
+  color: inherit;
+  pointer-events: auto;
+  transform-origin: var(--transform-origin);
+  transition:
+    opacity 0.16s,
+    scale 0.32s var(--spring);
+}
+.menu:is([data-starting-style], [data-ending-style]) {
+  opacity: 0;
+  scale: 0.94;
+}
+.menu ui-radio-group {
+  display: grid;
+}
+.menu ui-radio-group + ui-radio-group {
+  margin-top: 5px;
+  padding-top: 5px;
+  border-top: 1px solid var(--line);
+}
+.menu label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 30px;
+  padding: 0 10px 0 7px;
+  border-radius: 9px;
+  cursor: pointer;
+}
+.menu label:has(:focus-visible) {
+  background: var(--hover);
+}
+.menu small {
+  margin-left: auto;
+  color: var(--quiet);
+  font-size: inherit;
+  font-variant-numeric: tabular-nums;
+}
+.menu ui-radio {
+  width: 16px;
+  height: 16px;
+  outline: none;
+}
+@media (hover: hover) {
+  .menu label:hover {
+    background: var(--hover);
+  }
 }
 .cover {
   position: absolute;
@@ -410,6 +503,42 @@ output {
     0 0 0 calc(1px / var(--z)) var(--line),
     0 calc(1px / var(--z)) calc(2px / var(--z)) rgb(0 0 0 / 0.04),
     0 calc(8px / var(--z)) calc(20px / var(--z)) rgb(0 0 0 / 0.06);
+}
+/* 要件の紙。Figma と同じく、薄い枠の中に名前と白い紙を置く */
+.spec {
+  position: absolute;
+  top: 0;
+  left: 0;
+  padding: 0 7px 7px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: light-dark(#fafafa, #1d1d1d);
+  transform-origin: 0 0;
+}
+.file {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 6px;
+  color: var(--quiet);
+  font-size: 12px;
+}
+.file .icon {
+  scale: 0.9;
+}
+.spec .prose {
+  padding: 22px 20px 26px;
+  border-radius: 4px;
+  background: var(--paper);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.14);
+}
+/* 画面を開いている間は、一覧の下に要件を出す */
+.side:has(.beside) > [data-slot="scroll-area"]:first-of-type {
+  flex: 0 1 auto;
+  max-height: 50%;
+}
+.side > [data-slot="scroll-area"]:has(.beside) {
+  border-top: 1px solid var(--line);
 }
 .title {
   position: absolute;
@@ -554,9 +683,6 @@ output {
 .needs li:hover {
   border-color: var(--ink);
   color: var(--ink);
-}
-.lit {
-  fill: var(--blue);
 }
 .ring {
   fill: none;
@@ -753,20 +879,16 @@ button.mark > :last-child {
   word-break: auto-phrase;
   overflow-wrap: anywhere;
 }
-.turned {
-  animation: turned 0.4s var(--spring);
-}
-@keyframes turned {
-  from {
-    opacity: 0;
-    translate: 24px;
-  }
-}
 .prose > * {
   margin: 0;
 }
 .prose > * + * {
   margin-top: 12px;
+}
+.prose h2 {
+  font-size: 18px;
+  font-weight: 650;
+  line-height: 1.4;
 }
 .prose h3 {
   font-size: 13.5px;
@@ -797,11 +919,16 @@ button.mark > :last-child {
 .prose li[data-need] + li {
   border-top: 1px solid var(--line);
 }
-:host([data-pointing]) li[data-need] {
+:host([data-pointing]) .side .prose > :not(ul, ol),
+:host([data-pointing]) .side .prose li {
   cursor: crosshair;
 }
 @media (hover: hover) {
-  :host([data-pointing]) li[data-need]:hover {
+  .prose li[data-need]:hover {
+    background: var(--hover);
+  }
+  :host([data-pointing]) .side .prose > :not(ul, ol):hover,
+  :host([data-pointing]) .side .prose li:hover {
     background: var(--blue);
   }
 }
@@ -1144,6 +1271,8 @@ textarea {
     width: 40px;
     height: 40px;
   }
+  .edge,
+  .side.open ~ .corner.top,
   .corner.bottom > :not(:last-child),
   .side:not(.right):has(~ .right:not([hidden])) {
     display: none;
