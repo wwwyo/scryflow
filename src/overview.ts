@@ -3,7 +3,7 @@ import { html, render } from "lit";
 import type { Board, Tile } from "./board.ts";
 import { Camera } from "./camera.ts";
 import { el, find, hitIn, spotOf, within } from "./dom.ts";
-import { scrolled, show } from "./snapshot.ts";
+import { show } from "./snapshot.ts";
 import type { Hit, Stage } from "./pointing.ts";
 import { button, inBar, tool } from "./ui.ts";
 import type { Frame, Path, Spot } from "./types.ts";
@@ -12,13 +12,17 @@ interface Card extends Tile {
   root: HTMLElement;
   x: number;
   y: number;
-  /** 中身を出し終えた記録の時刻 */ shown?: number;
+  /** 中身を出し終えた記録 */ shown?: string;
   /** 前の画面の中の、押した所 */ source: DOMRect[];
 }
 export interface Actions {
   open(frame: Frame): void;
   /** まだ中身の無い枠を押した */
   bare(): void;
+  /** 本物の画面の、今のページとスクロールの位置 */
+  live(): { page: string; scroll: Frame["scroll"] };
+  /** 本物の画面を出す所 */
+  place(): DOMRect;
   /** 左と右の欄の幅。隠れない所に図を出す */
   inset(): { left: number; right: number };
 }
@@ -122,22 +126,24 @@ export class Overview implements Stage {
   /** 枠の中身を、今の画面から順に、止まらないよう少しずつ出す */
   async #fill() {
     const turn = ++this.#filling;
+    const live = this.#act.live();
     let until = performance.now() + BREATH;
     for (const card of [...this.#cards].sort(
       (a, b) => Number(b.id === this.#now) - Number(a.id === this.#now),
     )) {
       const { frame, root } = card;
       const stage = root.querySelector<HTMLElement>(".stage");
-      if (!frame || !stage || card.shown === frame.made) continue;
+      const shown = `${frame?.made} ${card.size.w}`;
+      if (!frame || !stage || card.shown === shown) continue;
       stage.replaceChildren();
       // 今の画面は、今のスクロールの位置から引く
-      show(
-        stage,
-        card.id === this.#now && frame.page === location.pathname
-          ? { ...frame, scroll: scrolled() }
-          : frame,
-      );
-      card.shown = frame.made;
+      show(stage, {
+        ...frame,
+        size: card.size,
+        ...(card.id === this.#now &&
+          frame.page === live.page && { scroll: live.scroll }),
+      });
+      card.shown = shown;
       if (performance.now() < until) continue;
       await new Promise(requestAnimationFrame);
       if (!this.root.isConnected || turn !== this.#filling) return;
@@ -169,20 +175,19 @@ export class Overview implements Stage {
   zoom(by: number) {
     this.#camera.zoom(by);
   }
-  /** その状態が画面いっぱいになる位置。本物の画面と重なる */
+  /** その状態が本物の画面と重なる位置 */
   over(id: string | null) {
     const card = this.#cards.find((x) => x.id === id);
     if (!card) return;
-    const z = innerWidth / card.size.w;
-    return { x: -card.x * z, y: -card.y * z, z };
+    const { x, y, width } = this.#act.place();
+    const z = width / card.size.w;
+    return { x: x - card.x * z, y: y - card.y * z, z };
   }
   /** 触っていた画面から引き始める。無ければ、同じページの画面から */
   start(id: string | null) {
+    const { page } = this.#act.live();
     const pose = this.over(
-      id ??
-        this.#cards.find(({ frame }) => frame?.page === location.pathname)
-          ?.id ??
-        null,
+      id ?? this.#cards.find(({ frame }) => frame?.page === page)?.id ?? null,
     );
     if (pose) this.#camera.set(pose);
     return Boolean(pose);

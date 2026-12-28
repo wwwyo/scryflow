@@ -64,6 +64,8 @@ export interface Verdict {
 
 /** 何をする所か。requirements は何を作るかを決め、tests はできているかを確かめる */
 export type Mode = "requirements" | "tests";
+export type Theme = "light" | "dark";
+export type SizeName = "phone" | "tablet" | "desktop";
 
 /** server が返す物。tests は、テストのファイルの中身が変わると替わる */
 export interface Design {

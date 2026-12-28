@@ -68,3 +68,22 @@ test("フローを流し、テストケースにコメントを書ける", async
     screen: ["買い忘れを無くす", "残りだけを見る"],
   });
 }, 60_000);
+
+test("大きさと theme を選ぶと、俯瞰も本物の画面も替わる", async () => {
+  await page.keyboard.press("Escape");
+  await press("Settings");
+  await page.getByRole("radio", { name: "Phone" }).click();
+  await page.getByRole("radio", { name: "Dark" }).click();
+  await page.keyboard.press("Escape");
+  const seen = () => [innerWidth, getComputedStyle(document.body).color];
+  const dark = [390, "rgb(237, 237, 237)"];
+  const open = page.getByRole("button", { name: "Open 買った物が消える" });
+  const shot = page.frameLocator('iframe[title="買い物リスト"]').first();
+  await shot.locator("body").waitFor();
+  await expect.poll(() => shot.locator("body").evaluate(seen)).toEqual(dark);
+
+  await open.click();
+  const app = page.frameLocator('iframe[title="App"]');
+  await expect.poll(() => app.getByRole("listitem").count()).toBe(1);
+  expect(await app.locator("body").evaluate(seen)).toEqual(dark);
+}, 60_000);

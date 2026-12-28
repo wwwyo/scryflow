@@ -27,7 +27,8 @@ export function boardOf(
   frames: Map<string, Frame>,
   verdict: Verdict | undefined,
   now: string | null,
-  size: Frame["size"],
+  /** 決めた大きさ。無ければ、写した時の大きさ */
+  chosen: Frame["size"] | null,
   needs?: Map<string, string>,
 ): Board {
   return {
@@ -41,7 +42,7 @@ export function boardOf(
         label: screen.title,
         todo: !screen.body,
         wrong: own ? verdict?.wrong[k] : undefined,
-        size: frame?.size ?? size,
+        size: chosen ?? frame?.size ?? { w: innerWidth, h: innerHeight },
         frame,
         needs: needs
           ? (frame?.meets ?? []).map(({ name, at }) => ({

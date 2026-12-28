@@ -117,7 +117,7 @@ iframe {
     0 2px 6px rgb(0 0 0 / 0.07),
     0 12px 32px rgb(0 0 0 / 0.13);
 }
-:is(.side.open, .note-card).float {
+:is(.side.open, .note-card, .menu).float {
   background: var(--thick);
   backdrop-filter: blur(14px) saturate(1.9);
   -webkit-backdrop-filter: blur(14px) saturate(1.9);
@@ -255,7 +255,7 @@ kbd {
 .side:not(.open) {
   flex-direction: row;
   align-items: center;
-  max-width: min(var(--side), calc(100vw - var(--away) * 2));
+  max-width: min(var(--side), calc(100vw - var(--away) * 3 - 50px));
   padding: 5px;
 }
 .opened {
@@ -299,12 +299,13 @@ kbd {
   font-size: 14px;
   font-weight: 600;
 }
-/* 右下の倍率に重ねない */
+/* 右上の設定と、右下の倍率に重ねない */
 .side.right {
+  top: calc(max(var(--away), env(safe-area-inset-top)) + 54px);
   right: var(--away);
   left: auto;
   padding-top: 10px;
-  max-height: calc(100% - var(--away) * 3 - 44px);
+  max-height: calc(100% - var(--away) * 4 - 88px);
 }
 .corner {
   position: absolute;
@@ -317,6 +318,9 @@ kbd {
   border-radius: 99px;
   cursor: default;
   pointer-events: auto;
+}
+.corner.top {
+  top: max(var(--away), env(safe-area-inset-top));
 }
 .corner.bottom {
   bottom: max(var(--away), env(safe-area-inset-bottom));
@@ -362,6 +366,83 @@ output {
 .note:is([data-starting-style], [data-ending-style]) {
   opacity: 0;
   translate: -50% -12px;
+}
+/* 決めた大きさの、本物の画面 */
+.ground {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background: var(--ground);
+  pointer-events: auto;
+}
+.device {
+  position: absolute;
+  overflow: hidden;
+  transform-origin: 0 0;
+  border-radius: 10px;
+  box-shadow:
+    0 0 0 1px var(--line),
+    0 2px 6px rgb(0 0 0 / 0.05),
+    0 24px 60px rgb(0 0 0 / 0.14);
+}
+.device > iframe {
+  width: 100%;
+  height: 100%;
+}
+/* 設定。1行に1つ並べ、選んだ物に印を付ける */
+.menu {
+  display: grid;
+  min-width: 176px;
+  margin: 0;
+  padding: 5px;
+  border: 0;
+  border-radius: 14px;
+  color: inherit;
+  pointer-events: auto;
+  transform-origin: var(--transform-origin);
+  transition:
+    opacity 0.16s,
+    scale 0.32s var(--spring);
+}
+.menu:is([data-starting-style], [data-ending-style]) {
+  opacity: 0;
+  scale: 0.94;
+}
+.menu ui-radio-group {
+  display: grid;
+}
+.menu ui-radio-group + ui-radio-group {
+  margin-top: 5px;
+  padding-top: 5px;
+  border-top: 1px solid var(--line);
+}
+.menu label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 30px;
+  padding: 0 10px 0 7px;
+  border-radius: 9px;
+  cursor: pointer;
+}
+.menu label:has(:focus-visible) {
+  background: var(--hover);
+}
+.menu small {
+  margin-left: auto;
+  color: var(--quiet);
+  font-size: inherit;
+  font-variant-numeric: tabular-nums;
+}
+.menu ui-radio {
+  width: 16px;
+  height: 16px;
+  outline: none;
+}
+@media (hover: hover) {
+  .menu label:hover {
+    background: var(--hover);
+  }
 }
 .cover {
   position: absolute;
@@ -1144,6 +1225,7 @@ textarea {
     width: 40px;
     height: 40px;
   }
+  .side.open ~ .corner.top,
   .corner.bottom > :not(:last-child),
   .side:not(.right):has(~ .right:not([hidden])) {
     display: none;

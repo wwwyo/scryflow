@@ -12,7 +12,7 @@ import { el, sleep, textOf, words } from "./dom.ts";
 import type { Scene } from "./flows.ts";
 import type { Inside, Job, Seat } from "./inside.ts";
 import { matches, ticked, written, type Query } from "./locate.ts";
-import type { Path, Reply, Step, Verdict } from "./types.ts";
+import type { Frame, Path, Reply, Step, Verdict } from "./types.ts";
 
 /** ページが移るのを待つ長さ */
 const PATIENCE = 12_000;
@@ -95,16 +95,19 @@ class Driver {
   readonly #root: ParentNode & Node;
   readonly #routes: { pattern: Pattern; handler: Handler }[] = [];
   readonly #job: Job;
+  readonly #size: Frame["size"];
   /** 次の操作をしてよくなるまで待つ */
   readonly #turn: () => Promise<void>;
   #seat?: Seat;
 
   constructor(
     root: ParentNode & Node,
+    size: Frame["size"],
     writes: boolean,
     turn: () => Promise<void>,
   ) {
     this.#root = root;
+    this.#size = size;
     this.#turn = turn;
     this.#job = {
       local: new Map(),
@@ -131,8 +134,8 @@ class Driver {
       ariaHidden: "true",
     });
     seat.specflowJob = this.#job;
-    seat.style.width = `${innerWidth}px`;
-    seat.style.height = `${innerHeight}px`;
+    seat.style.width = `${this.#size.w}px`;
+    seat.style.height = `${this.#size.h}px`;
     seat.src = path;
     this.#seat = seat;
     this.#job.page = undefined;
@@ -526,11 +529,12 @@ export function expect(
 export async function run(
   root: ParentNode & Node,
   scenes: Scene[],
+  size: Frame["size"],
   writes: boolean,
   turn: () => Promise<void>,
   took: (id: string, shot: ReturnType<Driver["shot"]>) => Promise<void>,
 ): Promise<Verdict["wrong"]> {
-  const driver = new Driver(root, writes, turn);
+  const driver = new Driver(root, size, writes, turn);
   const fixtures: Fixtures = {
     app: { open: (path = "/") => driver.open(path) },
     screen: new Finder(driver),

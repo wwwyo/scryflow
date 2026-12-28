@@ -1,5 +1,12 @@
 // 流して写した画面は IndexedDB に、ページをまたいで要る印は sessionStorage に置く。どちらもこのブラウザの外へは出ない。
-import type { Frame, Mode, Storages, Verdict } from "./types.ts";
+import type {
+  Frame,
+  Mode,
+  SizeName,
+  Storages,
+  Theme,
+  Verdict,
+} from "./types.ts";
 
 const PREFIX = "specflow:";
 
@@ -57,6 +64,10 @@ interface Marks {
   /** 左の欄を開いているか */
   board: boolean;
   mode: Mode;
+  /** 画面の大きさ。無ければブラウザの窓のまま */
+  size: SizeName;
+  /** アプリの見た目。無ければ OS の設定のまま */
+  theme: Theme;
   /** コメントを声で書くか。無ければ書く */
   voice: boolean;
 }
