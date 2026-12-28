@@ -4,7 +4,7 @@ import "@ui-sdk/web/segmented-control";
 import { html, nothing, type TemplateResult } from "lit";
 import type { Files } from "./design.ts";
 import { textOf } from "./dom.ts";
-import { type Paper, type Scene, wayTo } from "./flows.ts";
+import { type Paper, type Scene, shown, wayTo } from "./flows.ts";
 import { noteOf, type Said, sheetOf } from "./spec.ts";
 import { icon, scroll, tool, type IconName } from "./ui.ts";
 import type { Feature, Flow, Mode, Verdict } from "./types.ts";
@@ -239,23 +239,3 @@ export class Panel {
     </li>`;
   }
 }
-
-/** Tests では、流せる物だけを出す */
-export const shown = (features: Feature[], mode: Mode): Feature[] =>
-  mode === "requirements"
-    ? features
-    : features
-        .map((x) => ({
-          ...x,
-          flows: x.flows
-            .map((flow) => ({
-              ...flow,
-              screens: flow.screens.slice(0, playable(flow)),
-            }))
-            .filter(({ screens }) => screens.length),
-        }))
-        .filter(({ flows }) => flows.length);
-const playable = ({ screens }: Flow) => {
-  const at = screens.findIndex(({ act }) => !act);
-  return at < 0 ? screens.length : at;
-};

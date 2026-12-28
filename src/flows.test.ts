@@ -6,6 +6,7 @@ import {
   inTree,
   paperOf,
   placeOf,
+  shown,
   spec,
   specOf,
   titlesTo,
@@ -182,4 +183,18 @@ test("同じ flow を2つのファイルから出したら、場所を伝えて�
   expect(() =>
     featuresOf([source({ base }, "a"), source({ base, sheet }, "b")]),
   ).toThrow("specs/a.flow.ts and specs/b.flow.ts");
+});
+test("Tests では、終わりの todo だけを外す。間の todo は、後ろが流せない理由になる", () => {
+  const made = feature(
+    flow("間にある").step("1", { act }).todo("2").step("3", { act }),
+    flow("終わりにある").step("1", { act }).todo("2"),
+    flow("まだ無い").todo("1"),
+  );
+  const [tests] = shown(made ? [made] : [], "tests");
+  expect(
+    tests?.flows.map(({ name, screens }) => [name, screens.length]),
+  ).toEqual([
+    ["間にある", 3],
+    ["終わりにある", 1],
+  ]);
 });

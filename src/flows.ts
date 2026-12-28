@@ -1,6 +1,6 @@
 // `sf` で書いた物を、機能・フロー・画面にする。
 import type * as Api from "../types/index.d.ts";
-import type { Feature, Flow, Note, Screen } from "./types.ts";
+import type { Feature, Flow, Mode, Note, Screen } from "./types.ts";
 
 export interface Scene {
   id: string;
@@ -293,3 +293,22 @@ export function featuresOf(sources: Source[]) {
   return features.sort((a, b) => a.file.localeCompare(b.file));
 }
 const nameOf = (path: string) => path.replace(/^.*\/|\.md$/g, "");
+
+/** Tests では、流せる物だけを出す */
+export const shown = (features: Feature[], mode: Mode): Feature[] =>
+  mode === "requirements"
+    ? features
+    : features
+        .map((x) => ({
+          ...x,
+          flows: x.flows
+            .map((flow) => ({
+              ...flow,
+              screens: flow.screens.slice(0, playable(flow)),
+            }))
+            .filter(({ screens }) => screens.length),
+        }))
+        .filter(({ flows }) => flows.length);
+/** 後ろに作った画面のある todo は、流せない理由を出すために残す */
+const playable = ({ screens }: Flow) =>
+  screens.findLastIndex(({ act }) => act) + 1;

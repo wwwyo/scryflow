@@ -21,13 +21,14 @@ import {
   paperOf,
   placeOf,
   sceneId,
+  shown,
   specOf,
   titlesTo,
   wayTo,
 } from "./flows.ts";
 import { Overview } from "./overview.ts";
 import { Page, shortcut } from "./page.ts";
-import { Panel, shown } from "./panel.ts";
+import { Panel } from "./panel.ts";
 import { Pointing, type Hit, type Stage } from "./pointing.ts";
 import { run } from "./run.ts";
 import { settings, SIZES } from "./settings.ts";
