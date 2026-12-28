@@ -58,6 +58,10 @@ test("要件を、俯瞰ではフローの左に、画面を開いたら左の�
   expect(await page.getByText("shopping.md").count()).toBe(1);
 
   await expect.poll(() => page.locator(".stage iframe").count(), SLOW).toBe(3);
+  // 狭い窓でも、紙は画面の枠より太くならない
+  const wide = async (what: string) =>
+    (await page.locator(what).first().boundingBox())?.width ?? 0;
+  expect(await wide(".spec")).toBeLessThanOrEqual((await wide(".stage")) + 1);
   await press("Open 一覧に足した物が出る");
   await page
     .getByRole("region", { name: "Spec" })

@@ -125,6 +125,14 @@ export class Overview implements Stage {
       if (h <= tall) return;
     }
   }
+  /** 図の倍率が z の時に紙を縮める割合。画面の枠より大きくしない */
+  #shrink(z: number) {
+    if (!this.#paper || !this.#wide) return 1;
+    const frame = Math.max(
+      ...this.#cards.map(({ size }) => Math.max(size.w, size.h)),
+    );
+    return Math.min(1, Math.max(0.7, (frame * z) / this.#paper.w));
+  }
   draw({ title, tiles, now, spec }: Board) {
     if (spec) {
       render(paper(spec, this.#act.light), this.#spec);
@@ -297,7 +305,9 @@ export class Overview implements Stage {
     }
     const z = best.z || 1;
     this.#camera.size = this.#arrange(best.columns, z);
-    this.#spec.style.scale = String((this.#paper?.scale ?? 1) / z);
+    this.#spec.style.scale = String(
+      ((this.#paper?.scale ?? 1) * this.#shrink(z)) / z,
+    );
     const [first] = this.#cards;
     this.#title.style.translate = `${first?.x ?? 0}px ${first?.y ?? 0}px`;
     for (const { root, x, y } of this.#cards)
@@ -311,7 +321,8 @@ export class Overview implements Stage {
     const foot = this.#cards.some(({ needs }) => needs.length) ? FOOT : 0;
     const [stepX, stepY] = [cell.w + GAP.x / z, cell.h + (GAP.y + foot) / z];
     // 紙は画面での大きさで決めるので、図の中の大きさは倍率で割る
-    const [w, h] = [this.#paper?.w ?? 0, this.#paper?.h ?? 0];
+    const k = this.#shrink(z);
+    const [w, h] = [(this.#paper?.w ?? 0) * k, (this.#paper?.h ?? 0) * k];
     const left = w && this.#wide ? (w + GAP.x) / z : 0;
     const top = h && !this.#wide ? (h + GAP.y + HEAD) / z : 0;
     for (const [i, card] of this.#cards.entries())
