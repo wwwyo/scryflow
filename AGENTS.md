@@ -47,3 +47,15 @@ bun run lint:md
 
 - README は英語が正本。`docs/README.ja.md` も同じ変更で直す
 - `package.json` の `version` を上げて main に入れ、`v<version>` の tag を push すると、`release.yml` が tgz を Release に付ける。README の URL も同じ version にする
+
+## Glossary
+
+**機能（Feature）**: 作る人がやりたいこと1つ。`sf.spec` で書き、**フロー**と要件の Markdown を持つ。
+
+**フロー（Flow）**: **画面**を順につないだ道筋。`sf.flow` で書き、途中の画面から分けられる。
+
+**画面（Screen）**: フローの1段と、そこで見えるもの。操作と、その画面に付く**要件**・**ノート**を持つ。まだ無い段は `todo` と書く。
+
+**要件（expect）**: 画面が満たすこと。文と、要素を返すか `sf.expect` で確かめる関数の組。
+
+**ノート（note）**: フロー・画面・要素に添える、確かめない記述。
