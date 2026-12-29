@@ -62,7 +62,7 @@ const maxChars: Rule.RuleModule = {
 
 export default [
   {
-    files: ["wiki/**/*.md", "**/README.md", "**/AGENTS.md"],
+    files: ["skills/**/*.md", "**/README*.md", "**/AGENTS.md"],
     plugins: { markdown, local: { rules: { "max-chars": maxChars } } },
     language: "markdown/gfm",
     languageOptions: { frontmatter: "yaml" },

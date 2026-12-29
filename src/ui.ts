@@ -15,7 +15,9 @@ import talk from "@phosphor-icons/core/bold/microphone-bold.svg?raw";
 import panel from "@phosphor-icons/core/bold/sidebar-simple-bold.svg?raw";
 import less from "@phosphor-icons/core/bold/minus-bold.svg?raw";
 import more from "@phosphor-icons/core/bold/plus-bold.svg?raw";
-import whole from "@phosphor-icons/core/bold/corners-out-bold.svg?raw";
+import folder from "@phosphor-icons/core/bold/folder-bold.svg?raw";
+import back from "@phosphor-icons/core/bold/arrow-left-bold.svg?raw";
+import text from "@phosphor-icons/core/bold/file-text-bold.svg?raw";
 import run from "@phosphor-icons/core/bold/play-bold.svg?raw";
 import board from "@phosphor-icons/core/bold/squares-four-bold.svg?raw";
 import next from "@phosphor-icons/core/bold/caret-right-bold.svg?raw";
@@ -34,7 +36,9 @@ const ICONS = {
   panel,
   less,
   more,
-  whole,
+  folder,
+  back,
+  text,
   run,
   board,
   next,

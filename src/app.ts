@@ -16,14 +16,23 @@ import {
   TAG,
   within,
 } from "./dom.ts";
-import { flowsOf, placeOf, sceneId, titlesTo, wayTo } from "./flows.ts";
+import {
+  flowsOf,
+  type Paper,
+  paperOf,
+  placeOf,
+  sceneId,
+  shown,
+  specOf,
+  titlesTo,
+  wayTo,
+} from "./flows.ts";
 import { Overview } from "./overview.ts";
 import { Page, shortcut } from "./page.ts";
-import { Panel, shown } from "./panel.ts";
+import { Panel } from "./panel.ts";
 import { Pointing, type Hit, type Stage } from "./pointing.ts";
 import { run } from "./run.ts";
 import { settings, SIZES } from "./settings.ts";
-import type { Spec } from "./spec.ts";
 import { scrolled, show } from "./snapshot.ts";
 import {
   frames,
@@ -36,9 +45,10 @@ import {
   width,
 } from "./store.ts";
 import { wear } from "./theme.ts";
+import { sheet, tree, type Sheet } from "./tree.ts";
 import { inBar, scroll, tool } from "./ui.ts";
 import css from "./style.css?inline";
-import type { Comment, Frame, Mode, Verdict } from "./types.ts";
+import type { Comment, Feature, Flow, Frame, Mode, Verdict } from "./types.ts";
 
 export function begin() {
   const host = document.createElement(TAG);
@@ -53,7 +63,7 @@ export function begin() {
   if (!restore) marks.set("now", null);
   const frame = restore ? get(restore.id) : Promise.resolve(undefined);
 
-  // アプリより先に受け取り、specflow への操作をアプリに渡さない
+  // アプリより先に受け取り、scryflow への操作をアプリに渡さない
   const keyed = (e: KeyboardEvent) => {
     const stop = () => {
       e.preventDefault();
@@ -65,10 +75,11 @@ export function begin() {
     if (e.key === "Escape") {
       if (setting) return;
       const back = pointing.back();
-      if (!back && !overview) return;
+      if (!back && !reading && !overview) return;
       stop();
       if (back) return;
-      close();
+      if (reading) shut();
+      else close();
       return;
     }
     const zoom =
@@ -129,7 +140,7 @@ export function begin() {
   const inset = () => ({
     left: wide() && opened() ? widthOf(".side.open") + 12 : 0,
     right:
-      wide() && pointing.on && files.comments.length
+      wide() && (filing || (pointing.on && files.comments.length))
         ? widthOf(".side.right") + 12
         : 0,
   });
@@ -175,6 +186,36 @@ export function begin() {
         if (by) widen(sideWidth() + by);
       }}
     ></div>`;
+  // ---- ファイルの一覧。コメントの一覧と同じ所に出す
+  let filing = false;
+  let reading: Sheet | null = null;
+  /** 読んでいる紙が、papersIn のどれか */
+  let from = "";
+  let wanted: string | null = null;
+  async function peruse(path: string) {
+    wanted = path;
+    const text = await files.read(path);
+    // 読んでいる間に、別のファイルを選ぶか閉じた
+    if (wanted !== path) return;
+    if (text === null) {
+      shut();
+      return;
+    }
+    reading = { name: path, path, text };
+    render();
+  }
+  function shut() {
+    wanted = reading = null;
+    overview?.fold();
+    render();
+  }
+  function file(on: boolean) {
+    if (on && pointing.on) pointing.turn(false);
+    filing = on;
+    if (on) render();
+    else shut();
+  }
+
   function fold() {
     marks.set("board", !opened());
     render();
@@ -246,7 +287,7 @@ export function begin() {
     };
     const mine = { root, seat, task, busy: true };
     device = mine;
-    seat.specflowTask = task;
+    seat.scryflowTask = task;
     seat.src = url;
     shadow.insertBefore(
       el("div", { className: "ground" }, root),
@@ -340,6 +381,12 @@ export function begin() {
   };
   const files = new Files((fresh) => {
     render();
+    if (fresh && reading?.path) void peruse(reading.path);
+    else if (fresh && reading) {
+      const feature = chosen();
+      reading = (feature && papersIn(feature).get(from)) ?? null;
+      if (!reading) shut();
+    }
     if (overview && fresh) void draw().then(() => flow());
   });
   const pointing = new Pointing({
@@ -348,23 +395,33 @@ export function begin() {
     blank: () => Boolean(overview),
     screen: (place) => {
       const at = placeOf(files.features, place?.state ?? null);
-      if (at) return { screen: titlesTo(at), file: at.feature.id };
-      // 要件の文か、俯瞰の余白なら、出しているフローへのコメント
-      const flow =
+      if (at) return { screen: titlesTo(at), file: at.flow.file };
+      // 要件の文か、俯瞰の余白なら、その文を書いたフローか、出している機能へのコメント
+      const feature =
         !place?.state && (overview || place?.page === "")
-          ? current()
+          ? chosen()
           : undefined;
-      const feature = files.features.find(({ flows }) =>
-        flows.some((x) => x.id === flow?.id),
-      );
-      return flow && feature
-        ? { screen: [feature.title, ...flow.path], file: feature.id }
+      const label = place?.label;
+      const picked = feature?.flows.find(({ id }) => id === panel.flow);
+      // 同じ名前のフローが別の枝にもあるので、選んだ物を先に見る
+      const flow =
+        !label || picked?.name === label
+          ? picked
+          : feature?.flows.find(
+              ({ name, notes }) =>
+                name === label ||
+                notes.some(({ text }) => text.includes(label)),
+            );
+      const file = (flow ?? feature?.flows[0])?.file;
+      return feature && file
+        ? { screen: [feature.title, ...(flow?.path ?? [])], file }
         : {};
     },
     send: (change) => files.comment(change),
     turned: () => {
       host.toggleAttribute("data-pointing", pointing.on);
-      render();
+      if (pointing.on) file(false);
+      else render();
     },
     wheel: (e) => {
       if (overview) overview.wheel(e);
@@ -378,40 +435,19 @@ export function begin() {
   });
   const featureOf = (flow?: string) =>
     files.features.find(({ flows }) => flows.some(({ id }) => id === flow));
-  function specOf(flow?: string): Spec | undefined {
-    const feature = featureOf(flow);
-    const text = feature && files.docs[feature.id];
-    return (
-      (text && {
-        file: `${feature.id.replace(/^.*\/|\.e2e\.[jt]sx?$/g, "")}.md`,
-        title: feature.title,
-        text,
-      }) ||
-      undefined
-    );
-  }
-  /** 要件の文を指したら、それを満たす要素を塗る */
-  let needed: string | null = null;
-  async function light(need: string | null) {
-    needed = need;
-    const flow = current();
-    const ids = flow ? wayTo(flow).map(({ id }) => id) : [];
-    const now = marks.get("now") ?? "";
-    const seen = need
-      ? await Promise.all((overview ? ids : [now]).map(get))
-      : [];
-    if (need !== needed) return;
-    pointing.lit = seen.flatMap((frame) =>
-      (frame?.meets ?? [])
-        .filter(({ name }) => name === need)
-        .map(({ at }) => ({
-          page: frame?.page ?? "",
-          at,
-          label: "",
-          state: frame?.id ?? null,
-        })),
-    );
-  }
+  /** 広げて読める物の全部を、書いてある所で引けるようにする */
+  const papersIn = (feature: Feature) =>
+    new Map<string, Paper | undefined>([
+      ["", specOf(feature)],
+      ...feature.flows.flatMap(({ id, name, notes, screens }) =>
+        [{ title: name, notes }, ...screens].flatMap((x, k) =>
+          x.notes.map((note, n): [string, Paper] => [
+            [id, k, n].join("#"),
+            paperOf(note, x.title),
+          ]),
+        ),
+      ),
+    ]);
   const panel: Panel = new Panel({
     files,
     mode,
@@ -420,11 +456,26 @@ export function begin() {
     verdict: (id) => judged.get(id),
     running: () => running,
     now: () => marks.get("now"),
-    spec: () =>
-      overview || mode() === "tests"
-        ? undefined
-        : specOf(panel.chosen ?? undefined),
-    light,
+    spec: () => {
+      const flow = panel.feature ? current() : undefined;
+      const feature = chosen();
+      if (overview || mode() === "tests" || !flow || !feature)
+        return { notes: [] };
+      const now = marks.get("now") ?? "";
+      const { title = "", notes = [] } =
+        wayTo(flow).find(({ id }) => id === now)?.screen ?? {};
+      return {
+        notes: [
+          ...notes.map((note) => ({
+            note,
+            at: title,
+            screen: now,
+          })),
+          ...flow.notes.map((note) => ({ note, at: flow.name })),
+        ],
+        page: specOf(feature),
+      };
+    },
     about: (label, node, state) => {
       if (pointing.on) pointing.about(label, node, state);
     },
@@ -435,6 +486,8 @@ export function begin() {
         await look(id);
         return;
       }
+      // 一覧から選んだら、広げていた紙は閉じる
+      wanted = reading = null;
       await draw();
       if (id) overview.one(id);
       else overview.whole();
@@ -442,24 +495,41 @@ export function begin() {
   });
   shadow.append(el("style", {}, css), shell, pointing.root);
 
-  /** 俯瞰に出すフロー。選んでいなければ、いちばん上の物 */
+  /** 俯瞰に出す機能。選んでいなければ、開いている画面の物か、いちばん上の物 */
+  function chosen() {
+    const all = shown(files.features, mode());
+    const id =
+      panel.feature ?? placeOf(files.features, marks.get("now"))?.feature.id;
+    return all.find((x) => x.id === id) ?? all[0];
+  }
+  /** 開いている画面のフロー。選んだフローがその画面を通るなら、そちらにする */
   function current() {
-    const all = flowsOf(shown(files.features, mode()));
-    return all.find(({ id }) => id === panel.chosen) ?? all[0];
+    const flows = chosen()?.flows ?? [];
+    const through = flows.filter((x) =>
+      wayTo(x).some(({ id }) => id === marks.get("now")),
+    );
+    return (
+      through.find(({ id }) => id === panel.flow) ?? through[0] ?? flows[0]
+    );
   }
   async function read(comment: Comment, row: DOMRect) {
     const [first] = comment.places;
     const at = overview && placeOf(files.features, first?.state ?? null);
-    // 出しているフローに無い画面なら、その画面のフローに替える
+    // 出している機能に無い画面なら、その画面の機能に替える
     if (at && first?.state && !overview?.has(first.state)) {
       panel.choose(at.flow.id);
       await draw();
     }
     // 要件の文なら、その要件を出す
-    const about = files.features.find(({ id }) => id === comment.file);
+    const near = files.features.filter(
+      ({ file, flows }) =>
+        file === comment.file || flows.some((x) => x.file === comment.file),
+    );
+    const about =
+      near.find(({ title }) => title === comment.screen?.[0]) ?? near[0];
     if (first && !first.at.length && !first.state && about)
-      if (featureOf(current()?.id) !== about && about.flows[0]) {
-        panel.choose(about.flows[0].id);
+      if (chosen()?.id !== about.id) {
+        panel.choose(about.id);
         await draw();
         overview?.whole();
       }
@@ -495,32 +565,23 @@ export function begin() {
   async function flow(asked?: string[]) {
     if (files.wrong) return;
     const mine = ++round;
-    const all = files.features.flatMap(({ of, flows }) =>
-      flows.map((x) => ({ flow: x, of })),
-    );
+    const all = flowsOf(files.features);
     await prune(
-      new Set(
-        all.flatMap(({ flow: x }) => x.screens.map((_, k) => sceneId(x, k))),
-      ),
-      new Set(all.map(({ flow: x }) => x.id)),
+      new Set(all.flatMap((x) => x.screens.map((_, k) => sceneId(x, k)))),
+      new Set(all.map((x) => x.id)),
     );
     judged = new Map((await verdicts()).map((x) => [x.id, x]));
     const size = sized() ?? { w: innerWidth, h: innerHeight };
     // 大きさや theme を替えたら、流し直す
     const look = [marks.get("size"), marks.get("theme")].join();
     const stale = asked
-      ? all.filter(({ flow: x }) => asked.includes(x.id))
-      : all.filter(({ flow: x, of }) => judged.get(x.id)?.of !== of + look);
-    // 見ているフローから流す
-    stale.sort(
-      (a, b) =>
-        Number(b.flow.id === panel.chosen) - Number(a.flow.id === panel.chosen),
-    );
-    for (const {
-      flow: { id },
-      flow: each,
-      of,
-    } of stale) {
+      ? all.filter((x) => asked.includes(x.id))
+      : all.filter((x) => judged.get(x.id)?.of !== x.of + look);
+    // 見ている機能から流す
+    const seen = ({ id }: Flow) => featureOf(id)?.id === panel.feature;
+    stale.sort((a, b) => Number(seen(b)) - Number(seen(a)));
+    for (const each of stale) {
+      const { id, of } = each;
       if (mine !== round) return;
       running = id;
       render();
@@ -553,16 +614,16 @@ export function begin() {
     judged = new Map((await verdicts()).map((x) => [x.id, x]));
     if (overview) {
       const shots = new Map((await frames()).map((x) => [x.id, x]));
-      const [flow, tests] = [current(), mode() === "tests"];
-      if (flow)
+      const [feature, tests] = [chosen(), mode() === "tests"];
+      if (feature)
         overview?.draw(
           boardOf(
-            flow,
+            feature,
             shots,
-            tests ? judged.get(flow.id) : undefined,
+            tests ? judged : new Map(),
             marks.get("now"),
             sized(),
-            tests ? undefined : specOf(flow.id),
+            !tests,
           ),
         );
     }
@@ -584,7 +645,22 @@ export function begin() {
         scroll: device ? (device.task.scrolled?.() ?? []) : scrolled(),
       }),
       place,
-      light,
+      read: (page) => {
+        if (page.path) {
+          void peruse(page.path);
+          return;
+        }
+        const feature = chosen();
+        const same = [...(feature ? papersIn(feature) : [])].find(
+          ([, x]) =>
+            x?.name === page.name &&
+            x.title === page.title &&
+            x.text === page.text,
+        );
+        from = same?.[0] ?? "";
+        reading = page;
+        render();
+      },
       mark: (spots) => {
         pointing.lit = spots;
       },
@@ -596,8 +672,8 @@ export function begin() {
     shadow.append(overview.corner);
     overview.root.focus({ preventScroll: true });
     render();
-    const first = current();
-    if (first && first.id !== panel.chosen) panel.choose(first.id);
+    const first = chosen();
+    if (first && first.id !== panel.feature) panel.choose(first.id);
     await draw();
     const began = overview.start(marks.get("now"));
     if (id) overview.one(id);
@@ -612,6 +688,7 @@ export function begin() {
     overview?.root.remove();
     overview?.corner.remove();
     overview = null;
+    wanted = reading = null;
     pointing.close();
     render();
   }
@@ -632,6 +709,8 @@ export function begin() {
     // 暗いアプリの上に明るい道具を置くと、ガラスが濁る
     host.style.colorScheme = marks.get("theme") ?? "";
     const board = opened();
+    host.toggleAttribute("data-reading", Boolean(reading));
+    host.style.setProperty("--wide", `${sideWidth()}px`);
     paint(
       html` <aside
           class="side float ${board ? "open" : ""}"
@@ -674,20 +753,40 @@ export function begin() {
               </aside>`
             : nothing
         }
-        ${settings(
-          { size: marks.get("size"), theme: marks.get("theme") },
-          (look) => void change(look),
-          (e) => {
-            // 流している画面が焦点を取っても、開いたままにする
-            if (
-              e.detail.reason === "focus-out" &&
-              shadow.activeElement?.matches(".seat")
-            )
-              e.preventDefault();
-            else setting = e.detail.value;
-          },
-          reset,
-        )}
+        ${
+          filing
+            ? html`<aside class="side right open float" aria-label="Files">
+                <h2>Files</h2>
+                ${scroll(
+                  "Files",
+                  files.paths.length
+                    ? tree(files.paths, reading?.path, (path) => {
+                        // 並べると中身が細くなる幅では、一覧を閉じて見せる
+                        if (innerWidth <= 1100) filing = false;
+                        void peruse(path);
+                      })
+                    : html`<p class="quiet">No files yet</p>`,
+                )}
+              </aside>`
+            : nothing
+        }
+        ${reading ? sheet(reading, shut) : nothing}
+        <div class="corner top float">
+          ${tool("folder", "Files", () => file(!filing), { pressed: filing, side: "bottom" })}${settings(
+            { size: marks.get("size"), theme: marks.get("theme") },
+            (look) => void change(look),
+            (e) => {
+              // 流している画面が焦点を取っても、開いたままにする
+              if (
+                e.detail.reason === "focus-out" &&
+                shadow.activeElement?.matches(".seat")
+              )
+                e.preventDefault();
+              else setting = e.detail.value;
+            },
+            reset,
+          )}
+        </div>
         <ui-toolbar class="modes float" aria-label="Tools">
           ${inBar(tool("comment", "Comment", () => pointing.turn(!pointing.on), { key: "⌥C", pressed: pointing.on, named: true }))}
           ${inBar(
@@ -704,7 +803,7 @@ export function begin() {
         </ui-toolbar>
         <ui-toast-region .toaster=${toaster} side="top" align="center"
           ><template
-            ><ui-toast class="note float"
+            ><ui-toast class="toast float"
               ><ui-toast-title></ui-toast-title></ui-toast></template
         ></ui-toast-region>`,
       shell,

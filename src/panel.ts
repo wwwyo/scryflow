@@ -4,8 +4,8 @@ import "@ui-sdk/web/segmented-control";
 import { html, nothing, type TemplateResult } from "lit";
 import type { Files } from "./design.ts";
 import { textOf } from "./dom.ts";
-import { wayTo, type Scene } from "./flows.ts";
-import { paper, type Light, type Spec } from "./spec.ts";
+import { type Paper, type Scene, shown, wayTo } from "./flows.ts";
+import { noteOf, type Said, sheetOf } from "./spec.ts";
 import { icon, scroll, tool, type IconName } from "./ui.ts";
 import type { Feature, Flow, Mode, Verdict } from "./types.ts";
 
@@ -19,12 +19,10 @@ export interface Hooks {
   running: () => string | null;
   /** 今開いている画面 */
   now: () => string | null;
-  /** 俯瞰に移って、選んでいるフローか、id の画面を見せる */
+  /** 俯瞰に移って、選んでいる機能の全部か、id のフローか画面を見せる */
   show: (id?: string) => void;
-  /** 画面を開いている間、一覧の下に出す要件 */
-  spec: () => Spec | undefined;
-  /** 要件の文を指した */
-  light: Light;
+  /** 画面を開いている間、一覧の下に出す note と要件 */
+  spec: () => { notes: Said[]; page?: Paper };
   /** 要件の文か、テストケースを押した。コメントを書く間だけ働く */
   about: (label: string, node: Element, state?: string) => void;
   /** フローを流す */
@@ -46,8 +44,10 @@ const stateOf = (verdict: Verdict | undefined) =>
   !verdict ? "none" : Object.keys(verdict.wrong).length ? "wrong" : "ok";
 
 export class Panel {
-  /** 選んでいるフローの id */
-  chosen: string | null = null;
+  /** 俯瞰に出す機能の id */
+  feature: string | null = null;
+  /** その中で選んだフローの id。無ければ、機能の全部を見ている */
+  flow: string | null = null;
   /** 一覧で下を開いた行 */
   readonly #opened = new Set<string>();
   readonly #hooks: Hooks;
@@ -57,20 +57,21 @@ export class Panel {
   }
   /** 見ている機能の題。欄を閉じている間も出す */
   get title() {
-    return this.#hooks.files.features.find(({ flows }) =>
-      flows.some(({ id }) => id === this.chosen),
-    )?.title;
+    return this.#hooks.files.features.find(({ id }) => id === this.feature)
+      ?.title;
   }
+  /** 機能かフローを選ぶ */
   choose(id: string) {
-    this.chosen = id;
-    const feature = this.#hooks.files.features.find(({ flows }) =>
-      flows.some((x) => x.id === id),
+    const feature = this.#hooks.files.features.find(
+      (x) => x.id === id || x.flows.some((flow) => flow.id === id),
     );
-    if (feature) this.#opened.add(feature.id);
-    this.#open(id);
+    this.feature = feature?.id ?? null;
+    this.flow = feature && feature.id !== id ? id : null;
+    if (this.feature) this.#opened.add(this.feature);
+    if (this.flow) this.#opened.add(this.flow);
     this.#hooks.draw();
   }
-  #visit(flow: string, screen?: string) {
+  #visit(flow: string, screen = flow) {
     this.choose(flow);
     this.#hooks.show(screen);
   }
@@ -84,18 +85,9 @@ export class Panel {
       if (row && this.#hooks.mode() === "tests")
         this.#hooks.about(label, row, screen);
     };
-  /** 画面の一覧は、1本のフローだけ開く */
-  #open(key: string) {
-    const flows = this.#hooks.files.features.flatMap((x) =>
-      x.flows.map(({ id }) => id),
-    );
-    if (flows.includes(key)) for (const id of flows) this.#opened.delete(id);
-    this.#opened.add(key);
-  }
-
   draw(): TemplateResult {
-    const { files, mode, turn, fold, light } = this.#hooks;
-    const spec = this.#hooks.spec();
+    const { files, mode, turn, fold } = this.#hooks;
+    const { notes, page } = this.#hooks.spec();
     const features = shown(files.features, mode());
     const hide = tool("panel", "Hide", fold, {
       key: "⌥R",
@@ -121,15 +113,15 @@ export class Panel {
       ${scroll(
         "Features",
         html` ${files.wrong ? html`<p class="why broken">${files.wrong}</p>` : nothing}
-        ${features.length || files.wrong ? html`<nav class="list" aria-label="Features">${features.map((feature) => this.#feature(feature))}</nav>` : html`<p class="quiet">No flows yet. Write one in tests/*.e2e.ts.</p>`}`,
-      )}${spec ? scroll("Spec", html`<div @click=${this.#asked}>${paper(spec, light)}</div>`, "beside") : nothing}`;
+        ${features.length || files.wrong ? html`<nav class="list" aria-label="Features">${features.map((feature) => this.#feature(feature))}</nav>` : html`<p class="quiet">No flows yet. Write one in a *.flow.ts file.</p>`}`,
+      )}${notes.length || page ? scroll("Spec", html`${notes.map((said) => html`<div @click=${this.#asked(said.screen)}>${noteOf(said)}</div>`)}${page ? html`<div @click=${this.#asked()}>${sheetOf(page)}</div>` : nothing}`, "beside") : nothing}`;
   }
-  readonly #asked = (e: Event) => {
+  readonly #asked = (screen?: string) => (e: Event) => {
     const said =
       e.target instanceof Element
         ? e.target.closest(".prose li, .prose tr, .prose > *")
         : null;
-    if (said) this.#hooks.about(textOf(said), said);
+    if (said) this.#hooks.about(textOf(said), said, screen);
   };
   /** 行と、その下に畳める物。先頭の icon を指すと矢印に替わる */
   #folds(
@@ -148,7 +140,7 @@ export class Panel {
       .open=${this.#opened.has(key)}
       @openchange=${(e: CustomEvent<{ value: boolean }>) => {
         e.stopPropagation();
-        if (e.detail.value) this.#open(key);
+        if (e.detail.value) this.#opened.add(key);
         else this.#opened.delete(key);
         this.#hooks.draw();
       }}
@@ -168,17 +160,21 @@ export class Panel {
     const tests = mode() === "tests";
     const wrong =
       tests && flows.some((flow) => stateOf(verdict(flow.id)) === "wrong");
-    const [first] = flows;
-    const here = flows.some((x) => x.id === this.chosen);
+    const here = this.feature === id;
     const visit = () => {
-      if (first) this.#visit(here ? (this.chosen ?? first.id) : first.id);
+      this.choose(id);
+      this.#hooks.show();
     };
     return this.#folds(
       id,
       `Flows: ${title}`,
       wrong ? this.#state("wrong") : icon("feature"),
-      html` <ui-button .disabled=${!first} @action=${visit}
-          ><button type="button" class="go ${here ? "here" : ""}">
+      html` <ui-button @action=${visit}
+          ><button
+            type="button"
+            class="go ${here ? "here" : ""}"
+            aria-current=${here && !this.flow ? "true" : nothing}
+          >
             <span>${title}</span>
           </button></ui-button
         >
@@ -186,7 +182,7 @@ export class Panel {
           tests
             ? tool(
                 "run",
-                "Run",
+                `Run ${title}`,
                 () => {
                   visit();
                   this.#hooks.run(flows.map((x) => x.id));
@@ -195,16 +191,21 @@ export class Panel {
               )
             : nothing
         }`,
-      first
+      flows.some((flow) => wayTo(flow).length)
         ? html`<ul aria-label=${title}>
             ${flows.map((flow) => html`<li>${this.#flow(flow)}</li>`)}
           </ul>`
         : nothing,
+      here && !this.flow,
     );
   }
   #flow(flow: Flow) {
     const { verdict, running, mode } = this.#hooks;
-    const state = running() === flow.id ? "running" : stateOf(verdict(flow.id));
+    const built = flow.screens.some(({ act }) => act);
+    const state =
+      running() === flow.id
+        ? "running"
+        : stateOf(built ? verdict(flow.id) : undefined);
     return this.#folds(
       flow.id,
       `Screens: ${flow.name}`,
@@ -213,7 +214,7 @@ export class Panel {
         ><button
           type="button"
           class="go"
-          aria-current=${this.chosen === flow.id ? "true" : nothing}
+          aria-current=${this.flow === flow.id ? "true" : nothing}
         >
           <span>${flow.name}</span>
         </button></ui-button
@@ -221,7 +222,7 @@ export class Panel {
       html`<ol aria-label=${flow.name}>
         ${wayTo(flow).map((scene, i) => this.#scene(flow.id, scene, i))}
       </ol>`,
-      this.chosen === flow.id,
+      this.flow === flow.id,
     );
   }
   #scene(flow: string, { id, k, own, screen }: Scene, i: number) {
@@ -233,7 +234,7 @@ export class Panel {
       <ui-button @action=${this.#press(screen.title, flow, id)}
         ><button
           type="button"
-          class="go step ${own ? "" : "old"} ${screen.body ? "" : "todo"}"
+          class="go step ${own ? "" : "old"} ${screen.act ? "" : "todo"}"
           aria-current=${id === this.#hooks.now() ? "true" : nothing}
         >
           <small>${i + 1}</small><span>${screen.title}</span>
@@ -242,23 +243,3 @@ export class Panel {
     </li>`;
   }
 }
-
-/** Tests では、流せる物だけを出す */
-export const shown = (features: Feature[], mode: Mode): Feature[] =>
-  mode === "requirements"
-    ? features
-    : features
-        .map((x) => ({
-          ...x,
-          flows: x.flows
-            .map((flow) => ({
-              ...flow,
-              screens: flow.screens.slice(0, playable(flow)),
-            }))
-            .filter(({ screens }) => screens.length),
-        }))
-        .filter(({ flows }) => flows.length);
-const playable = ({ screens }: Flow) => {
-  const at = screens.findIndex(({ body }) => !body);
-  return at < 0 ? screens.length : at;
-};

@@ -48,10 +48,7 @@ export const settings = (
   turned: (e: CustomEvent<{ value: boolean; reason: string }>) => void,
   open: boolean,
 ) =>
-  html`<ui-popover
-    class="corner top float"
-    ?default-open=${open}
-    @openchange=${turned}
+  html`<ui-popover ?default-open=${open} @openchange=${turned}
     ><ui-popover-trigger
       ><button type="button" class="tool" aria-label="Settings">
         ${icon("tune")}

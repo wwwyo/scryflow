@@ -21,12 +21,12 @@ export interface Task {
   scrolled?: typeof scrolled;
 }
 export interface Device extends HTMLIFrameElement {
-  specflowTask?: Task;
+  scryflowTask?: Task;
 }
 
 /** 大きさを決めた iframe の中なら、その役をして true を返す */
 export function boarded(): boolean {
-  const task = (window.frameElement as Device | null)?.specflowTask;
+  const task = (window.frameElement as Device | null)?.scryflowTask;
   if (!task) return false;
   const { restore } = task;
   task.restore = undefined;

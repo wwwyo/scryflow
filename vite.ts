@@ -1,4 +1,4 @@
-// `vite` と `vite preview` が返す HTML に specflow を足す。server の hook しか持たないので、build した物には入らない。
+// `vite` と `vite preview` が返す HTML に scryflow を足す。server の hook しか持たないので、build した物には入らない。
 import type {
   IncomingMessage,
   OutgoingHttpHeader,
@@ -7,10 +7,10 @@ import type {
 } from "node:http";
 import { text } from "node:stream/consumers";
 import type { Connect, Plugin } from "vite";
-import { specflowServer, inject, PATH, type Options } from "./server.ts";
+import { scryflowServer, inject, PATH } from "./server.ts";
 
-function serve(use: Connect.Server["use"], root: string, options: Options) {
-  const answer = specflowServer(root, options);
+function serve(use: Connect.Server["use"], root: string) {
+  const answer = scryflowServer(root);
   use(
     (req: IncomingMessage, res: ServerResponse, next: Connect.NextFunction) => {
       if (req.url?.startsWith(`${PATH}/`)) {
@@ -28,7 +28,7 @@ function serve(use: Connect.Server["use"], root: string, options: Options) {
 async function reply(
   req: IncomingMessage,
   res: ServerResponse,
-  answer: ReturnType<typeof specflowServer>,
+  answer: ReturnType<typeof scryflowServer>,
 ) {
   const { method = "GET", url = "/", headers } = req;
   const asked = new Request(`http://${headers.host}${url}`, {
@@ -93,10 +93,10 @@ function rewrite(res: ServerResponse) {
   });
 }
 
-export const specflow = (options: Options = {}): Plugin => ({
-  name: "specflow",
+export const scryflow = (): Plugin => ({
+  name: "scryflow",
   configureServer: ({ middlewares, config }) =>
-    serve(middlewares.use.bind(middlewares), config.root, options),
+    serve(middlewares.use.bind(middlewares), config.root),
   configurePreviewServer: ({ middlewares, config }) =>
-    serve(middlewares.use.bind(middlewares), config.root, options),
+    serve(middlewares.use.bind(middlewares), config.root),
 });

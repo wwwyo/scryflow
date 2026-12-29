@@ -5,7 +5,7 @@ import { cp, mkdtemp, rm, symlink } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { chromium, type Browser, type Page } from "playwright-core";
-import { specflow } from "specflow/vite";
+import { scryflow } from "scryflow/vite";
 import { createServer, type ViteDevServer } from "vite";
 
 const repo = join(import.meta.dir, "..");
@@ -17,10 +17,10 @@ let [root, server, browser, page] = [] as unknown as [
 ];
 
 beforeAll(async () => {
-  root = await mkdtemp(join(tmpdir(), "specflow-"));
+  root = await mkdtemp(join(tmpdir(), "scryflow-"));
   await cp(join(repo, "example"), root, {
     recursive: true,
-    filter: (from) => !from.includes(".specflow"),
+    filter: (from) => !from.includes(".scryflow"),
   });
   await symlink(join(repo, "node_modules"), join(root, "node_modules"));
   server = await createServer({
@@ -28,7 +28,7 @@ beforeAll(async () => {
     configFile: false,
     logLevel: "error",
     server: { host: "127.0.0.1", port: 0 },
-    plugins: [specflow()],
+    plugins: [scryflow()],
   });
   await server.listen();
   browser = await chromium.launch(
@@ -50,19 +50,65 @@ const SLOW = { timeout: 10_000 };
 const press = (name: string) =>
   page.getByRole("button", { name, exact: true }).click();
 
-test("要件を、俯瞰ではフローの左に、画面を開いたら左の欄に出す", async () => {
+/** 残したコメント */
+const comment = async (text: string) => {
+  const all: { text: string }[] = await Bun.file(
+    join(root, ".scryflow/comments.json"),
+  ).json();
+  return all.find((x) => x.text === text);
+};
+
+test("spec のフローを全部並べ、仕様と note を画面の周りと左の欄に出す", async () => {
   await page.goto(server.resolvedUrls?.local[0] ?? "");
   await press("Overview");
-  const need = page.getByRole("listitem").getByText("名前だけで足せる");
-  await need.first().waitFor();
+  await page.locator(".spec").getByText("売り場で片手で使う").waitFor();
   expect(await page.getByText("shopping.md").count()).toBe(1);
 
-  await expect.poll(() => page.locator(".stage iframe").count(), SLOW).toBe(3);
-  await press("Open 一覧に足した物が出る");
+  await expect.poll(() => page.locator(".stage iframe").count(), SLOW).toBe(5);
+  // 狭い窓でも、紙は画面の枠の7割までにする
+  const wide = async (what: string) =>
+    (await page.locator(what).first().boundingBox())?.width ?? 0;
+  expect(await wide(".spec")).toBeLessThanOrEqual(
+    (await wide(".stage")) * 0.7 + 1,
+  );
+  // 要素の付いた仕様は、画面の横に置く。文だけの note は下に置く
   await page
-    .getByRole("region", { name: "Spec" })
-    .getByText("名前だけで足せる")
+    .locator(".card > :is(.left, .right) .must")
+    .getByText("開いたら、名前の欄だけが出る")
     .waitFor();
+  const foot = page.locator(".foot .note");
+  await foot.getByText("名前だけで足せる").waitFor();
+  await foot.getByRole("heading", { name: "足し方" }).waitFor();
+  // 要件の紙は、押すと広がる。閉じると俯瞰に戻る
+  await press("Open shopping.md");
+  const wideOpen = page
+    .getByRole("region", { name: "specs/shopping.md" })
+    .first();
+  await wideOpen.getByText("買う物を1つも忘れない").waitFor();
+  await page.keyboard.press("Escape");
+  await wideOpen.waitFor({ state: "detached" });
+  // 広げたままアプリに戻っても、文書は残らない
+  await press("Open shopping.md");
+  await wideOpen.waitFor();
+  await press("Back to app");
+  await wideOpen.waitFor({ state: "detached" });
+  await press("Overview");
+
+  await press("Open 一覧に足した物が出る");
+  const said = page
+    .getByRole("region", { name: "Spec" })
+    .getByText("足した物がすぐ一覧に出る");
+  await said.waitFor();
+  // 画面に書いた物へのコメントは、その画面に付く
+  await press("Comment");
+  await said.click();
+  await page.getByRole("textbox", { name: "Comment" }).fill("数も出して");
+  await page.keyboard.press("Enter");
+  await page.getByText("数も出して").waitFor();
+  expect(await comment("数も出して")).toMatchObject({
+    file: "specs/shopping.flow.ts",
+    screen: ["買い忘れを無くす", "思い出した物を足す", "一覧に足した物が出る"],
+  });
 }, 60_000);
 
 test("フローを流し、テストケースにコメントを書ける", async () => {
@@ -77,11 +123,11 @@ test("フローを流し、テストケースにコメントを書ける", async
   await page.getByRole("textbox", { name: "Comment" }).fill("売り場の順にして");
   await page.keyboard.press("Enter");
   await page.getByText("売り場の順にして").waitFor();
-  const [note] = await Bun.file(join(root, ".specflow/comments.json")).json();
-  expect(existsSync(join(root, ".specflow/.gitignore"))).toBe(true);
+  const note = await comment("売り場の順にして");
+  expect(existsSync(join(root, ".scryflow/.gitignore"))).toBe(true);
   expect(note).toMatchObject({
     text: "売り場の順にして",
-    file: "tests/shopping.e2e.ts",
+    file: "specs/shopping.flow.ts",
     screen: ["買い忘れを無くす", "残りだけを見る"],
   });
 }, 60_000);
@@ -129,4 +175,66 @@ test("左の欄の幅を変えると、開き直しても同じ幅で出る", as
 
   await page.reload();
   await expect.poll(width, SLOW).toBe(404);
+}, 60_000);
+
+test("要件を付けた要素が消えたら、その画面が赤くなる", async () => {
+  const file = join(root, "specs/shopping.flow.ts");
+  const text = await Bun.file(file).text();
+  await Bun.write(file, text.replace('買った物を隠す"),', '売り場"),'));
+  await press("Overview");
+  await page.getByRole("radio", { name: "Tests" }).click();
+  await press("Run 買い忘れを無くす");
+  await press("残りだけを見る");
+  await page
+    .getByText("Element not found: 買った物を隠して、残りだけを見られる")
+    .first()
+    .waitFor();
+
+  // 要素を探す所で止まっても、そのフローの失敗として出す
+  await Bun.write(
+    file,
+    text.replace('getByLabel("買った物を隠す"),', "nothing.here,"),
+  );
+  await page.getByText("残りだけを見られる (").first().waitFor();
+}, 60_000);
+
+test("ファイルの一覧から、要件とフローの中身を開ける", async () => {
+  await press("Files");
+  const files = page.getByRole("tree", { name: "Files" });
+  await files.getByRole("treeitem", { name: "shopping.md" }).click();
+  const doc = page.getByRole("region", { name: "specs/shopping.md" }).first();
+  await doc.getByText("買う物を1つも忘れない").waitFor();
+  await Bun.write(
+    join(root, "specs/shopping.md"),
+    "# 買い忘れを無くす\n\n書き直した",
+  );
+  await doc.getByText("書き直した").waitFor();
+
+  await files.getByRole("treeitem", { name: "shopping.flow.ts" }).click();
+  await page.getByText('.flow("思い出した物を足す"').waitFor();
+  await press("Close");
+  await press("Files");
+}, 60_000);
+
+test("画面のコードの隣に置いたフローも拾い、要件だけでも読める", async () => {
+  await Bun.write(
+    join(root, "src/share/share.md"),
+    "# 家族と分ける\n\n## 決めた事\n\n- 一覧は1つだけ\n",
+  );
+  await Bun.write(
+    join(root, "src/share/share.flow.ts"),
+    'import { sf } from "scryflow";\nimport text from "./share.md";\nexport const share = sf.spec(text, { flows: [] });\n',
+  );
+  await page.getByRole("radio", { name: "Requirements" }).click();
+  await press("家族と分ける");
+  const paper = page.locator(".spec");
+  await paper.getByRole("heading", { name: "決めた事" }).waitFor();
+  expect(await paper.getByText("一覧は1つだけ").isVisible()).toBe(true);
+  // 画面が無くても、紙は左の欄の右に見えている
+  await expect
+    .poll(async () => {
+      const { x = 0, width = 0 } = (await paper.boundingBox()) ?? {};
+      return x > 304 && x + width < 1280;
+    }, SLOW)
+    .toBe(true);
 }, 60_000);

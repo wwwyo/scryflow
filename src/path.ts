@@ -1,1 +1,1 @@
-export const PATH = "/__specflow";
+export const PATH = "/__scryflow";

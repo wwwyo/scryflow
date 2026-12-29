@@ -1,23 +1,23 @@
-# specflow
+# scryflow
 
 [English](../README.md)
 
-動いているアプリの中で、機能とユーザーフローを俯瞰し、画面を指して話すと agent への直しの依頼になる。フローは E2E テストの形で書き、1つの `test` が1枚の画面として並ぶ。`vite` と `vite preview` でだけ動き、build した物には入らない。
+動いているアプリの中で、機能とユーザーフローを俯瞰し、画面を指して話すと agent への直しの依頼になる。何のための機能か、どんな画面が続くか、要素が何のためにあるかを書くと、同じファイルがそのまま test になる。`vite` と `vite preview` でだけ動き、build した物には入らない。
 
 試作中で、書き方は変わることがある。
 
 ## QuickStart
 
 ```bash
-bun add -d https://github.com/wwwyo/specflow/releases/download/v0.1.0/specflow-0.1.0.tgz
+bun add -d https://github.com/wwwyo/scryflow/releases/download/v0.2.0/scryflow-0.2.0.tgz
 ```
 
 ```ts
 // vite.config.ts
-import { specflow } from "specflow/vite";
+import { scryflow } from "scryflow/vite";
 import { defineConfig } from "vite";
 
-export default defineConfig({ plugins: [specflow()] });
+export default defineConfig({ plugins: [scryflow()] });
 ```
 
 `vite` を起動して、画面の下の Overview を押す。書き方の見本は [example](../example)。
@@ -29,60 +29,71 @@ export default defineConfig({ plugins: [specflow()] });
 | Requirements | 何を作るかを決める。要件とフローを読む |
 | Tests | できているかを確かめる。機能の右端の ▶ でフローを流し、だめな所を赤く出す |
 
-コメントはどちらでも書ける。画面と要素のほか、Requirements では要件の文、Tests ではテストケースの行も押せる。
+コメントはどちらでも書ける。画面と要素のほか、Requirements では要件の文、Tests ではフローと画面の行も押せる。
 
-右上のボタンで、画面の大きさと theme を選ぶ。俯瞰にもアプリにも効く。theme で替わるのは `prefers-color-scheme` と `color-scheme` で、アプリが自分で持つ切り替えは変わらない。
+右上のフォルダのボタンで、`*.flow.ts` と、そこから import した Markdown を全部並べ、選んで読める。隣のボタンで、画面の大きさと theme を選ぶ。俯瞰にもアプリにも効く。theme で替わるのは `prefers-color-scheme` と `color-scheme` で、アプリが自分で持つ切り替えは変わらない。
 
 キーは、俯瞰との行き来が Alt+V、コメントが Alt+C、左の欄が Alt+R。ツールの文字は英語。要件・フロー・画面の名前は、自分の言葉で書く。
 
-俯瞰に出るのは、選んだフロー1本。
+俯瞰には、選んだ機能のフローが全部並ぶ。分けたフローは、元の画面の右下から始まる。左でフローか画面を押すと、そこに近づく。
 
-### 要件
+### 書き方
 
-テストの隣の `tests/<機能>.md` に書く。`- empty: 文` のように名前を付けた要件は、`expect(要素, "empty")` で指すと、その画面の下に文が出る。ファイルの中身は、俯瞰ではフローの左に、画面を開いている間は左の欄の一覧の下に出る。文を指すと、満たしている要素が青くなる。
-
-### フロー
-
-`tests/<機能>.e2e.ts` に書き、commit する。
+`<機能>.flow.ts` に操作の流れと要件を書き、commit する。置き場所は決まっていない。画面のコードの隣でも、1つのフォルダにまとめてもよい。
 
 ```ts
-import { describe, expect, test } from "specflow/test";
+import { sf } from "scryflow";
+import text from "./shopping.md"; // 何のための機能か
 
-describe("買い忘れを無くす", () => {                   // 機能
-  describe("思い出した物を足す", () => {              // フロー
-    test("買う物の一覧が出る", async ({ app }) => {     // 画面
-      await app.open("/");
-    });
-    test("足す画面が開く", async ({ screen }) => {
-      await screen.getByRole("link", "足す").click();
-    });
-    describe("名前が無ければ断る", () => {            // すぐ上の画面から分かれたフロー
-      test("理由が出る", async ({ screen }) => {
-        await screen.getByRole("button", "保存").click();
-        await expect(screen.getByRole("alert"), "empty").toBeVisible(); // 要件 empty を満たす所
-      });
-    });
-    test.todo("店の売り場の順に並ぶ");                // まだ無い画面
+const add = sf
+  .flow("思い出した物を足す", { note: "売り場で片手で使う" })
+  .step("買う物の一覧が出る", {
+    act: ({ app }) => app.open("/"),
+  })
+  .step("足す画面が開く", {
+    act: ({ screen }) => screen.getByRole("link", "足す").click(),
+    expect: { // この画面の仕様。test で確かめる
+      "開いたら、名前の欄だけが出る": ({ screen }) => screen.getByLabel("名前"),
+    },
+    note: "値段の欄は、わざと置かない", // 仕様以外の事
+  })
+  .todo("店の売り場の順に並ぶ", { expect: "順は店ごとに覚える" }); // まだ無い所
+
+const refuse = sf
+  .flow("名前が無ければ断る", { from: add.at("足す画面が開く") })
+  .step("理由が出る", {
+    act: ({ screen }) => screen.getByRole("button", "保存").click(),
   });
-});
+
+export const shopping = sf.spec(text, { flows: [add, refuse] });
 ```
 
-- いちばん上の `describe` は、ページではなく、使う人がやりたい事にする。1つのフローは、要るだけページをまたぐ
-- 名前と引数は [e2e](https://e2e.com) の `@e2e-dev/web` にそろえてある。使える物は [types/test.d.ts](../types/test.d.ts)
-- e2e と違い、`test` は前の画面の続きから始まる。このため、同じファイルを `e2e run` でそのまま流すことはできない
-- API の返事は `browser.route()` で替える
-- コメントで頼まれた画面は、agent がまず `test.todo` で足し、できたら中身を書く。`test.todo` は Requirements にだけ点線で出る
+- `expect` は画面の仕様。要素を返すと見えるかを、ほかの事は `sf.expect` で確かめる。文だけなら、出すだけで確かめない。`act` の中にも `sf.expect` を書けるが、画面には出ない
+- `note` は仕様以外の事。flow にも step にも書け、文・`{ name, text }`・import した Markdown・`{ "文": 要素を返す関数 }` のどれか。何個も書く時は配列にする
+- 仕様と note は画面の周りの、付けた要素の近くに出る。要件の紙と長い note は、押すと全画面で読める
+- 機能は `sf.spec(text, { flows })`。`text` は Markdown でも文でもよく、1つのファイルに何個も書ける
+- `from` には、別の flow のどの step の後から始まるかを書く。無い step の名前は型で止まる
+- 名前と引数は [e2e](https://e2e.com) の `@e2e-dev/web` にそろえてある。使える物は [types/index.d.ts](../types/index.d.ts)
 - 保存領域は空の仮の物で、本人の物は変えない。cookie と API は本物なので、書き込みの通信は、▶ を押した時だけ送る
 - 写した画面と `fetch` の返事は、そのブラウザの IndexedDB にだけ置く
 - CI で流す口はまだ無い。サーバーで描く画面のデータ、XHR・WebSocket・SSE、時刻と乱数は、画面を開き直した時に再現しない
 
+### agent に書いてもらう
+
+書き方・流し方・コメントへの答え方は、package の中の [skill](../skills/scryflow/SKILL.md) にある。link で置くと、入れた版といつも同じになる。`.agents/skills` を読む agent には、同じ link をそこに置く。
+
+```bash
+mkdir -p .claude/skills
+ln -s ../../node_modules/scryflow/skills/scryflow .claude/skills/scryflow
+```
+
 ### コメント
 
-`.specflow/comments.json`（commit しない）。`screen` と `file` が、どのフローのどの画面かを指す。`places` が空なら、フロー全体への要望。agent はこれを読み、返信を `replies` に `{ "by": "agent", "text": "…" }` で足し、直したら `"done": true` にする。画面には数秒で出る。
+`.scryflow/comments.json` に残る（commit しない）。agent が直して返信すると、画面に数秒で出る。
 
 所を押すと聞き始め、話した言葉がコメントに入る。打ち始めると止まり、マイクを押すと声を使わない設定になる。ブラウザの音声認識を使うので、Chrome は音声を Google に送る。
 
-Vite を使わないサーバーは、`specflow/server` の `specflowServer()` に `/__specflow/` の依頼を渡し、HTML を `inject()` に通す。
+Vite を使わないサーバーは、`scryflow/server` の `scryflowServer()` に `/__scryflow/` の依頼を渡し、HTML を `inject()` に通す。
 
 ## ライセンス
 

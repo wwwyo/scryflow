@@ -1,8 +1,8 @@
 import type { snapshot } from "rrweb-snapshot";
-import type { Fixtures } from "../types/test.d.ts";
+import type { Check, Fixtures } from "../types/index.d.ts";
 import type { Grid } from "./grid.ts";
 
-export type { Fixtures } from "../types/test.d.ts";
+export type { Fixtures } from "../types/index.d.ts";
 
 export type Html = NonNullable<ReturnType<typeof snapshot>>;
 
@@ -28,26 +28,47 @@ export type Step = { at: Path; label: string } & (
   | { kind: "history"; by: number }
 );
 
-/** 画面1つ。`test` がそのまま入る。body が無ければ、まだ無い画面（`test.todo`） */
+/** 画面かフローに書いた事1つ */
+export interface Note {
+  text: string;
+  /** 付けた名前 */
+  name?: string;
+  /** import した Markdown なら、その場所 */
+  path?: string;
+  /** 仕様か。違えば、ただの note */
+  must: boolean;
+  /** 仕様の確かめ方か、note を付ける要素 */
+  check?: Check;
+}
+/** 画面1つ。act が null なら、まだ無い画面 */
 export interface Screen {
   title: string;
-  body: ((fixtures: Fixtures) => Promise<void>) | null;
+  act: ((fixtures: Fixtures) => Promise<void>) | null;
+  notes: Note[];
 }
-/** ユーザーフロー1つ。機能の中の `describe` */
+/** ユーザーフロー1つ */
 export interface Flow {
   id: string;
+  /** 書いてあるファイル */
+  file: string;
+  /** そのファイルが変わったかを見る印 */
+  of: string;
   name: string;
   /** 分けた元からの名前 */
   path: string[];
   /** 分けた元と、そのいくつ目の画面の後か */
   from: { flow: Flow; after: number } | null;
+  notes: Note[];
   screens: Screen[];
 }
-/** 機能1つ。テストのファイル1つ。of は、中身が変わったかを見る印 */
+/** 機能1つ。`sf.spec` 1つ */
 export interface Feature {
   id: string;
+  /** 要件の Markdown */
+  file: string;
   title: string;
-  of: string;
+  /** Markdown の、題名より後 */
+  text: string;
   flows: Flow[];
 }
 
@@ -67,14 +88,12 @@ export type Mode = "requirements" | "tests";
 export type Theme = "light" | "dark";
 export type SizeName = "phone" | "tablet" | "desktop";
 
-/** server が返す物。tests は、テストのファイルの中身が変わると替わる */
+/** server が返す物。specs は、フローか、そこで読む物が変わると替わる */
 export interface Design {
-  tests: string;
+  specs: string;
+  /** フローと、そこから import した Markdown の場所 */
+  files: string[];
   comments: Comment[];
-  /** 要件の文章。テストのファイルの path から引く */ docs: Record<
-    string,
-    string
-  >;
 }
 export type Reply =
   | {
@@ -112,6 +131,8 @@ export interface Take {
   scroll: { at: Path; x: number; y: number }[];
 }
 
+/** 画面の中の所（px） */
+export type Box = Readonly<Record<"x" | "y" | "width" | "height", number>>;
 /** 流して写した画面1つ */
 export interface Frame extends Take {
   id: string;
@@ -124,8 +145,8 @@ export interface Frame extends Take {
   html: Html;
   /** 前の画面で操作した所 */
   pressed: Path[];
-  /** この画面で確かめた要件の名前と、確かめた要素 */
-  meets: { name: string; at: Path }[];
+  /** note が付いた要素。画面の notes と同じ順で、見つからなければ null */
+  notes: ({ at: Path; box: Box } | null)[];
 }
 
 /** 画面の中の要素1つ */
@@ -150,7 +171,7 @@ export interface Comment {
   places: Place[];
   /** 付けた画面。機能・フロー・画面の名前 */
   screen?: string[];
-  /** その画面を書いたテストのファイル */
+  /** その画面を書いたファイル */
   file?: string;
   done?: boolean;
   replies?: { by: "agent" | "person"; text: string }[];

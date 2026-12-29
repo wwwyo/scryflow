@@ -7,7 +7,7 @@ import { shoot } from "./snapshot.ts";
 import { pretend } from "./store.ts";
 import type { Frame, Step } from "./types.ts";
 
-export type Shot = Omit<Frame, "id" | "pressed" | "meets">;
+export type Shot = Omit<Frame, "id" | "pressed" | "notes">;
 /** iframe に付けて、中に渡す物。ページを移っても残る */
 export interface Job extends Rules {
   local: Map<string, string>;
@@ -31,12 +31,12 @@ export interface Inside {
   shot(node?: Element): Shot;
 }
 export interface Seat extends HTMLIFrameElement {
-  specflowJob?: Job;
+  scryflowJob?: Job;
 }
 
 /** フローを流す iframe の中なら、その役をして true を返す */
 export function hired(): boolean {
-  const job = (window.frameElement as Seat | null)?.specflowJob;
+  const job = (window.frameElement as Seat | null)?.scryflowJob;
   if (!job) return false;
   pretend(job.local, job.session);
   // なめらかに動くスクロールの途中を写さない

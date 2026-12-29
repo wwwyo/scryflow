@@ -1,11 +1,17 @@
-// 俯瞰に出す、フロー1本の枠を決める。
-import { wayTo } from "./flows.ts";
-import { needsOf } from "./markdown.ts";
-import type { Spec } from "./spec.ts";
-import type { Flow, Frame, Path, Verdict } from "./types.ts";
+// 俯瞰に出す、機能1つの枠を決める。フロー1本を1段にし、分けたフローは元の画面の右下から始める。
+import { inTree, type Paper, specOf, wayTo } from "./flows.ts";
+import type { Box, Feature, Frame, Note, Path, Verdict } from "./types.ts";
+
+/** 画面に付いた note 1つ */
+export interface Tag extends Note {
+  /** 付けた要素。無ければ、画面そのものに付く */
+  on?: { at: Path; box: Box };
+}
 
 export interface Tile {
   id: string;
+  /** 前の画面 */
+  before?: string;
   /** 前の画面で操作した所 */
   pressed: Path[];
   label: string;
@@ -15,48 +21,63 @@ export interface Tile {
   size: Frame["size"];
   /** まだ流していなければ無い */
   frame?: Frame;
-  /** この画面で満たす要件 */
-  needs: { text: string; at: Path }[];
+  notes: Tag[];
+}
+/** フロー1本の段 */
+export interface Row {
+  id: string;
+  title: string;
+  /** 機能の要件。いちばん上の段だけが持つ */
+  spec?: Paper;
+  notes: Note[];
+  /** 始めの枠が、左から何番目か */
+  column: number;
+  tiles: Tile[];
 }
 export interface Board {
-  title: string;
-  /** フローの左に並べる要件 */
-  spec?: Spec;
-  tiles: Tile[];
+  rows: Row[];
   now: string | null;
 }
 
 export function boardOf(
-  flow: Flow,
+  feature: Feature,
   frames: Map<string, Frame>,
-  verdict: Verdict | undefined,
+  verdicts: Map<string, Verdict>,
   now: string | null,
   /** 決めた大きさ。無ければ、写した時の大きさ */
   chosen: Frame["size"] | null,
-  spec?: Spec,
+  /** 要件と note も出すか */
+  said: boolean,
 ): Board {
-  const needs = spec && needsOf(spec.text);
-  return {
-    title: flow.name,
-    ...(spec && { spec }),
-    now,
-    tiles: wayTo(flow).map(({ id, own, k, screen }) => {
-      const frame = screen.body ? frames.get(id) : undefined;
-      return {
-        id,
-        pressed: frame?.pressed ?? [],
-        label: screen.title,
-        todo: !screen.body,
-        wrong: own ? verdict?.wrong[k] : undefined,
-        size: chosen ?? frame?.size ?? { w: innerWidth, h: innerHeight },
-        frame,
-        needs: needs
-          ? (frame?.meets ?? []).map(({ name, at }) => ({
-              text: needs.get(name) ?? name,
-              at,
-            }))
-          : [],
-      };
-    }),
-  };
+  const rows = inTree(feature.flows).map((flow, i): Row => {
+    const way = wayTo(flow);
+    const column = way.length - flow.screens.length;
+    return {
+      id: flow.id,
+      title: flow.name,
+      ...(said && !i && { spec: specOf(feature) }),
+      notes: said ? flow.notes : [],
+      column,
+      tiles: way.slice(column).map(({ id, k, screen }) => {
+        const frame = screen.act ? frames.get(id) : undefined;
+        return {
+          id,
+          before: way[column + k - 1]?.id,
+          pressed: frame?.pressed ?? [],
+          label: screen.title,
+          todo: !screen.act,
+          wrong: verdicts.get(flow.id)?.wrong[k],
+          size: chosen ?? frame?.size ?? { w: innerWidth, h: innerHeight },
+          frame,
+          notes: said
+            ? screen.notes.map((note, n) => {
+                const on = frame?.notes[n];
+                return { ...note, ...(on && { on }) };
+              })
+            : [],
+        };
+      }),
+    };
+  });
+  return { rows, now };
 }

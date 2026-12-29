@@ -16,9 +16,9 @@ const media = (text: string) =>
   });
 /** 両方に対応している所だけ片方にする。知らない名前は無視されるので、両方だった印に使える */
 const scheme = (text: string) =>
-  text.includes("specflow") || (/\blight\b/.test(text) && /\bdark\b/.test(text))
+  text.includes("scryflow") || (/\blight\b/.test(text) && /\bdark\b/.test(text))
     ? worn
-      ? `${worn} specflow`
+      ? `${worn} scryflow`
       : "light dark"
     : text;
 

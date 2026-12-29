@@ -1,53 +1,79 @@
-# specflow
+# scryflow
 
 [日本語](docs/README.ja.md)
 
-See every screen of your running app laid out as user flows, then point at one and say what to change. Your comments go to a file your coding agent reads. Flows are written like E2E tests, and each `test` becomes one screen. It runs only under `vite` and `vite preview`, so nothing reaches your build.
+See every screen of your running app laid out as user flows, then point at one and say what to change. Your comments go to a file your coding agent reads. You write user flows with what each screen must do, and the flows run as tests. It runs only under `vite` and `vite preview`, so nothing reaches your build.
 
 This is an early prototype, and the syntax may change.
 
 ## QuickStart
 
 ```bash
-bun add -d https://github.com/wwwyo/specflow/releases/download/v0.1.0/specflow-0.1.0.tgz
+bun add -d https://github.com/wwwyo/scryflow/releases/download/v0.2.0/scryflow-0.2.0.tgz
 ```
 
 ```ts
 // vite.config.ts
-import { specflow } from "specflow/vite";
+import { scryflow } from "scryflow/vite";
 import { defineConfig } from "vite";
 
-export default defineConfig({ plugins: [specflow()] });
+export default defineConfig({ plugins: [scryflow()] });
 ```
 
-Write a flow in `tests/shopping.e2e.ts`, start `vite`, and press Overview at the bottom of the page. [example](example) is a complete app.
+Write a feature in a `*.flow.ts` file, anywhere in the project, like next to its screen. Then start `vite`, and press Overview at the bottom of the page. [example](example) is a complete app.
 
 ```ts
-import { describe, expect, test } from "specflow/test";
+import { sf } from "scryflow";
+import text from "./shopping.md"; // what the feature is for
 
-describe("Never forget an item", () => {              // feature: what the user wants to do
-  describe("Add an item", () => {                     // flow: crosses as many pages as it needs
-    test("The list opens", async ({ app }) => {       // screen
-      await app.open("/");
-    });
-    test("The form opens", async ({ screen }) => {    // continues from the screen above
-      await screen.getByRole("link", "Add").click();
-      await expect(screen.getByLabel("Name"), "add").toBeVisible(); // meets the requirement "add"
-    });
-    test.todo("Items are sorted by aisle");           // not built yet
+const add = sf
+  .flow("Add an item", { note: "Used one-handed, in the shop" })
+  .step("The list opens", {
+    act: ({ app }) => app.open("/"),
+  })
+  .step("The form opens", {
+    act: ({ screen }) => screen.getByRole("link", "Add").click(),
+    expect: { // what this screen must do, checked by the test
+      "Only the name is asked": ({ screen }) => screen.getByLabel("Name"),
+    },
+    note: "The price is left out on purpose", // anything else worth knowing
+  })
+  .todo("Items are sorted by aisle", { expect: "Each shop has its own order" }); // not built yet
+
+const refuse = sf
+  .flow("Refuse an empty name", { from: add.at("The form opens") })
+  .step("The reason shows", {
+    act: ({ screen }) => screen.getByRole("button", "Save").click(),
   });
-});
+
+export const shopping = sf.spec(text, { flows: [add, refuse] });
 ```
+
+## Teach your agent
+
+The package has a [skill](skills/scryflow/SKILL.md) that tells a coding agent how to write the flows, run them and answer the comments. Link it, so it always matches the version you installed:
+
+```bash
+mkdir -p .claude/skills
+ln -s ../../node_modules/scryflow/skills/scryflow .claude/skills/scryflow
+```
+
+Agents that read `.agents/skills` take the same link there.
 
 ## Usage
 
-- **Requirements**: write them next to the test in `tests/shopping.md`. The file is shown to the left of the flow, and beside the app once you open a screen. Point at a line such as `- add: Adding takes only a name` to highlight the element whose `expect` names it.
-- **Tests**: press ▶ on a feature to run its flows. What fails turns red.
-- **Comments**: press Comment, then a screen, an element, a requirement or a test case, and talk or type. They are kept in `.specflow/comments.json`, which is not committed. An agent replies with `"replies": [{ "by": "agent", "text": "…" }]` and closes one with `"done": true`.
+- **Specs**: `expect` says what a screen must do. Return an element to check that it is visible, or use `sf.expect` for anything else. A plain sentence is shown but not checked.
+- **Notes**: `note` says anything else, on a flow or a screen: a sentence, `{ name, text }`, an imported Markdown file, or `{ "text": ({ screen }) => element }` to put it on an element. Take an array for several.
+- **Overview**: all flows of a feature at once. Specs and notes sit around the screen, next to their element. Pick a flow on the left to zoom in, and click a document to read it full screen.
+- **Features**: `sf.spec(text, { flows })` takes Markdown or a string, and a file can have several.
+- **Files**: the folder button at the top right lists every `*.flow.ts` and the Markdown it imports. Pick a file to read it.
+- **Tests**: press ▶ on a feature to run its flows. A step turns red when its action fails or a spec does not hold. Checks inside `act` run too, but are not shown.
+- **Branches**: `from: add.at("The form opens")` starts a flow after that step of another one. A step name that doesn’t exist is a type error.
+- **Comments**: press Comment, then a screen, an element, a requirement or a flow, and talk or type. They are kept in `.scryflow/comments.json`, which is not committed.
 - **Screen size and theme**: the button at the top right sets both, for the overview and the app. The theme changes `prefers-color-scheme` and `color-scheme`, not a switch of your own.
 - **Keys**: Alt+V switches between the app and the overview, Alt+C comments, Alt+R opens the left pane.
-- **Mocks**: `browser.route()` replaces an API response. The other functions are in [types/test.d.ts](types/test.d.ts).
-- **Without Vite's server**: pass requests under `/__specflow/` to `specflowServer()` from `specflow/server`, and pass your HTML through `inject()`.
+- **Mocks**: `browser.route()` replaces an API response. The other functions are in [types/index.d.ts](types/index.d.ts).
+- **Without Vite's server**: pass requests under `/__scryflow/` to `scryflowServer()` from `scryflow/server`, and pass your HTML through `inject()`.
 
 ## Before you use it
 
