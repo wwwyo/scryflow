@@ -46,7 +46,8 @@ bun run lint:md
 ## 公開
 
 - README は英語が正本。`docs/README.ja.md` も同じ変更で直す
-- `package.json` の `version` を上げて main に入れ、`v<version>` の tag を push すると、`release.yml` が tgz を npm に stage し、同じ tgz を付けた Release を下書きで作る。README の URL も同じ version にする
+- `package.json` の `version` を上げて main に入れ、`v<version>` の tag を push すると、`release.yml` が tgz を npm に stage し、同じ tgz を付けた Release を下書きで作る
+- stage には npm の trusted publisher に `release.yml` の登録が要る。owner が npmjs.com でし、登録から 2 日以内に tag を push する
 - 公開は owner の返事をもらってから。npm は owner が npmjs.com の Staged Packages で承認し、Release は `gh release edit v<version> --draft=false` でする
 
 ## Glossary
