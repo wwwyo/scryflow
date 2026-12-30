@@ -3,7 +3,10 @@
   "version": "0.0.1",
   "description": "See your running app as user flows, then point and say what to change",
   "license": "MIT",
-  "repository": "github:wwwyo/scryflow",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/wwwyo/scryflow.git"
+  },
   "type": "module",
   "files": [
     "dist",
