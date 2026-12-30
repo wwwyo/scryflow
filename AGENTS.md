@@ -46,7 +46,7 @@ bun run lint:md
 ## 公開
 
 - README は英語が正本。`docs/README.ja.md` も同じ変更で直す
-- `package.json` の `version` を上げて main に入れ、`v<version>` の tag を push すると、`release.yml` が tgz を Release に付ける。README の URL も同じ version にする
+- `package.json` の `version` を上げて main に入れ、`v<version>` の tag を push すると、`release.yml` が tgz を付けた Release を下書きで作る。公開は owner の返事をもらってから `gh release edit v<version> --draft=false` でする。README の URL も同じ version にする
 
 ## Glossary
 

@@ -18,6 +18,6 @@ jobs:
       - run: bun install --frozen-lockfile
       - run: bun run test
       - run: bun pm pack
-      - run: gh release create "$GITHUB_REF_NAME" ./*.tgz --generate-notes --verify-tag
+      - run: gh release create "$GITHUB_REF_NAME" ./*.tgz --draft --generate-notes --verify-tag
         env:
           GH_TOKEN: ${{ github.token }}
