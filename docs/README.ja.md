@@ -9,7 +9,7 @@
 ## QuickStart
 
 ```bash
-bun add -d https://github.com/wwwyo/scryflow/releases/download/v0.2.0/scryflow-0.2.0.tgz
+bun add -d scryflow
 ```
 
 ```ts
