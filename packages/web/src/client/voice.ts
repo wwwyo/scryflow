@@ -1,5 +1,3 @@
-// 話した言葉を、書いている欄に入れる。ブラウザの音声認識（SpeechRecognition）を使う。
-
 interface Heard extends Event {
   results: ArrayLike<ArrayLike<{ transcript: string }>>;
 }
@@ -24,18 +22,15 @@ declare global {
 }
 
 const Recognizer = window.SpeechRecognition ?? window.webkitSpeechRecognition;
-/** 使えないブラウザでは null */
 export const listen = Recognizer
   ? (area: HTMLTextAreaElement, failed: (why: string) => void) => {
       const ear = new Recognizer();
-      // available() は、呼ぶとタブが落ちるブラウザがあるので使わない
       Object.assign(ear, {
         lang: navigator.language,
         continuous: true,
         interimResults: true,
       });
       let on = true;
-      /** 聞き始める前の文 */
       let before = area.value;
       const stop = () => {
         on = false;
@@ -58,7 +53,6 @@ export const listen = Recognizer
             : "This browser can’t turn speech into text",
         );
       };
-      // 黙っていると切れるので、つなぎ直す
       ear.onend = () => {
         if (on) {
           before = area.value;

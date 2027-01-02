@@ -1,5 +1,4 @@
 // Liqui Design の Button（https://liqui.design/docs/components/button、MIT）を UI SDK の上に置き換えた物。
-// glass は奥を屈折する面、accent と danger は意味を持つ色の平らな面。
 import { Button as UiButton } from "@ui-sdk/react/button";
 import type { ComponentProps, CSSProperties } from "react";
 import { cn } from "./cn.ts";
@@ -29,7 +28,6 @@ const base =
 export interface ButtonProps extends ComponentProps<typeof UiButton> {
   variant?: "glass" | "accent" | "danger";
   size?: "sm" | "md";
-  /** ガラスの面の値を変える。平らな面では radius だけが効く */
   glass?: Partial<GlassProps>;
 }
 
@@ -61,7 +59,6 @@ export function Button({
         )}
       />
     );
-  // ガラスの面は重ねた層でできていて、<button> の中には置けない。面を外側に、本物の <button> を中に置く
   return (
     <Glass
       {...BUTTON_GLASS}

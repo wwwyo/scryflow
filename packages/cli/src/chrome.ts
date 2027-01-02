@@ -44,11 +44,8 @@ function chromePath(): string {
 }
 
 export interface Tab {
-  /** 頁の中で式を解き、待ってから値を返す */
   evaluate<T>(expression: string): Promise<T>;
-  /** 頁を見せる窓を、その場所が収まる大きさにする。絵の 1px が CSS の 1px になる */
   fit(box: Box): Promise<void>;
-  /** 頁のその場所を PNG にする */
   shoot(box: Box): Promise<Buffer>;
   close(): Promise<void>;
 }
@@ -63,7 +60,6 @@ interface Evaluated {
   exceptionDetails?: { text: string; exception?: { description?: string } };
 }
 
-/** 画面の無い Chrome を使い捨ての profile で起こし、url を開く */
 export async function openTab(url: string): Promise<Tab> {
   const path = chromePath();
   const profile = mkdtempSync(join(tmpdir(), "scryflow-chrome-"));
@@ -75,13 +71,11 @@ export async function openTab(url: string): Promise<Tab> {
       `--user-data-dir=${profile}`,
       "--no-first-run",
       "--no-default-browser-check",
-      // root では sandbox を作れず、Chrome が起きない
       ...(process.getuid?.() === 0 ? ["--no-sandbox"] : []),
       "about:blank",
     ],
     { stdio: ["ignore", "ignore", "pipe"] },
   );
-  // 起こせなかった時は exit が来ない
   const gone = new Promise<void>((done) => {
     chrome.once("exit", () => done());
     chrome.once("error", () => done());
@@ -116,7 +110,6 @@ export async function openTab(url: string): Promise<Tab> {
     const waiting = new Map<number, (answer: Answer) => void>();
     socket.addEventListener("message", ({ data }) => {
       const answer: Answer = JSON.parse(String(data));
-      // id の無い物は、Chrome からの知らせ
       if (typeof answer.id !== "number") return;
       const done = waiting.get(answer.id);
       if (typeof done !== "function") return;
@@ -124,7 +117,6 @@ export async function openTab(url: string): Promise<Tab> {
       done(answer);
     });
     const LOST = "Chrome stopped before it answered";
-    // Chrome が落ちると返事は来ないので、待っている物を全部終わらせる
     socket.addEventListener("close", () => {
       for (const done of waiting.values()) done({ error: { message: LOST } });
       waiting.clear();

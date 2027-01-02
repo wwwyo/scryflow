@@ -1,4 +1,3 @@
-// 本物の画面と俯瞰を行き来する所。
 import "@ui-sdk/web/toast";
 import { createToaster } from "@ui-sdk/web";
 import { html, nothing, render as paint } from "lit";
@@ -57,17 +56,14 @@ import type { Comment, Feature, Flow, Frame, Mode, Verdict } from "./types.ts";
 export function begin() {
   const host = document.createElement(TAG);
   const shadow = host.attachShadow({ mode: "open" });
-  /** 左右の欄と、下の真ん中の道具 */
   const shell = el("div");
 
   const mark = marks.get("restore");
   const restore = mark?.url === location.href ? mark : null;
-  // 1回だけ戻す。読み込み直すと、今のデータの画面になる
   marks.set("restore", null);
   if (!restore) marks.set("now", null);
   const frame = restore ? get(restore.id) : Promise.resolve(undefined);
 
-  // アプリより先に受け取り、scryflow への操作をアプリに渡さない
   const keyed = (e: KeyboardEvent) => {
     const stop = () => {
       e.preventDefault();
@@ -118,7 +114,6 @@ export function begin() {
     "change",
   ])
     host.addEventListener(type, (e) => e.stopPropagation());
-  // 左右の欄を押しても、書いている欄の焦点を外さない
   shell.addEventListener("mousedown", (e) => {
     if (e.target instanceof Element && !e.target.closest(".modes"))
       e.preventDefault();
@@ -136,7 +131,6 @@ export function begin() {
     pointing.close();
     void draw();
   }
-  // ---- 左右の欄。アプリの上に浮かせる
   const wide = () => innerWidth > 760;
   const opened = () => marks.get("board") ?? (wide() && Boolean(overview));
   const widthOf = (selector: string) =>
@@ -148,7 +142,6 @@ export function begin() {
         ? widthOf(".side.right") + 12
         : 0,
   });
-  // UI SDK の resizable は、shadow root の中では動かない
   const NARROW = 264;
   const most = () => Math.max(NARROW, Math.min(640, innerWidth * 0.6));
   const sideWidth = () => Math.min(most(), Math.max(NARROW, width.get()));
@@ -190,16 +183,13 @@ export function begin() {
         if (by) widen(sideWidth() + by);
       }}
     ></div>`;
-  // ---- ファイルの一覧。コメントの一覧と同じ所に出す
   let filing = false;
   let reading: Sheet | null = null;
-  /** 読んでいる紙が、papersIn のどれか */
   let from = "";
   let wanted: string | null = null;
   async function peruse(path: string) {
     wanted = path;
     const text = await files.read(path);
-    // 読んでいる間に、別のファイルを選ぶか閉じた
     if (wanted !== path) return;
     if (text === null) {
       shut();
@@ -225,18 +215,16 @@ export function begin() {
     render();
   }
 
-  // ---- 本物の画面。大きさを決めたら、窓の代わりに iframe で動かす
   let device: {
     root: HTMLElement;
     seat: Device;
     task: Task;
-    /** 開き終えるまで true */ busy: boolean;
+    busy: boolean;
   } | null = null;
   const sized = () => {
     const name = marks.get("size");
     return name && SIZES[name];
   };
-  /** 本物の画面を出す所。大きければ、道具に重ならないよう縮める */
   const place = () => {
     const size = sized();
     if (!size) return new DOMRect(0, 0, innerWidth, innerHeight);
@@ -272,7 +260,6 @@ export function begin() {
     });
   }
   addEventListener("resize", fit);
-  /** 決めた大きさの iframe で開く。to があれば、その画面に戻す */
   function enter(url: string, to?: Frame) {
     device?.root.parentElement?.remove();
     const seat: Device = el("iframe", { title: "App" });
@@ -300,12 +287,10 @@ export function begin() {
     fit();
     if (to) show(cover, { ...to, size: sized() ?? to.size });
   }
-  /** 開いているのがフローの画面なら、それ。大きさを替えても、その画面のままにする */
   async function touched() {
     const now = await get(marks.get("now") ?? "");
     return now?.page === inside().at ? now : undefined;
   }
-  /** iframe をやめて、窓の大きさで開き直す */
   async function leave() {
     if (setting) marks.set("setting", true);
     const to = await touched();
@@ -336,7 +321,6 @@ export function begin() {
     }
   }
 
-  /** 本物の画面で、要素を指す */
   const onScreen = (box: DOMRect) => {
     const { x, y, z } = inside();
     return new DOMRect(
@@ -401,14 +385,12 @@ export function begin() {
     where: (place) => {
       const at = placeOf(files.features, place?.state ?? null);
       if (at) return { ref: refOf(titlesTo(at)), file: at.flow.file };
-      // 要件の文か、俯瞰の余白なら、その文を書いたフローか、出している機能へのコメント
       const feature =
         !place?.state && (overview || place?.page === "")
           ? chosen()
           : undefined;
       const label = place?.label;
       const picked = feature?.flows.find(({ id }) => id === panel.flow);
-      // 同じ名前のフローが別の枝にもあるので、選んだ物を先に見る
       const flow =
         !label || picked?.name === label
           ? picked
@@ -441,7 +423,6 @@ export function begin() {
   });
   const featureOf = (flow?: string) =>
     files.features.find(({ flows }) => flows.some(({ id }) => id === flow));
-  /** 広げて読める物の全部を、書いてある所で引けるようにする */
   const papersIn = (feature: Feature) =>
     new Map<string, Paper | undefined>([
       ["", specOf(feature)],
@@ -492,14 +473,12 @@ export function begin() {
         await look(id);
         return;
       }
-      // 一覧から選んだら、広げていた紙は閉じる
       wanted = reading = null;
       await draw();
       if (id) overview.one(id);
       else overview.whole();
     },
   });
-  // 部品の CSS（Tailwind の layer）の上に、今までの CSS を1つの layer として重ねる。utilities はその上に来る
   shadow.append(
     el(
       "style",
@@ -509,18 +488,15 @@ export function begin() {
     shell,
     pointing.root,
   );
-  /** 下の真ん中の道具。ガラスの面は React の部品（@scryflow/ui）で描く */
   const bar = el("div", { className: "modes" });
   const drawTools = tools(bar, shadow);
 
-  /** 俯瞰に出す機能。選んでいなければ、開いている画面の物か、いちばん上の物 */
   function chosen() {
     const all = shown(files.features, mode());
     const id =
       panel.feature ?? placeOf(files.features, marks.get("now"))?.feature.id;
     return all.find((x) => x.id === id) ?? all[0];
   }
-  /** 開いている画面のフロー。選んだフローがその画面を通るなら、そちらにする */
   function current() {
     const flows = chosen()?.flows ?? [];
     const through = flows.filter((x) =>
@@ -533,12 +509,10 @@ export function begin() {
   async function read(comment: Comment, row: DOMRect) {
     const [first] = comment.elements;
     const at = overview && placeOf(files.features, first?.state ?? null);
-    // 出している機能に無い画面なら、その画面の機能に替える
     if (at && first?.state && !overview?.has(first.state)) {
       panel.choose(at.flow.id);
       await draw();
     }
-    // 要件の文なら、その要件を出す
     const near = files.features.filter(
       ({ file, flows }) =>
         file === comment.file || flows.some((x) => x.file === comment.file),
@@ -562,7 +536,6 @@ export function begin() {
     pointing.read(comment, row);
   }
 
-  /** その画面の本物を開く。保存領域は仮の物なので、本人の物は変わらない */
   function open(to: Frame) {
     if (sized()) {
       marks.set("now", to.id);
@@ -575,13 +548,10 @@ export function begin() {
     history.replaceState(null, "", to.opened);
     reopen();
   }
-  // ---- フローを流す
   let round = 0;
-  /** 流している画面が焦点を取るので、コメントを書く間と、アプリを触る間は待つ */
   const free = async () => {
     while (!overview || pointing.busy) await sleep(100);
   };
-  /** 指定が無ければ、まだ流していない物と、書き換わった物だけ流す */
   async function flow(asked?: string[]) {
     if (files.wrong) return;
     const mine = ++round;
@@ -592,12 +562,10 @@ export function begin() {
     );
     judged = new Map((await verdicts()).map((x) => [x.id, x]));
     const size = sized() ?? { w: innerWidth, h: innerHeight };
-    // 大きさや theme を替えたら、流し直す
     const look = [marks.get("size"), marks.get("theme")].join();
     const stale = asked
       ? all.filter((x) => asked.includes(x.id))
       : all.filter((x) => judged.get(x.id)?.of !== x.of + look);
-    // 見ている機能から流す
     const seen = ({ id }: Flow) => featureOf(id)?.id === panel.feature;
     stale.sort((a, b) => Number(seen(b)) - Number(seen(a)));
     for (const each of stale) {
@@ -620,7 +588,6 @@ export function begin() {
           },
         ),
       };
-      // 流している間に大きさや中身が替わったら、次の回の結果を使う
       if (mine !== round) return;
       await judge(verdict);
       await draw();
@@ -649,7 +616,6 @@ export function begin() {
     }
     render();
   }
-  /** 俯瞰に移る。id があれば、その画面を大きく出す */
   async function look(id?: string) {
     await files.ready;
     if (overview) return;
@@ -686,7 +652,6 @@ export function begin() {
       },
       inset,
     });
-    // 俯瞰で開いた左の欄は、画面に移っても出したままにする
     if (marks.get("board") === null && wide()) marks.set("board", true);
     shadow.insertBefore(overview.root, shell);
     shadow.append(overview.corner);
@@ -726,7 +691,6 @@ export function begin() {
     toaster(text);
   }
   function render() {
-    // 暗いアプリの上に明るい道具を置くと、ガラスが濁る
     host.style.colorScheme = marks.get("theme") ?? "";
     drawTools({
       theme: marks.get("theme"),
@@ -791,7 +755,6 @@ export function begin() {
                   "Files",
                   files.paths.length
                     ? tree(files.paths, reading?.path, (path) => {
-                        // 並べると中身が細くなる幅では、一覧を閉じて見せる
                         if (innerWidth <= 1100) filing = false;
                         void peruse(path);
                       })
@@ -806,7 +769,6 @@ export function begin() {
             { size: marks.get("size"), theme: marks.get("theme") },
             (look) => void change(look),
             (e) => {
-              // 流している画面が焦点を取っても、開いたままにする
               if (
                 e.detail.reason === "focus-out" &&
                 shadow.activeElement?.matches(".seat")
@@ -842,14 +804,12 @@ export function begin() {
     const skipped = await page.replay();
     if (to) {
       const same = to.size.w === innerWidth && to.size.h === innerHeight;
-      // 遅れて変わる所があるので、少し待つ
       for (let i = 0; i < 10 && same && !alike(to); i++) await sleep(50);
       told(skipped, !same || alike(to));
     }
     cover.remove();
     render();
   }
-  /** 左の欄に、今の画面と前に流した結果を出す */
   async function flows() {
     await files.ready;
     const at = placeOf(files.features, marks.get("now"));

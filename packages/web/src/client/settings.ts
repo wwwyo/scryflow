@@ -1,4 +1,3 @@
-// 右上の設定。どの画面にも効く、画面の大きさと theme。
 import "@ui-sdk/web/popover";
 import "@ui-sdk/web/radio";
 import { html, nothing } from "lit";

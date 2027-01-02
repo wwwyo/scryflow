@@ -1,4 +1,3 @@
-// `vite` と `vite preview` が返す HTML に scryflow を足す。server の hook しか持たないので、build した物には入らない。
 import type {
   IncomingMessage,
   OutgoingHttpHeader,
@@ -55,7 +54,6 @@ async function reply(
     .end(Buffer.from(await said.arrayBuffer()));
 }
 
-/** 応答が HTML なら、全部届いてから script を足して返す */
 function rewrite(res: ServerResponse) {
   const { write, end, writeHead } = res;
   const chunks: Buffer[] = [];

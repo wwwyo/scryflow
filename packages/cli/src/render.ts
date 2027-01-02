@@ -11,15 +11,11 @@ export interface Rendered {
   ref: string;
   size: Look["size"];
   theme: Look["theme"];
-  /** 画面の PNG */
   file: string;
-  /** その画面が落ちていれば、理由 */
   why?: string;
-  /** コメントが指した要素ごとの PNG。今の画面に無い要素は file が無い */
   elements: { label: string; file?: string }[];
 }
 
-/** 画面を PNG に書く。comment を渡すと、書いた時の見た目で撮り、指した要素も切り出す */
 export async function render(
   ref: string | undefined,
   opt: LookOptions,
@@ -63,7 +59,6 @@ export async function render(
     for (const [i, element] of (comment?.elements ?? []).entries()) {
       if (!element.at.length) continue;
       const at = await kit("locate", element);
-      // 画面からはみ出た所は撮れない
       const x = Math.max(at?.x ?? 0, box.x);
       const y = Math.max(at?.y ?? 0, box.y);
       const width = Math.min(at ? at.x + at.width : 0, box.x + box.width) - x;

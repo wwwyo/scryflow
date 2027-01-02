@@ -12,7 +12,6 @@ const project = () => mkdtemp(join(tmpdir(), "scryflow-"));
 
 async function cli(root: string, ...args: string[]) {
   const run = Bun.spawn(["node", CLI, ...args, "--root", root], {
-    // 渡さないと、test が決めた SCRYFLOW_HOME が届かない
     env: { ...process.env },
     stdout: "pipe",
     stderr: "pipe",
@@ -175,7 +174,6 @@ test("同じ repo の worktree は同じコメントを見て、書いた branch
     ["main で書いた", "main"],
   ]);
   expect(seen[0]?.env?.commit).toMatch(/^[0-9a-f]{7,}$/);
-  // 頁が名乗った名前は使わず、git に名乗っている名前を入れる
   expect(seen[0]?.userId).toBe("yo");
   expect(
     (await listed(other, "--branch", "main")).map(({ body }) => body),
@@ -219,7 +217,6 @@ test("返信に file を添えると、中身は置き場に入り、頁から�
   const seen = await ask(`id=${kept?.id}&type=image/png`);
   expect(seen.headers.get("content-type")).toBe("image/png");
   expect(new Uint8Array(await seen.arrayBuffer())).toEqual(bytes);
-  // 絵でない物は、頁として開かせない
   const page = await ask(`id=${kept?.id}&type=text/html`);
   expect(page.headers.get("content-disposition")).toBe("attachment");
   expect((await ask("id=../comments.ndjson&type=image/png")).status).toBe(404);

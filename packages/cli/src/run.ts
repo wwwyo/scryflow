@@ -40,7 +40,6 @@ type Call = <K extends keyof Kit>(
   name: K,
   ...args: Parameters<Kit[K]>
 ) => Promise<Awaited<ReturnType<Kit[K]>>>;
-/** scryflow の頁が、呼べるようになるまで待つ */
 async function kitIn(tab: Tab, origin: string): Promise<Call> {
   for (const end = Date.now() + 15_000; Date.now() < end; await sleep(100)) {
     const ready = await tab
@@ -65,7 +64,6 @@ export const lookOf = (opt: LookOptions, by: Partial<Look> = {}): Look => ({
   size: sizeOf(opt.size ?? by.size ?? "desktop"),
   theme: oneOf("theme", THEMES, opt.theme ?? by.theme ?? "light"),
 });
-/** 動いているアプリを Chrome で開き、頁の中の口を渡す。済んだら Chrome を閉じる */
 export async function withKit<T>(
   url: string | undefined,
   command: string,
@@ -106,7 +104,6 @@ function shown({ ref, status, screens }: FlowResult): string {
   ].join("\n");
 }
 
-/** 1つでも落ちたら false */
 export async function run(
   refs: string[],
   opt: LookOptions & { json?: boolean | undefined },

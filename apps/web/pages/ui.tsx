@@ -1,4 +1,3 @@
-// 部品（@scryflow/ui）の見本。ガラスは奥に模様が無いと見えないので、色の帯の上に置く。
 import "@scryflow/ui/styles.css";
 import { Button } from "@scryflow/ui/button";
 import { Toggle } from "@scryflow/ui/toggle";

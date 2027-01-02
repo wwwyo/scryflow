@@ -1,4 +1,3 @@
-// フローを、見えない iframe の中で始めから流す。step に渡す app・screen・browser と、`expect` もここにある。
 import type {
   BrowserExpectation,
   LocatorExpectation,
@@ -14,12 +13,9 @@ import type { Inside, Job, Seat } from "./inside.ts";
 import { matches, ticked, written, type Query } from "./locate.ts";
 import type { Frame, Path, Reply, Step, Verdict } from "./types.ts";
 
-/** ページが移るのを待つ長さ */
 const PATIENCE = 12_000;
-/** 要素が出るのを待つ長さ。操作の後は画面が落ち着くまで待つので、短くてよい */
 const WAIT = 1_000;
 
-/** 確かめて違った時。操作はできるので、続きの画面も流す */
 class Wrong extends Error {}
 
 type Handler = Parameters<BrowserFixture["route"]>[1];
@@ -85,18 +81,14 @@ async function answered(
 }
 
 class Driver {
-  /** この画面までに操作した所。前の画面の上に出す */
   pressed: Path[] = [];
-  /** 確かめた要素。写す時に見える所へ動かす */
   looked?: Element;
-  /** note が付いた要素 */
   notes: (Element | null)[] = [];
   page?: Inside;
   readonly #root: ParentNode & Node;
   readonly #routes: { pattern: Pattern; handler: Handler }[] = [];
   readonly #job: Job;
   readonly #size: Frame["size"];
-  /** 次の操作をしてよくなるまで待つ */
   readonly #turn: () => Promise<void>;
   #seat?: Seat;
 
@@ -124,7 +116,6 @@ class Driver {
   route(pattern: Pattern, handler: Handler) {
     this.#routes.push({ pattern, handler });
   }
-  /** 開き直しても、保存領域は残る */
   async open(path: string) {
     await this.#turn();
     this.close();
@@ -161,7 +152,6 @@ class Driver {
     return this.#seat?.contentDocument?.title ?? "";
   }
 
-  /** ページが開くか、今のページで済むまで待つ */
   async #settled(
     old?: Inside,
     done = () => false,
@@ -191,7 +181,6 @@ class Driver {
       throw new Error(`“${step.label}” not found`);
     if (step.at.length) this.pressed.push(step.at);
   }
-  /** 操作する要素。1つに決まるまで待つ */
   async one(query: Query) {
     let found: Element[];
     for (const end = performance.now() + WAIT; ; await sleep(20)) {
@@ -357,7 +346,6 @@ class Browser implements BrowserFixture {
   readonly keyboard = { press: (key: string) => this.driver.press(key) };
 }
 
-/** どれか1つの要素について確かめる物 */
 type One =
   | "toBeEnabled"
   | "toBeDisabled"
@@ -371,9 +359,7 @@ const off = (node: Element) => node.matches(":disabled, [aria-disabled=true]");
 const ONE: {
   [K in One]: {
     is: (node: Element, want: TextMatch) => boolean;
-    /** 違った時と、not を付けて違った時に言うこと */ say: (
-      want: TextMatch,
-    ) => [string, string];
+    say: (want: TextMatch) => [string, string];
   };
 } = {
   toBeEnabled: {
@@ -518,7 +504,6 @@ export function expect(
   throw new Error("expect takes a locator or browser");
 }
 
-/** note が付いた要素。指すのは1つなので、見えている初めの1つにする */
 async function met(target: LocatorFixture): Promise<Element | null> {
   if (!(target instanceof Locator))
     throw new Error(
@@ -532,7 +517,6 @@ async function met(target: LocatorFixture): Promise<Element | null> {
   }
 }
 
-/** 流し終えて、開いたままの画面 */
 export interface Stage {
   seat: HTMLIFrameElement;
   close(): void;
@@ -544,7 +528,6 @@ export async function run(
   writes: boolean,
   turn: () => Promise<void>,
   took: (id: string, shot: ReturnType<Driver["shot"]>) => Promise<void>,
-  /** 渡すと、流した後も画面を閉じずに渡す。閉じるのは受け取った側 */
   keep?: (stage: Stage) => void,
 ): Promise<Verdict["wrong"]> {
   const driver = new Driver(root, size, writes, turn);

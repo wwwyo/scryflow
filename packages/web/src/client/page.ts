@@ -1,10 +1,8 @@
-// 流す時は操作と通信の返事を残し、その画面を開く時は同じ返事を返して操作をやり直す。アプリの script より先に動かす。
 import { reveal, seek, sleep } from "./dom.ts";
 import { scroll, scrolled } from "./snapshot.ts";
 import { pretend, readStorages } from "./store.ts";
 import type { Exchange, Frame, Reply, Step, Take } from "./types.ts";
 
-/** 人が押した時と同じく、焦点の枠を出さない */
 const QUIET_FOCUS: FocusOptions & { focusVisible: boolean } = {
   preventScroll: true,
   focusVisible: false,
@@ -12,29 +10,23 @@ const QUIET_FOCUS: FocusOptions & { focusVisible: boolean } = {
 const NO_BODY = [101, 204, 205, 304];
 const DROPPED = ["content-encoding", "content-length", "set-cookie"];
 
-/** scryflow 自身の通信に使う。記録に入らない */
 export const realFetch = window.fetch.bind(window);
 
-/** 流す時の決まり */
 export interface Rules {
-  /** テストが替えた返事。替えない通信なら null */
   answer: (
     request: Request,
     body: string,
     real: () => Promise<Response>,
   ) => Promise<Reply | null>;
-  /** 書き込みの通信も送るか */
   writes: boolean;
 }
 
 export class Page {
-  /** やり直し終わるまで true */
   restoring: boolean;
   readonly #opened = location.href;
   readonly #storages;
   readonly #exchanges: Exchange[] = [];
   readonly #steps: Step[] = [];
-  /** 書き込みの通信を止めた */
   held = false;
   readonly #run: Rules | null;
   readonly #frame: Promise<Frame | undefined>;
@@ -72,7 +64,6 @@ export class Page {
     };
   }
 
-  /** 残した操作を順にやり直す。押す物が無くなっていた操作は飛ばし、その数を返す */
   async replay() {
     const frame = await this.#frame;
     let skipped = 0;
@@ -80,7 +71,6 @@ export class Page {
       await new Promise((done) =>
         document.addEventListener("DOMContentLoaded", done, { once: true }),
       );
-    // 届かない画像やフォントがあると load は来ないので、長くは待たない
     if (document.readyState !== "complete")
       await Promise.race([
         new Promise((done) => addEventListener("load", done, { once: true })),
@@ -95,7 +85,6 @@ export class Page {
     return skipped;
   }
 
-  /** 操作を1つして、画面が落ち着くまで待つ。する所が無ければ false */
   async act(step: Step) {
     if (step.kind === "history") {
       const to =
@@ -118,7 +107,6 @@ export class Page {
     await this.quiet();
     return true;
   }
-  /** 返事が全部届き、画面の変化が止まるまで待つ */
   async quiet() {
     let changed = performance.now();
     const watch = new MutationObserver(() => {
@@ -158,7 +146,6 @@ export class Page {
     document.removeEventListener("scroll", scrolls, { capture: true });
   }
 
-  /** 同じ依頼の返事を、残した順に返す。使い切ったら最後の返事を続ける */
   #recorded(
     frame: Frame | undefined,
     { method, url, body }: Exchange,
@@ -326,7 +313,7 @@ function perform(step: Exclude<Step, { kind: "history" }>, target: Element) {
       return;
     case "input":
       if (!isField(target)) return;
-      // React は要素に付けた setter で変化を見るので、元の setter で入れる
+      // React は元の setter で入れた値だけを変化と見る: https://github.com/facebook/react/issues/10135
       Object.getOwnPropertyDescriptor(
         Object.getPrototypeOf(target),
         "value",

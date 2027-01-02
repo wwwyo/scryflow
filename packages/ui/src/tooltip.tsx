@@ -1,4 +1,4 @@
-// 道具の名前とキーを出す小さなガラスの面。Liqui Design の Tooltip（MIT）の形を UI SDK の上に置き換えた物。
+// Liqui Design の Tooltip（MIT）の形を UI SDK の上に置き換えた物: https://github.com/leefanv/liqui-design
 import {
   Tooltip,
   TooltipContent as UiTooltipContent,

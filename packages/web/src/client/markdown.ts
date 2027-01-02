@@ -1,4 +1,3 @@
-// 要件の Markdown を HTML にする。
 const KINDS = [
   ["code", /^```/],
   ["heading", /^#{1,6}\s/],
@@ -19,7 +18,6 @@ const inline = (text: string) =>
       /\[([^\]]+)\]\((https?:[^\s)]+)\)/g,
       '<a href="$2" target="_blank" rel="noopener">$1</a>',
     );
-// 行の端が日本語なら、つなぐ時に空白を入れない
 const join = (lines: string[]) =>
   lines
     .map((l) => l.trim())
@@ -35,7 +33,6 @@ const cells = (line: string) =>
     .split("|")
     .map((c) => inline(c.trim()));
 
-/** ``` で始まるコードの終わりか。中に短い ``` があっても、始めと同じ長さが来るまでは中身 */
 const closes = (opening: string) => {
   const ticks = opening.match(/^`+/)?.[0].length ?? 0;
   return (line: string) => (line.match(/^(`+)\s*$/)?.[1]?.length ?? 0) >= ticks;

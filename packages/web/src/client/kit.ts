@@ -1,4 +1,3 @@
-// CLI が Chrome 越しに呼ぶ口。`/__scryflow/cli` の頁に載り、UI は出さずにフローを流して結果を返す。
 import {
   frameOf,
   type Box,
@@ -35,7 +34,6 @@ export function kit() {
   const named = async () =>
     (await features()).flatMap((feature) =>
       feature.flows
-        // 要件だけの機能は、画面の無いフローを1つ持つ
         .filter(({ screens }) => screens.length)
         .map((flow) => ({ flow, names: [feature.title, ...flow.path] })),
     );
@@ -43,7 +41,6 @@ export function kit() {
     (Object.hasOwn(SIZES, size) ? SIZES[size as SizeName] : frameOf(size)) ??
     SIZES.desktop;
   const worn = ({ theme }: Parameters<Kit["run"]>[1]) => {
-    // 流す iframe は、この印を読んで theme を決める
     marks.set("theme", theme);
     wear(theme);
   };

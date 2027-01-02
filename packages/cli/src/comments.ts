@@ -15,25 +15,19 @@ import { homedir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { refOf } from "./ref.ts";
 
-/** 画面の中の要素1つ */
 export interface Spot {
   page: string;
   at: readonly string[];
   label: string;
 }
-/** 役割や見えている字での探し方。その画面で1つに決まる時だけ持つ */
 export type Locator =
   | { by: "role"; role: string; name: string }
   | { by: "label" | "text" | "testid"; text: string };
-/** コメントで指した要素。要件の文を指した時は at が空 */
 export interface Pointed extends Spot {
-  /** どの画面に付けたか。無くなっていれば、同じページの画面に出す */
   state: string | null;
-  /** agent が探せるように、その要素の HTML の始め */
   html: string;
   locator?: Locator;
 }
-/** 中身は置き場の別の所にある */
 export interface Attachment {
   id: string;
   name: string;
@@ -48,7 +42,6 @@ export interface Reply {
   body: string;
   attachments: Attachment[];
 }
-/** 書いた時の条件 */
 export interface Env {
   url: string;
   branch?: string;
@@ -62,11 +55,8 @@ export interface Comment {
   createdAt: string;
   body: string;
   attachments: Attachment[];
-  /** 付けた機能・フロー・画面。名前を / でつないだ物 */
   ref?: string;
-  /** その ref を書いたファイル */
   file?: string;
-  /** 図の余白に書いた時は空 */
   elements: Pointed[];
   env?: Env;
   resolved: boolean;
@@ -88,7 +78,6 @@ const isTexts = (x: unknown): x is string[] =>
   Array.isArray(x) && x.every(isText);
 const maybe = <T>(x: unknown, is: (x: unknown) => x is T): x is T | undefined =>
   x === undefined || is(x);
-/** 1つでも形が違えば null */
 const eachOf = <T>(x: unknown, of: (x: unknown) => T | null): T[] | null => {
   if (x === undefined) return [];
   if (!Array.isArray(x)) return null;
@@ -241,7 +230,6 @@ export interface CommentStore {
   list(): Promise<Comment[]>;
   apply(change: Change): Promise<void>;
   attach(name: string, type: string, bytes: Uint8Array): Promise<Attachment>;
-  /** 添付の中身がある所 */
   fileOf(id: string): string;
 }
 
@@ -252,7 +240,6 @@ const git = (root: string, ...args: string[]) => {
   });
   return status === 0 ? stdout.trim() : undefined;
 };
-/** 手元には login が無いので、git に名乗っている名前 */
 export const userOf = (root: string) =>
   git(root, "config", "user.name") || undefined;
 export function checkoutOf(root: string): Pick<Env, "branch" | "commit"> {
@@ -283,7 +270,6 @@ function folderOf(root: string): string {
   return join(home, named(dirname(shared), shared), inside);
 }
 const LOG = "comments.ndjson";
-/** root より下で、コメントを持っている root。root からの相対 path */
 export function rootsBelow(root: string): string[] {
   const folder = folderOf(root);
   if (!existsSync(folder)) return [];
@@ -294,7 +280,6 @@ export function rootsBelow(root: string): string[] {
 
 const append = (file: string, change: Change) => {
   mkdirSync(dirname(file), { recursive: true });
-  // 途中で切れた行が前にあっても、続きにならないように行を改めてから足す
   appendFileSync(file, `\n${JSON.stringify(change)}\n`);
 };
 const changeIn = (line: string): Change | null => {
@@ -356,7 +341,7 @@ function adopt(root: string, file: string) {
       rmSync(ignore, { force: true });
     if (!readdirSync(kept).length) rmdirSync(kept);
   } catch {
-    // 同時に取り込んだ別の process が、先に片付けた
+    return;
   }
 }
 
@@ -364,7 +349,6 @@ export function openStore(root: string): CommentStore {
   const folder = folderOf(root);
   const file = join(folder, LOG);
   const fileOf = (id: string) => join(folder, "files", id);
-  // 置き場に書けない時に、開くだけで落ちないよう、使う時に取り込む
   const adopted = () => adopt(root, file);
   return {
     list: async () => (adopted(), fold(appended(file))),

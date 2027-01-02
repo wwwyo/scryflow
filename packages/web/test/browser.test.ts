@@ -1,4 +1,3 @@
-// example を本物のブラウザで開き、フローを流して、テストケースにコメントを書く。dist を使うので、先に build する。
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import { existsSync } from "node:fs";
 import {
@@ -65,12 +64,10 @@ afterAll(async () => {
   if (root) await rm(root, { recursive: true, force: true });
 });
 
-// 遅い PC でも、画面が替わるのを待てる長さ
 const SLOW = { timeout: 10_000 };
 const press = (name: string) =>
   page.getByRole("button", { name, exact: true }).click();
 
-/** 終わり方も見る方 */
 async function scry(...args: string[]) {
   const run = Bun.spawn(
     ["node", join(import.meta.dir, "../dist/cli.js"), ...args],
@@ -92,7 +89,6 @@ const cli = async (...args: string[]) => {
   expect(await run.exited).toBe(0);
   return new Response(run.stdout).text();
 };
-/** 残したコメント */
 const comment = async (text: string) => {
   const all: {
     id: string;
@@ -109,13 +105,11 @@ test("spec のフローを全部並べ、仕様と note を画面の周りと左
   expect(await page.getByText("shopping.md").count()).toBe(1);
 
   await expect.poll(() => page.locator(".stage iframe").count(), SLOW).toBe(5);
-  // 狭い窓でも、紙は画面の枠の7割までにする
   const wide = async (what: string) =>
     (await page.locator(what).first().boundingBox())?.width ?? 0;
   expect(await wide(".spec")).toBeLessThanOrEqual(
     (await wide(".stage")) * 0.7 + 1,
   );
-  // 要素の付いた仕様は、画面の横に置く。文だけの note は下に置く
   await page
     .locator(".card > :is(.left, .right) .must")
     .getByText("開いたら、名前の欄だけが出る")
@@ -123,7 +117,6 @@ test("spec のフローを全部並べ、仕様と note を画面の周りと左
   const foot = page.locator(".foot .note");
   await foot.getByText("名前だけで足せる").waitFor();
   await foot.getByRole("heading", { name: "足し方" }).waitFor();
-  // 要件の紙は、押すと広がる。閉じると俯瞰に戻る
   await press("Open shopping.md");
   const wideOpen = page
     .getByRole("region", { name: "specs/shopping.md" })
@@ -131,7 +124,6 @@ test("spec のフローを全部並べ、仕様と note を画面の周りと左
   await wideOpen.getByText("買う物を1つも忘れない").waitFor();
   await page.keyboard.press("Escape");
   await wideOpen.waitFor({ state: "detached" });
-  // 広げたままアプリに戻っても、文書は残らない
   await press("Open shopping.md");
   await wideOpen.waitFor();
   await press("Back to app");
@@ -143,7 +135,6 @@ test("spec のフローを全部並べ、仕様と note を画面の周りと左
     .getByRole("region", { name: "Spec" })
     .getByText("足した物がすぐ一覧に出る");
   await said.waitFor();
-  // 画面に書いた物へのコメントは、その画面に付く
   await press("Comment");
   await said.click();
   await page.getByRole("textbox", { name: "Comment" }).fill("数も出して");
@@ -222,7 +213,6 @@ test("アプリの要素を指して書くと、探し方と添えた絵が残�
     expect([...(await readFile(note?.attachments[0]?.path ?? ""))]).toEqual(
       PNG,
     );
-    // 絵は、コメントを開くと同じ中身で出る
     await tab.getByRole("button", { name: /^Comment \d+: 大きくして/ }).click();
     const shown = tab.getByRole("img", { name: "shot.png" });
     const sent = await tab.request.get(
@@ -254,7 +244,6 @@ test("大きさと theme を選ぶと、俯瞰も本物の画面も替わる", a
   await expect.poll(() => app.getByRole("listitem").count(), SLOW).toBe(1);
   expect(await app.locator("body").evaluate(seen)).toEqual(dark);
 
-  // 窓の大きさに戻すと開き直すが、続けて theme も選べる
   await press("Settings");
   await page.getByRole("radio", { name: "Window" }).click();
   await app.owner().waitFor({ state: "detached" });
@@ -292,7 +281,6 @@ test("要件を付けた要素が消えたら、その画面が赤くなる", as
     .first()
     .waitFor();
 
-  // 要素を探す所で止まっても、そのフローの失敗として出す
   await Bun.write(
     file,
     text.replace('getByLabel("買った物を隠す"),', "nothing.here,"),
@@ -332,7 +320,6 @@ test("画面のコードの隣に置いたフローも拾い、要件だけで�
   const paper = page.locator(".spec");
   await paper.getByRole("heading", { name: "決めた事" }).waitFor();
   expect(await paper.getByText("一覧は1つだけ").isVisible()).toBe(true);
-  // 画面が無くても、紙は左の欄の右に見えている
   await expect
     .poll(async () => {
       const { x = 0, width = 0 } = (await paper.boundingBox()) ?? {};
@@ -367,7 +354,6 @@ test("include を渡すと、その glob に合うファイルだけをフロー
   }
 }, 60_000);
 
-// ガラスの縁の屈折は、filter が面と同じ shadow root の中に無いと出ない
 test("下の道具がガラスの面で出る", async () => {
   const tab = await browser.newPage(VIEW);
   const errors: string[] = [];
@@ -411,7 +397,6 @@ test("下の道具がガラスの面で出る", async () => {
   }
 }, 60_000);
 
-/** 見本の写しを、書き換えてから立てて、その url で試す */
 async function withApp(
   changes: Record<string, (text: string) => string>,
   tried: (url: string, app: string) => Promise<void>,
@@ -422,7 +407,6 @@ async function withApp(
       join(app, file),
       change(await readFile(join(app, file), "utf8")),
     );
-  // 要件だけの機能は、流す物が無いので出ない
   await Bun.write(
     join(app, "specs/share.flow.ts"),
     'import { sf } from "scryflow";\nexport const share = sf.spec("家族と分ける", { flows: [] });\n',
@@ -435,7 +419,6 @@ async function withApp(
     await rm(app, { recursive: true, force: true });
   }
 }
-/** 頁に、今の theme と大きさを書く */
 const LOOK =
   '<p id="look"></p><script>look.textContent = `${matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"} ${innerWidth}x${innerHeight}`</script></body>';
 const REST = "買い忘れを無くす/残りだけを見る";
@@ -518,7 +501,6 @@ test(
           "skipped",
         ]);
         expect(add?.screens[1]?.why).toContain("無い");
-        // 分かれる前の画面で止まったフローも、落ちた事にする
         expect(refuse?.screens[0]?.why).toContain(
           "Stopped at “足す画面が開く”",
         );
@@ -544,7 +526,6 @@ test(
   120_000,
 );
 
-/** PNG の横と縦 */
 const sizeOf = async (file: string) => {
   const bytes = await readFile(file);
   expect([...bytes.subarray(0, 8)]).toEqual(PNG);
@@ -639,7 +620,6 @@ test(
         expect(await sizeOf(made.file)).toEqual([800, 500]);
         const [byLocator, byPath, ...gone] = made.elements;
         expect(gone).toEqual([{ label: "消えた物" }, { label: "隠れた物" }]);
-        // 同じ見出しを、探し方でも path でも切り出す
         const size = await sizeOf(byLocator?.file ?? "");
         expect(size).toEqual(await sizeOf(byPath?.file ?? ""));
         expect(size[0]).toBeLessThan(800);

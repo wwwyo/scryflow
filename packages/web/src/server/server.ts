@@ -1,4 +1,3 @@
-// scryflow の script と、フローをまとめた script を配り、コメントと添付を置き場に渡す。画面側の script は build.ts が隣に作る。
 import { existsSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import {
@@ -24,7 +23,6 @@ export interface ServerOptions {
   include?: string | readonly string[];
 }
 
-/** PATH の下への依頼に答える */
 export function scryflowServer(
   root: string,
   { include = "**/*.flow.ts" }: ServerOptions = {},
@@ -32,7 +30,6 @@ export function scryflowServer(
   const globs = [include].flat();
   const specs = specsIn(resolve(root), globs);
   const store = openStore(root);
-  /** 頁が名乗れない事は、ここで入れる */
   const fromPage = (change: Change): Change => {
     const userId = userOf(root);
     if (change.kind === "put") {
@@ -56,7 +53,6 @@ export function scryflowServer(
     return change;
   };
   let unreadable = false;
-  /** 置き場が読めなくても、フローは出す */
   const comments = async () => {
     try {
       return await store.list();
@@ -74,9 +70,7 @@ export function scryflowServer(
     const { pathname, hostname, searchParams } = new URL(request.url);
     const asked = `${request.method} ${pathname.slice(PATH.length)}`;
     const from = request.headers.get("sec-fetch-site");
-    // CLI の Chrome が直に開く頁。何も読み書きしないので、address bar からも開ける
     const typed = asked === "GET /cli" && from === "none";
-    // 別のサイトのページから、手元のファイルを読み書きされないようにする
     if (
       !["localhost", "127.0.0.1", "[::1]"].includes(hostname) ||
       !(typed || ["same-origin", null].includes(from))
@@ -114,7 +108,6 @@ export function scryflowServer(
       const file = isAttachmentId(id) ? store.fileOf(id) : "";
       if (!existsSync(file)) return new Response("Not Found", { status: 404 });
       const type = searchParams.get("type") ?? "";
-      // 絵の他は頁として開かせない。アプリと同じ origin で script が動くので
       return new Response(readFileSync(file), {
         headers: INLINE.includes(type)
           ? { "content-type": type, "x-content-type-options": "nosniff" }
@@ -150,7 +143,6 @@ export function scryflowServer(
       try {
         await store.apply(fromPage(change));
       } catch (e) {
-        // 理由には手元の path が入るので、返事には入れない
         console.error("[scryflow] Couldn’t save the comment.", e);
         return new Response(
           "Couldn’t save the comment. The dev server’s log says why.",
