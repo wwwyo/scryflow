@@ -1,15 +1,25 @@
 import { randomUUID } from "node:crypto";
-import { resolve } from "node:path";
+import { existsSync, readFileSync } from "node:fs";
+import { basename, extname, resolve } from "node:path";
 import { parseArgs } from "node:util";
-import { checkoutOf, openStore, type Comment, type Reply } from "./comments.ts";
+import {
+  checkoutOf,
+  openStore,
+  userOf,
+  type Attachment,
+  type Comment,
+  type CommentStore,
+  type Locator,
+  type Reply,
+} from "./comments.ts";
 import { Misuse, Refusal } from "./fail.ts";
-import { refOf } from "./ref.ts";
 
 const HELP = `Usage: scryflow <command> [options]
 
   comments                      List the open comments, the ones written on this branch first
                                   --branch <name>  only the comments written on that branch
   comments reply <id> "<text>"  Reply to a comment. It stays open
+                                  --attach <file>  add a file, such as an image. Repeatable
   comments resolve <id>...      Resolve comments
 
   --json         Print JSON
@@ -25,6 +35,7 @@ const { values: opt, positionals } = (() => {
         json: { type: "boolean" },
         root: { type: "string" },
         branch: { type: "string" },
+        attach: { type: "string", multiple: true },
         help: { type: "boolean", short: "h" },
       },
     });
@@ -37,9 +48,17 @@ const [command, ...rest] = positionals;
 const root = resolve(opt.root ?? ".");
 
 const print = (value: unknown) => console.log(JSON.stringify(value, null, 2));
+let opened: CommentStore | undefined;
+const store = () => (opened ??= openStore(root));
+const located = (attachments: Attachment[]) =>
+  attachments.map((x) => ({ ...x, path: store().fileOf(x.id) }));
 const told = (comment: Comment) => ({
   ...comment,
-  ref: comment.screen ? refOf(comment.screen) : null,
+  attachments: located(comment.attachments),
+  replies: comment.replies.map((reply) => ({
+    ...reply,
+    attachments: located(reply.attachments),
+  })),
 });
 
 function pick(all: Comment[], given: string): Comment {
@@ -57,28 +76,57 @@ function pick(all: Comment[], given: string): Comment {
 }
 
 const indented = (text: string) => text.replace(/^/gm, "  ");
+const said = (locator: Locator) =>
+  locator.by === "role"
+    ? `${locator.role} “${locator.name}”`
+    : `${locator.by} “${locator.text}”`;
 function shown(comment: Comment): string {
-  const { id, body, file, look, env, places, replies, ref } = told(comment);
+  const { id, userId, body, ref, file, env, elements, attachments, replies } =
+    told(comment);
   const where = [
     file,
-    [look?.size, look?.theme].filter(Boolean).join(", "),
+    [env?.size, env?.theme].filter(Boolean).join(", "),
     env?.branch && `${env.branch}${env.commit ? `@${env.commit}` : ""}`,
     env?.url,
+    userId,
   ].filter(Boolean);
+  const files = (all: typeof attachments) =>
+    all.map(({ name, path }) => indented(`+ ${name}  ${path}`));
   return [
     `${id.slice(0, 8)}  ${ref ?? "(not on a flow)"}`,
     ...(where.length ? [`          ${where.join("  ")}`] : []),
     indented(body),
-    ...places.map(({ page, label, html }) =>
-      indented(`↳ ${page}  ${label || html.split("\n")[0]}`),
+    ...files(attachments),
+    ...elements.map(({ page, label, html, locator }) =>
+      indented(
+        `↳ ${page}  ${locator ? said(locator) : label || html.split("\n")[0]}`,
+      ),
     ),
-    ...replies.map(({ by, body: said }) => indented(`${by}: ${said}`)),
+    ...replies.flatMap((reply) => [
+      indented(`${reply.by}: ${reply.body}`),
+      ...files(reply.attachments).map(indented),
+    ]),
   ].join("\n");
 }
 
+const TYPES: Record<string, string> = {
+  ".png": "image/png",
+  ".jpg": "image/jpeg",
+  ".jpeg": "image/jpeg",
+  ".gif": "image/gif",
+  ".webp": "image/webp",
+};
+async function attached(path: string): Promise<Attachment> {
+  if (!existsSync(path)) throw new Refusal(`No file ${path}`);
+  return store().attach(
+    basename(path),
+    TYPES[extname(path).toLowerCase()] ?? "application/octet-stream",
+    readFileSync(path),
+  );
+}
+
 async function comments() {
-  const store = openStore(root);
-  const all = await store.list();
+  const all = await store().list();
   const [action, ...args] = rest;
   if (action === "reply") {
     const [given, ...words] = args;
@@ -86,14 +134,17 @@ async function comments() {
     if (!given || !body)
       throw new Misuse('Missing id or text: comments reply <id> "<text>"');
     const { id } = pick(all, given);
+    const userId = userOf(root);
     const reply: Reply = {
       id: randomUUID(),
+      ...(userId && { userId }),
       by: "agent",
-      body,
       createdAt: new Date().toISOString(),
+      body,
+      attachments: await Promise.all((opt.attach ?? []).map(attached)),
     };
-    await store.apply({ kind: "reply", id, reply });
-    if (opt.json) print(reply);
+    await store().apply({ kind: "reply", id, reply });
+    if (opt.json) print({ ...reply, attachments: located(reply.attachments) });
     else console.log(`Replied to ${id}`);
     return;
   }
@@ -101,7 +152,7 @@ async function comments() {
     if (!args.length) throw new Misuse("Missing id: comments resolve <id>...");
     const ids = args.map((given) => pick(all, given).id);
     for (const id of ids)
-      await store.apply({ kind: "resolve", id, resolved: true });
+      await store().apply({ kind: "resolve", id, resolved: true });
     if (opt.json) print({ resolved: ids });
     else console.log(`Resolved ${ids.join(", ")}`);
     return;

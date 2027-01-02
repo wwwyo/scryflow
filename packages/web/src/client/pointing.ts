@@ -6,12 +6,21 @@ import { el, type Look } from "./dom.ts";
 import { marks } from "./store.ts";
 import { button, tool } from "./ui.ts";
 import { listen } from "./voice.ts";
-import type { Change, Comment, Place, Spot } from "./types.ts";
+import { PATH } from "./path.ts";
+import type {
+  Attachment,
+  Change,
+  Comment,
+  Locator,
+  Pointed,
+  Spot,
+} from "./types.ts";
 
 export interface Hit {
   spot: Spot;
   state: string | null;
   html: string;
+  locator?: Locator;
   text: string;
   look: Look;
   /** 画面での位置と、図の倍率 */ box: DOMRect;
@@ -27,8 +36,10 @@ export interface Stage {
 interface Hooks {
   stage: () => Stage;
   comments: () => Comment[];
-  /** その画面の名前と、書いたファイル */
-  screen: (place?: Place) => Pick<Comment, "screen" | "file">;
+  /** 付けた機能・フロー・画面と、書いたファイル */
+  where: (pointed?: Pointed) => Pick<Comment, "ref" | "file">;
+  /** 置けなければ null */
+  attach: (file: File) => Promise<Attachment | null>;
   /** できなければ、その理由 */
   send: (change: Change) => Promise<string | null>;
   /** 指すのを始めた・やめた */
@@ -62,7 +73,7 @@ export class Pointing {
   /** 要件を満たす所。要件の文を指している間だけ塗る */
   lit: (Spot & { state: string | null })[] = [];
   /** コメントを付ける所 */
-  #places: Place[] = [];
+  #pointed: Pointed[] = [];
 
   constructor(hooks: Hooks) {
     this.#hooks = hooks;
@@ -113,15 +124,16 @@ export class Pointing {
       const hits = area ? hooks.stage().sweep(area) : one ? [one] : [];
       if (!hits.length && !hooks.blank()) return;
       this.#show([]);
-      const places = hits.map(({ spot, state, html }) => ({
+      const pointed = hits.map(({ spot, state, html, locator }) => ({
         ...spot,
         state,
         html,
+        ...(locator && { locator }),
       }));
-      if (e.shiftKey && this.#card) this.#add(places);
+      if (e.shiftKey && this.#card) this.#add(pointed);
       // 書いたまま次の所を押したら、送ってから次へ移る
       else if ((await this.#card?.leave?.()) ?? true)
-        this.#write(places, () => new DOMRect(e.clientX, e.clientY));
+        this.#write(pointed, () => new DOMRect(e.clientX, e.clientY));
     });
     this.#layer.addEventListener(
       "wheel",
@@ -216,19 +228,19 @@ export class Pointing {
     this.#hush = undefined;
     this.#card?.root.remove();
     this.#card = undefined;
-    this.#places = [];
+    this.#pointed = [];
   }
 
   #draw() {
     const stage = this.#hooks.stage();
     fill(
       this.#rings,
-      [...this.#places, ...this.lit].flatMap((x) => stage.boxes(x, x.state)),
+      [...this.#pointed, ...this.lit].flatMap((x) => stage.boxes(x, x.state)),
       () => el("div", { className: "box" }),
       place,
     );
     const pins = this.#hooks.comments().flatMap((note, i) => {
-      const [first] = note.places;
+      const [first] = note.elements;
       const [box] = first ? stage.boxes(first, first.state) : [];
       return box ? [{ note, box, no: i + 1 }] : [];
     });
@@ -321,8 +333,37 @@ export class Pointing {
       node.getBoundingClientRect(),
     );
   }
-  #write(places: Place[], at: () => DOMRect) {
+  /** 書いている間に添えた物。貼るか、選んで足す */
+  #files(changed: () => void) {
+    const picker = el("input", { type: "file", multiple: true });
+    const held = {
+      all: [] as Attachment[],
+      why: "",
+      pasted: (e: ClipboardEvent) => {
+        const files = [...(e.clipboardData?.files ?? [])];
+        if (!files.length) return;
+        e.preventDefault();
+        void add(files);
+      },
+      button: tool("attach", "Attach a file", () => picker.click()),
+    };
+    const add = async (files: File[]) => {
+      const put = await Promise.all(files.map((x) => this.#hooks.attach(x)));
+      held.all = [...held.all, ...put.filter((x) => x !== null)];
+      held.why = put.includes(null)
+        ? "Couldn’t attach the file. It has to be under 10 MB"
+        : "";
+      changed();
+    };
+    picker.addEventListener("change", () => {
+      void add([...(picker.files ?? [])]);
+      picker.value = "";
+    });
+    return held;
+  }
+  #write(pointed: Pointed[], at: () => DOMRect) {
     let [on, why] = [false, ""];
+    const files = this.#files(() => this.#card?.paint());
     const turn = (to: boolean) => {
       this.#hush?.();
       this.#hush = to
@@ -346,13 +387,14 @@ export class Pointing {
             id: crypto.randomUUID(),
             createdAt: new Date().toISOString(),
             body: text,
-            places: this.#places,
-            ...this.#hooks.screen(this.#places[0]),
-            look: {
+            attachments: files.all,
+            ...this.#hooks.where(this.#pointed[0]),
+            elements: this.#pointed,
+            env: {
+              url: location.origin,
               size: marks.get("size") ?? undefined,
               theme: marks.get("theme") ?? undefined,
             },
-            env: { url: location.origin },
           },
         })) ?? "";
       if (why) {
@@ -371,16 +413,18 @@ export class Pointing {
       "New comment",
       () => void leave(),
       () =>
-        html` <small>${names(this.#places)}</small>
+        html` <small>${names(this.#pointed)}</small>
           <ui-textarea auto-resize>
             <textarea
               aria-label="Comment"
               placeholder=${on ? "Listening…" : "What should it do?"}
               @input=${typed}
               @compositionstart=${typed}
+              @paste=${files.pasted}
             ></textarea>
           </ui-textarea>
-          ${why ? html`<p class="why">${why}</p>` : nothing}
+          ${attached(files.all)}
+          ${why || files.why ? html`<p class="why">${why || files.why}</p>` : nothing}
           <div class="ends">
             ${
               listen
@@ -398,27 +442,27 @@ export class Pointing {
                     )}</span
                   >`
                 : nothing
-            }<ui-button
+            }${files.button}<ui-button
               ><button type="submit" class="strong">Comment</button></ui-button
             >
           </div>`,
       leave,
     );
-    this.#add(places);
+    this.#add(pointed);
     turn(Boolean(listen) && (marks.get("voice") ?? true));
   }
   /** 同じコメントに付ける所を足す。もう一度選んだ所は外す */
-  #add(places: Place[]) {
-    const key = ({ state, at }: Place) => `${state} ${at.join()}`;
+  #add(pointed: Pointed[]) {
+    const key = ({ state, at }: Pointed) => `${state} ${at.join()}`;
     const [old, next] = [
-      new Set(this.#places.map(key)),
-      new Set(places.map(key)),
+      new Set(this.#pointed.map(key)),
+      new Set(pointed.map(key)),
     ];
     const left = [
-      ...this.#places.filter((x) => !next.has(key(x))),
-      ...places.filter((x) => !old.has(key(x))),
+      ...this.#pointed.filter((x) => !next.has(key(x))),
+      ...pointed.filter((x) => !old.has(key(x))),
     ];
-    if (left.length) this.#places = left;
+    if (left.length) this.#pointed = left;
     this.#card?.paint();
   }
   /** 付けた所が今の画面に無ければ、beside の横に出す */
@@ -426,38 +470,52 @@ export class Pointing {
     const send = async (change: Change) => {
       if ((await this.#hooks.send(change)) === null) this.close();
     };
-    const [first] = note.places;
+    const [first] = note.elements;
+    const files = this.#files(() => this.#card?.paint());
     const area = this.#open(
       () =>
         (first && this.#hooks.stage().boxes(first, first.state)[0]) ?? beside,
       "Comment",
       () => {
         const reply = area.value.trim();
-        if (reply)
+        if (reply || files.all.length)
           void send({
             kind: "reply",
             id: note.id,
             reply: {
               id: crypto.randomUUID(),
               by: "person",
-              body: reply,
               createdAt: new Date().toISOString(),
+              body: reply,
+              attachments: files.all,
             },
           });
       },
       () =>
-        html` <small>${names(note.places)}</small>
+        html` <small>${names(note.elements)}</small>
           <p>${note.body}</p>
-          ${note.replies.map(({ by, body }) => html`<p><small>${by === "agent" ? "Agent" : "You"}</small>${body}</p>`)}
+          ${attached(note.attachments)}
+          ${note.replies.map(
+            ({ by, userId, body, attachments }) =>
+              html`<p>
+                  <small>${by === "agent" ? "Agent" : (userId ?? "You")}</small
+                  >${body}
+                </p>
+                ${attached(attachments)}`,
+          )}
           <ui-textarea auto-resize>
             <textarea
               aria-label="Reply"
               placeholder="Reply"
               rows="1"
+              @paste=${files.pasted}
             ></textarea>
           </ui-textarea>
+          ${attached(files.all)}
+          ${files.why ? html`<p class="why">${files.why}</p>` : nothing}
           <div class="ends">
-            <ui-button @action=${() => void send({ kind: "gone", id: note.id })}
+            ${files.button}<ui-button
+              @action=${() => void send({ kind: "gone", id: note.id })}
               ><button type="button">Delete</button></ui-button
             ><ui-button
               @action=${() => void send({ kind: "resolve", id: note.id, resolved: !note.resolved })}
@@ -467,14 +525,27 @@ export class Pointing {
             >
           </div>`,
     );
-    this.#places = note.places;
+    this.#pointed = note.elements;
   }
 }
 
-const names = (places: Place[]) =>
-  places.length > 1
-    ? `${places.length} elements: ${places.map(({ label }) => label).join(", ")}`
-    : (places[0]?.label ?? "");
+const names = (pointed: Pointed[]) =>
+  pointed.length > 1
+    ? `${pointed.length} elements: ${pointed.map(({ label }) => label).join(", ")}`
+    : (pointed[0]?.label ?? "");
+const attached = (all: Attachment[]) =>
+  all.length
+    ? html`<div class="attached">
+        ${all.map(({ id, name, type }) => {
+          const src = `${PATH}/attachment?${new URLSearchParams({ id, type })}`;
+          return type.startsWith("image/")
+            ? html`<a href=${src} target="_blank"
+                ><img src=${src} alt=${name}
+              /></a>`
+            : html`<a href=${src} download=${name}>${name}</a>`;
+        })}
+      </div>`
+    : nothing;
 const place = (node: HTMLElement, { x, y, width, height }: DOMRect) => {
   node.style.translate = `${x}px ${y}px`;
   node.style.width = `${width}px`;

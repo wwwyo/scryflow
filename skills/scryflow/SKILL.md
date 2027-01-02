@@ -60,6 +60,6 @@ Every function and its defaults are in `node_modules/scryflow/types/index.d.ts`.
 
 ## Answer the comments
 
-`npx scryflow comments --json` lists the open ones (`bunx` in a Bun project). `ref` names the feature, the flow and, when it is about one screen, the step. The names are from when it was written, so go by `file` when one has changed. `places` are the elements it points at, if any. `look` and `env` say the screen size, the theme, the branch and the commit it was written on.
+`npx scryflow comments --json` lists the open ones (`bunx` in a Bun project). `ref` names the feature, the flow and, when it is about one screen, the step. The names are from when it was written, so go by `file` when one has changed. `elements` are the elements it points at, if any: `locator` is how a flow would find one, such as a role and its name, and `html` is how it starts. `env` says the screen size, the theme, the branch and the commit it was written on. `attachments` are files added to it, each with a `path` you can open.
 
-Fix what it asks and run the feature. If the app already does it, add the `expect` that shows so. If it asks to write something down, add a `note`. Then say what you did with `npx scryflow comments reply <id> "<text>"`, and close it with `npx scryflow comments resolve <id>`. An id can be shortened to its first characters.
+Fix what it asks and run the feature. If the app already does it, add the `expect` that shows so. If it asks to write something down, add a `note`. Then say what you did with `npx scryflow comments reply <id> "<text>"`, adding `--attach <file>` to show an image, and close it with `npx scryflow comments resolve <id>`. An id can be shortened to its first characters.

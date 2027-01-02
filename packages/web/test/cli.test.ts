@@ -1,9 +1,10 @@
 import { expect, test } from "bun:test";
 import { existsSync } from "node:fs";
-import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Comment } from "../src/client/types.ts";
+import type { Reply } from "../../cli/src/comments.ts";
 import { PATH, scryflowServer } from "../src/server/server.ts";
 
 const CLI = join(import.meta.dir, "../dist/cli.js");
@@ -24,10 +25,11 @@ async function cli(root: string, ...args: string[]) {
   return { out, err, code };
 }
 const listed = async (root: string, ...args: string[]) =>
-  JSON.parse(
-    (await cli(root, "comments", "--json", ...args)).out,
-  ) as (Comment & {
-    ref: string | null;
+  JSON.parse((await cli(root, "comments", "--json", ...args)).out) as (Omit<
+    Comment,
+    "replies"
+  > & {
+    replies: (Reply & { attachments: { path: string }[] })[];
   })[];
 
 async function write(root: string, id: string, text: string) {
@@ -41,11 +43,11 @@ async function write(root: string, id: string, text: string) {
           id,
           createdAt: new Date().toISOString(),
           body: text,
-          places: [],
-          screen: ["買い忘れを無くす", "思い出した物を足す", "一覧 / 足した物"],
+          userId: "someone else",
+          ref: "買い忘れを無くす/思い出した物を足す/一覧 %2F 足した物",
           file: "specs/shopping.flow.ts",
-          look: { size: "phone" },
-          env: { url: "http://localhost:5173" },
+          elements: [],
+          env: { url: "http://localhost:5173", size: "phone" },
         },
       }),
     }),
@@ -70,7 +72,8 @@ test("頁で書いたコメントを一覧に出し、返信と解決ができ�
   expect(first).toMatchObject({
     body: "数も出して",
     ref: "買い忘れを無くす/思い出した物を足す/一覧 %2F 足した物",
-    look: { size: "phone" },
+    env: { size: "phone" },
+    attachments: [],
     resolved: false,
   });
   const shown = await cli(root, "comments");
@@ -135,6 +138,7 @@ test("project の中に置いていた頃のコメントを、1回だけ取り�
         id: "b",
         made: "2026-12-30T00:00:00.000Z",
         text: "もっと前の形",
+        screen: ["機能", "フロー / 枝"],
         spot: { page: "/add", at: ["form > input"], label: "名前" },
         state: null,
         html: "<input>",
@@ -142,7 +146,12 @@ test("project の中に置いていた頃のコメントを、1回だけ取り�
     ]),
   );
   expect(await listed(root)).toMatchObject([
-    { id: "b", places: [{ page: "/add", label: "名前" }] },
+    {
+      id: "b",
+      body: "もっと前の形",
+      ref: "機能/フロー %2F 枝",
+      elements: [{ page: "/add", label: "名前" }],
+    },
   ]);
   expect(existsSync(join(root, ".scryflow"))).toBe(false);
   await cli(root, "comments", "reply", "a", "開き直して");
@@ -153,6 +162,7 @@ test("同じ repo の worktree は同じコメントを見て、書いた branch
   const root = await project();
   await git(root, "init", "-b", "main");
   await git(root, "commit", "--allow-empty", "-m", "first");
+  await git(root, "config", "user.name", "yo");
   const other = `${root}-fix`;
   await git(root, "worktree", "add", "-b", "fix", other);
 
@@ -164,8 +174,63 @@ test("同じ repo の worktree は同じコメントを見て、書いた branch
     ["main で書いた", "main"],
   ]);
   expect(seen[0]?.env?.commit).toMatch(/^[0-9a-f]{7,}$/);
+  // 頁が名乗った名前は使わず、git に名乗っている名前を入れる
+  expect(seen[0]?.userId).toBe("yo");
   expect(
     (await listed(other, "--branch", "main")).map(({ body }) => body),
   ).toEqual(["main で書いた"]);
   expect((await listed(root)).length).toBe(2);
+});
+
+test("返信に file を添えると、中身は置き場に入り、頁から絵として読める", async () => {
+  const root = await project();
+  const id = "3f2a91c0-0000-4000-8000-000000000001";
+  await write(root, id, "数も出して");
+  const shot = join(root, "after.png");
+  const bytes = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]);
+  await writeFile(shot, bytes);
+
+  const missing = await cli(
+    root,
+    "comments",
+    "reply",
+    id,
+    "絵です",
+    "--attach",
+    "none.png",
+  );
+  expect([missing.code, missing.err.trim()]).toEqual([1, "No file none.png"]);
+  expect(
+    (await cli(root, "comments", "reply", id, "絵です", "--attach", shot)).code,
+  ).toBe(0);
+  const [reply] = (await listed(root))[0]?.replies ?? [];
+  const [kept] = reply?.attachments ?? [];
+  expect(kept).toMatchObject({ name: "after.png", type: "image/png", size: 8 });
+  expect(new Uint8Array(await readFile(kept?.path ?? ""))).toEqual(bytes);
+  expect((await cli(root, "comments")).out).toContain(
+    `+ after.png  ${kept?.path}`,
+  );
+
+  const ask = (query: string, init?: RequestInit) =>
+    scryflowServer(root)(
+      new Request(`http://localhost:5173${PATH}/attachment?${query}`, init),
+    );
+  const seen = await ask(`id=${kept?.id}&type=image/png`);
+  expect(seen.headers.get("content-type")).toBe("image/png");
+  expect(new Uint8Array(await seen.arrayBuffer())).toEqual(bytes);
+  // 絵でない物は、頁として開かせない
+  const page = await ask(`id=${kept?.id}&type=text/html`);
+  expect(page.headers.get("content-disposition")).toBe("attachment");
+  expect((await ask("id=../comments.ndjson&type=image/png")).status).toBe(404);
+
+  const put = await ask("name=pasted.png", {
+    method: "POST",
+    headers: { "content-type": "image/png" },
+    body: bytes,
+  });
+  expect(await put.json()).toMatchObject({
+    name: "pasted.png",
+    type: "image/png",
+    size: 8,
+  });
 });

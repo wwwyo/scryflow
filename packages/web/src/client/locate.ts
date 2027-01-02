@@ -6,6 +6,7 @@ import type {
   TextOptions,
 } from "../../types/index.d.ts";
 import { roots, textOf, words } from "./dom.ts";
+import type { Locator } from "./types.ts";
 
 export type Query = { in?: Query } & (
   | { by: "css"; selector: string }
@@ -86,6 +87,26 @@ function role(
         )) &&
     (name === undefined || matches(computeAccessibleName(node), name, exact))
   );
+}
+/** その画面で1つに決まる探し方。無ければ undefined */
+export function locatorOf(node: Element): Locator | undefined {
+  const name = words(computeAccessibleName(node));
+  const own = getRole(node);
+  const testid = node.getAttribute("data-testid");
+  const ways: Locator[] = [
+    ...(own && name ? [{ by: "role" as const, role: own, name }] : []),
+    ...named(node)
+      .filter(Boolean)
+      .map((text) => ({ by: "label" as const, text })),
+    ...(plain(node) && plain(node).length <= 80
+      ? [{ by: "text" as const, text: plain(node) }]
+      : []),
+    ...(testid ? [{ by: "testid" as const, text: testid }] : []),
+  ];
+  return ways.find((way) => {
+    const [found, more] = all(way, node.ownerDocument);
+    return found === node && !more;
+  });
 }
 export const ticked = (node: Element) =>
   (node as Partial<HTMLInputElement>).checked ??

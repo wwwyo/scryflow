@@ -1,10 +1,12 @@
-// scryflow の script と、フローをまとめた script を配り、コメントをファイルに残す。画面側の script は build.ts が隣に作る。
-import { readFileSync } from "node:fs";
+// scryflow の script と、フローをまとめた script を配り、コメントと添付を置き場に渡す。画面側の script は build.ts が隣に作る。
+import { existsSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import {
   changeOf,
   checkoutOf,
+  isAttachmentId,
   openStore,
+  userOf,
   type Change,
 } from "../../../cli/src/comments.ts";
 import { specsIn, stamp } from "../bundle/specs.ts";
@@ -30,20 +32,31 @@ export function scryflowServer(
   const globs = [include].flat();
   const specs = specsIn(resolve(root), globs);
   const store = openStore(root);
-  const fromPage = (change: Change): Change =>
-    change.kind === "put"
-      ? {
-          kind: "put",
-          comment: {
-            ...change.comment,
-            ...(change.comment.env && {
-              env: { url: change.comment.env.url, ...checkoutOf(root) },
-            }),
-          },
-        }
-      : change.kind === "reply"
-        ? { ...change, reply: { ...change.reply, by: "person" } }
-        : change;
+  /** 頁が名乗れない事は、ここで入れる */
+  const fromPage = (change: Change): Change => {
+    const userId = userOf(root);
+    if (change.kind === "put") {
+      const { userId: _, env, ...comment } = change.comment;
+      return {
+        kind: "put",
+        comment: {
+          ...comment,
+          ...(userId && { userId }),
+          ...(env && { env: { ...env, ...checkoutOf(root) } }),
+        },
+      };
+    }
+    if (change.kind === "reply") {
+      const { userId: _, ...reply } = change.reply;
+      return {
+        ...change,
+        reply: { ...reply, ...(userId && { userId }), by: "person" },
+      };
+    }
+    return change;
+  };
+  const INLINE = ["image/png", "image/jpeg", "image/gif", "image/webp"];
+  const LIMIT = 10 * 1024 * 1024;
 
   return async (request: Request): Promise<Response> => {
     const { pathname, hostname, searchParams } = new URL(request.url);
@@ -75,6 +88,33 @@ export function scryflowServer(
             },
           })
         : new Response("Not Found", { status: 404 });
+    }
+    if (asked === "GET /attachment") {
+      const id = searchParams.get("id");
+      const file = isAttachmentId(id) ? store.fileOf(id) : "";
+      if (!existsSync(file)) return new Response("Not Found", { status: 404 });
+      const type = searchParams.get("type") ?? "";
+      // 絵の他は頁として開かせない。アプリと同じ origin で script が動くので
+      return new Response(readFileSync(file), {
+        headers: INLINE.includes(type)
+          ? { "content-type": type, "x-content-type-options": "nosniff" }
+          : {
+              "content-type": "application/octet-stream",
+              "content-disposition": "attachment",
+            },
+      });
+    }
+    if (asked === "POST /attachment") {
+      const bytes = new Uint8Array(await request.arrayBuffer());
+      if (bytes.byteLength > LIMIT)
+        return new Response("Attach a file under 10 MB", { status: 413 });
+      return Response.json(
+        await store.attach(
+          searchParams.get("name") ?? "file",
+          request.headers.get("content-type") ?? "application/octet-stream",
+          bytes,
+        ),
+      );
     }
     if (
       request.method === "POST" &&

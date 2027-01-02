@@ -1,7 +1,7 @@
 // example を本物のブラウザで開き、フローを流して、テストケースにコメントを書く。dist を使うので、先に build する。
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import { existsSync } from "node:fs";
-import { cp, mkdtemp, rename, rm, symlink } from "node:fs/promises";
+import { cp, mkdtemp, readFile, rename, rm, symlink } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { chromium, type Browser, type Page } from "playwright-core";
@@ -36,6 +36,7 @@ async function served(from: string, plugin: Plugin) {
   return made.listen();
 }
 const VIEW = { viewport: { width: 1280, height: 800 } };
+const PNG = [137, 80, 78, 71, 13, 10, 26, 10];
 
 beforeAll(async () => {
   root = await copied();
@@ -69,9 +70,11 @@ const cli = async (...args: string[]) => {
 };
 /** 残したコメント */
 const comment = async (text: string) => {
-  const all: { id: string; body: string }[] = JSON.parse(
-    await cli("comments", "--json"),
-  );
+  const all: {
+    id: string;
+    body: string;
+    attachments: { path: string }[];
+  }[] = JSON.parse(await cli("comments", "--json"));
   return all.find((x) => x.body === text);
 };
 
@@ -124,7 +127,7 @@ test("spec のフローを全部並べ、仕様と note を画面の周りと左
   await page.getByText("数も出して").waitFor();
   expect(await comment("数も出して")).toMatchObject({
     file: "specs/shopping.flow.ts",
-    screen: ["買い忘れを無くす", "思い出した物を足す", "一覧に足した物が出る"],
+    ref: "買い忘れを無くす/思い出した物を足す/一覧に足した物が出る",
   });
 }, 60_000);
 
@@ -152,6 +155,59 @@ test("フローを流し、テストケースにコメントを書ける", async
   await page.getByText("並べました").waitFor();
   await cli("comments", "resolve", note?.id ?? "");
   await page.locator(".comment.done").getByText("売り場の順にして").waitFor();
+}, 60_000);
+
+test("アプリの要素を指して書くと、探し方と添えた絵が残る", async () => {
+  const tab = await browser.newPage(VIEW);
+  const button = (name: string) =>
+    tab.getByRole("button", { name, exact: true });
+  try {
+    await tab.goto(server.resolvedUrls?.local[0] ?? "");
+    await button("Comment").click();
+    const title = await tab
+      .getByRole("heading", { name: "買い物リスト" })
+      .boundingBox();
+    if (!title) throw new Error("no heading");
+    await tab.mouse.click(title.x + 4, title.y + 4);
+    await tab.getByRole("textbox", { name: "Comment" }).fill("大きくして");
+    const choosing = tab.waitForEvent("filechooser");
+    await button("Attach a file").click();
+    await (
+      await choosing
+    ).setFiles({
+      name: "shot.png",
+      mimeType: "image/png",
+      buffer: Buffer.from(PNG),
+    });
+    await tab.getByRole("img", { name: "shot.png" }).waitFor();
+    await tab.locator("button[type=submit]").click();
+    await tab
+      .getByRole("button", { name: /^Comment \d+: 大きくして/ })
+      .waitFor();
+
+    const note = await comment("大きくして");
+    expect(note).toMatchObject({
+      elements: [
+        {
+          page: "/",
+          locator: { by: "role", role: "heading", name: "買い物リスト" },
+        },
+      ],
+      attachments: [{ name: "shot.png", type: "image/png" }],
+    });
+    expect([...(await readFile(note?.attachments[0]?.path ?? ""))]).toEqual(
+      PNG,
+    );
+    // 絵は、コメントを開くと同じ中身で出る
+    await tab.getByRole("button", { name: /^Comment \d+: 大きくして/ }).click();
+    const shown = tab.getByRole("img", { name: "shot.png" });
+    const sent = await tab.request.get(
+      new URL((await shown.getAttribute("src")) ?? "", tab.url()).href,
+    );
+    expect([...(await sent.body())]).toEqual(PNG);
+  } finally {
+    await tab.close();
+  }
 }, 60_000);
 
 test("大きさと theme を選ぶと、俯瞰も本物の画面も替わる", async () => {

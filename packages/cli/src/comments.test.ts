@@ -3,12 +3,24 @@ import { changeOf, fold, type Change, type Reply } from "./comments.ts";
 
 const put = (id: string): Change => ({
   kind: "put",
-  comment: { id, createdAt: "2027-01-02T00:00:00.000Z", body: id, places: [] },
+  comment: {
+    id,
+    createdAt: "2027-01-02T00:00:00.000Z",
+    body: id,
+    attachments: [],
+    elements: [],
+  },
 });
 const reply = (id: string, by: Reply["by"], own = `${id}-${by}`): Change => ({
   kind: "reply",
   id,
-  reply: { id: own, by, body: by, createdAt: "2027-01-02T00:00:00.000Z" },
+  reply: {
+    id: own,
+    by,
+    createdAt: "2027-01-02T00:00:00.000Z",
+    body: by,
+    attachments: [],
+  },
 });
 const resolve = (id: string, resolved = true): Change => ({
   kind: "resolve",
@@ -47,15 +59,26 @@ test("形の違う物は Change として読まない", () => {
   for (const wrong of [
     null,
     [],
-    { kind: "put", comment: { id: "a", body: "no date", places: [] } },
+    { kind: "put", comment: { id: "a", body: "no date", elements: [] } },
     {
       kind: "put",
-      comment: { id: "a", createdAt: "x", body: "x", places: [{}] },
+      comment: { id: "a", createdAt: "x", body: "x", elements: [{}] },
     },
     {
       kind: "reply",
       id: "a",
       reply: { id: "r", by: "robot", body: "x", createdAt: "x" },
+    },
+    {
+      kind: "reply",
+      id: "a",
+      reply: {
+        id: "r",
+        by: "agent",
+        body: "x",
+        createdAt: "x",
+        attachments: [{ id: "../a", name: "a", type: "image/png", size: 1 }],
+      },
     },
     { kind: "resolve", id: "a" },
     { kind: "edit", id: "a" },

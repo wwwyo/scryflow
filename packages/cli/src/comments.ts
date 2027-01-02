@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import {
   appendFileSync,
   existsSync,
@@ -9,9 +9,11 @@ import {
   realpathSync,
   rmdirSync,
   rmSync,
+  writeFileSync,
 } from "node:fs";
 import { homedir } from "node:os";
 import { basename, dirname, join } from "node:path";
+import { refOf } from "./ref.ts";
 
 /** 画面の中の要素1つ */
 export interface Spot {
@@ -19,35 +21,53 @@ export interface Spot {
   at: readonly string[];
   label: string;
 }
-/** コメントを付けた所 */
-export interface Place extends Spot {
+/** 役割や見えている字での探し方。その画面で1つに決まる時だけ持つ */
+export type Locator =
+  | { by: "role"; role: string; name: string }
+  | { by: "label" | "text" | "testid"; text: string };
+/** コメントで指した要素。要件の文を指した時は at が空 */
+export interface Pointed extends Spot {
   /** どの画面に付けたか。無くなっていれば、同じページの画面に出す */
   state: string | null;
   /** agent が探せるように、その要素の HTML の始め */
   html: string;
+  locator?: Locator;
+}
+/** 中身は置き場の別の所にある */
+export interface Attachment {
+  id: string;
+  name: string;
+  type: string;
+  size: number;
 }
 export interface Reply {
   id: string;
+  userId?: string;
   by: "agent" | "person";
-  body: string;
   createdAt: string;
+  body: string;
+  attachments: Attachment[];
 }
+/** 書いた時の条件 */
 export interface Env {
   url: string;
   branch?: string;
   commit?: string;
+  size?: string;
+  theme?: string;
 }
 export interface Comment {
   id: string;
+  userId?: string;
   createdAt: string;
   body: string;
-  /** 図の余白に書いた時は空 */
-  places: Place[];
-  /** 付けた画面。機能・フロー・画面の名前 */
-  screen?: string[];
-  /** その画面を書いたファイル */
+  attachments: Attachment[];
+  /** 付けた機能・フロー・画面。名前を / でつないだ物 */
+  ref?: string;
+  /** その ref を書いたファイル */
   file?: string;
-  look?: { size?: string; theme?: string };
+  /** 図の余白に書いた時は空 */
+  elements: Pointed[];
   env?: Env;
   resolved: boolean;
   replies: Reply[];
@@ -68,70 +88,108 @@ const isTexts = (x: unknown): x is string[] =>
   Array.isArray(x) && x.every(isText);
 const maybe = <T>(x: unknown, is: (x: unknown) => x is T): x is T | undefined =>
   x === undefined || is(x);
+/** 1つでも形が違えば null */
+const eachOf = <T>(x: unknown, of: (x: unknown) => T | null): T[] | null => {
+  if (x === undefined) return [];
+  if (!Array.isArray(x)) return null;
+  const found = x.map(of).filter((each) => each !== null);
+  return found.length === x.length ? found : null;
+};
 
-function placeOf(x: unknown): Place | null {
+function locatorOf(x: unknown): Locator | null {
+  if (!isFields(x)) return null;
+  const { by, role, name, text } = x;
+  if (by === "role")
+    return isText(role) && isText(name) ? { by, role, name } : null;
+  return (by === "label" || by === "text" || by === "testid") && isText(text)
+    ? { by, text }
+    : null;
+}
+function pointedOf(x: unknown): Pointed | null {
   if (!isFields(x)) return null;
   const { page, at, label, html, state } = x;
+  const locator = x.locator === undefined ? undefined : locatorOf(x.locator);
   return isText(page) &&
     isTexts(at) &&
     isText(label) &&
     isText(html) &&
-    (state === null || isText(state))
-    ? { page, at, label, html, state }
+    (state === null || isText(state)) &&
+    locator !== null
+    ? { page, at, label, html, state, ...(locator && { locator }) }
     : null;
 }
-function lookOf(x: unknown): Comment["look"] | null {
+export const isAttachmentId = (x: unknown): x is string =>
+  isText(x) && /^[\w-]{1,64}$/.test(x);
+function attachmentOf(x: unknown): Attachment | null {
   if (!isFields(x)) return null;
-  const { size, theme } = x;
-  return maybe(size, isText) && maybe(theme, isText)
-    ? { ...(size && { size }), ...(theme && { theme }) }
+  const { id, name, type, size } = x;
+  return isAttachmentId(id) &&
+    isText(name) &&
+    isText(type) &&
+    typeof size === "number"
+    ? { id, name, type, size }
     : null;
 }
 function envOf(x: unknown): Env | null {
   if (!isFields(x)) return null;
-  const { url, branch, commit } = x;
-  return isText(url) && maybe(branch, isText) && maybe(commit, isText)
-    ? { url, ...(branch && { branch }), ...(commit && { commit }) }
+  const { url, branch, commit, size, theme } = x;
+  return isText(url) &&
+    maybe(branch, isText) &&
+    maybe(commit, isText) &&
+    maybe(size, isText) &&
+    maybe(theme, isText)
+    ? {
+        url,
+        ...(branch && { branch }),
+        ...(commit && { commit }),
+        ...(size && { size }),
+        ...(theme && { theme }),
+      }
     : null;
 }
 function writtenOf(x: unknown): Written | null {
   if (!isFields(x)) return null;
-  const { id, createdAt, body, screen, file } = x;
-  const places = Array.isArray(x.places) ? x.places.map(placeOf) : null;
-  const look = x.look === undefined ? undefined : lookOf(x.look);
+  const { id, userId, createdAt, body, ref, file } = x;
+  const elements = Array.isArray(x.elements)
+    ? eachOf(x.elements, pointedOf)
+    : null;
+  const attachments = eachOf(x.attachments, attachmentOf);
   const env = x.env === undefined ? undefined : envOf(x.env);
   if (
     !isText(id) ||
+    !maybe(userId, isText) ||
     !isText(createdAt) ||
     !isText(body) ||
-    !places ||
-    !maybe(screen, isTexts) ||
+    !elements ||
+    !attachments ||
+    !maybe(ref, isText) ||
     !maybe(file, isText) ||
-    look === null ||
     env === null
   )
     return null;
-  const found = places.filter((place) => place !== null);
-  if (found.length < places.length) return null;
   return {
     id,
+    ...(userId && { userId }),
     createdAt,
     body,
-    places: found,
-    ...(screen && { screen }),
+    attachments,
+    ...(ref && { ref }),
     ...(file && { file }),
-    ...(look && { look }),
+    elements,
     ...(env && { env }),
   };
 }
 function replyOf(x: unknown): Reply | null {
   if (!isFields(x)) return null;
-  const { id, by, body, createdAt } = x;
+  const { id, userId, by, body, createdAt } = x;
+  const attachments = eachOf(x.attachments, attachmentOf);
   return isText(id) &&
+    maybe(userId, isText) &&
     (by === "agent" || by === "person") &&
     isText(body) &&
-    isText(createdAt)
-    ? { id, by, body, createdAt }
+    isText(createdAt) &&
+    attachments
+    ? { id, ...(userId && { userId }), by, createdAt, body, attachments }
     : null;
 }
 export function changeOf(x: unknown): Change | null {
@@ -182,6 +240,9 @@ export function fold(changes: readonly Change[]): Comment[] {
 export interface CommentStore {
   list(): Promise<Comment[]>;
   apply(change: Change): Promise<void>;
+  attach(name: string, type: string, bytes: Uint8Array): Promise<Attachment>;
+  /** 添付の中身がある所 */
+  fileOf(id: string): string;
 }
 
 const git = (root: string, ...args: string[]) => {
@@ -191,6 +252,9 @@ const git = (root: string, ...args: string[]) => {
   });
   return status === 0 ? stdout.trim() : undefined;
 };
+/** 手元には login が無いので、git に名乗っている名前 */
+export const userOf = (root: string) =>
+  git(root, "config", "user.name") || undefined;
 export function checkoutOf(root: string): Pick<Env, "branch" | "commit"> {
   const branch = git(root, "rev-parse", "--abbrev-ref", "HEAD");
   const commit = git(root, "rev-parse", "--short", "HEAD");
@@ -251,10 +315,12 @@ function adopt(root: string, file: string) {
       { ...x.spot, state: x.state ?? null, html: x.html },
     ];
     const comment = writtenOf({
-      ...x,
+      id: x.id,
       createdAt: x.made,
       body: x.text,
-      places: placesOfOneSpot || x.places,
+      ...(isTexts(x.screen) && { ref: refOf(x.screen) }),
+      file: x.file,
+      elements: placesOfOneSpot || x.places,
     });
     if (!comment) continue;
     append(file, { kind: "put", comment });
@@ -279,10 +345,19 @@ function adopt(root: string, file: string) {
 }
 
 export function openStore(root: string): CommentStore {
-  const file = join(folderOf(root), "comments.ndjson");
+  const folder = folderOf(root);
+  const file = join(folder, "comments.ndjson");
+  const fileOf = (id: string) => join(folder, "files", id);
   adopt(root, file);
   return {
     list: async () => fold(appended(file)),
     apply: async (change) => append(file, change),
+    attach: async (name, type, bytes) => {
+      const id = randomUUID();
+      mkdirSync(dirname(fileOf(id)), { recursive: true });
+      writeFileSync(fileOf(id), bytes);
+      return { id, name, type, size: bytes.byteLength };
+    },
+    fileOf,
   };
 }

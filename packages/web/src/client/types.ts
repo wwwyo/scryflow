@@ -4,9 +4,11 @@ import type { Comment } from "../../../cli/src/comments.ts";
 import type { Grid } from "./grid.ts";
 
 export type {
+  Attachment,
   Change,
   Comment,
-  Place,
+  Locator,
+  Pointed,
   Spot,
 } from "../../../cli/src/comments.ts";
 
