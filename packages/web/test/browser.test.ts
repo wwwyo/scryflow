@@ -704,7 +704,10 @@ test("TEMP pictures of the comment card, the toast and the overview", async () =
       ).setFiles({
         name: "shot.png",
         mimeType: "image/png",
-        buffer: Buffer.from(PNG),
+        buffer: Buffer.from(
+          "iVBORw0KGgoAAAANSUhEUgAAADAAAAAwCAIAAADYYG7QAAAAU0lEQVR42u3XMQ0AIAwEQOSgBBEoRgkimJBQmhBYLvn5e1vbskYNM1sPc6unAAEBAQEBJUEvh530AAEBAQEBZUG2PRAQEBCQv8z5AQQEBAT0FbQB1Wd44hvmyTAAAAAASUVORK5CYII=",
+          "base64",
+        ),
       });
     });
     await shot("card-filled", { x: 0, y: 0, width: 700, height: 420 });
@@ -719,10 +722,11 @@ test("TEMP pictures of the comment card, the toast and the overview", async () =
         .getByRole("button", { name: /^Comment \d+: 見出しを/ })
         .click({ timeout: 4000 }),
     );
-    await shot("card-read", { x: 0, y: 0, width: 700, height: 460 });
+    await shot("card-read");
+    await facts("read", ".note-card");
     await tab.emulateMedia({ colorScheme: "dark" });
     await tab.waitForTimeout(900);
-    await shot("card-read-dark", { x: 0, y: 0, width: 700, height: 460 });
+    await shot("card-read-dark");
     await tab.emulateMedia({ colorScheme: "light" });
     await step("shut", () => tab.keyboard.press("Escape"));
     await step("comment off", () => button("Comment").click({ timeout: 4000 }));
@@ -740,6 +744,9 @@ test("TEMP pictures of the comment card, the toast and the overview", async () =
     await shot("overview-zoomed");
     await step("comment on 2", () =>
       button("Comment").click({ timeout: 4000 }),
+    );
+    await step("tests", () =>
+      tab.getByRole("radio", { name: "Tests" }).click({ timeout: 4000 }),
     );
     await step("point 2", () =>
       button("残りだけを見る").click({ timeout: 4000 }),
