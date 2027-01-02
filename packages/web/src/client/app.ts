@@ -715,6 +715,12 @@ export function begin() {
     );
     const board = opened();
     host.toggleAttribute("data-reading", Boolean(reading));
+    // 欄が出ているかで、他の所の置き場が変わる
+    host.toggleAttribute("data-board", board);
+    host.toggleAttribute(
+      "data-right",
+      filing || (pointing.on && files.comments.length > 0),
+    );
     host.style.setProperty("--wide", `${sideWidth()}px`);
     paint(
       html` ${left}

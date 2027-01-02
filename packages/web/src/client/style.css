@@ -948,11 +948,11 @@ button.mark > :last-child {
   background: var(--paper);
   pointer-events: auto;
 }
-.side.open:not(.right) ~ .sheet {
+:host([data-board]) .sheet {
   padding-top: var(--away);
   padding-left: calc(var(--wide) + var(--away) * 2);
 }
-.side.right ~ .sheet {
+:host([data-right]) .sheet {
   padding-right: calc(var(--side) + var(--away) * 2);
 }
 .sheet > header {
@@ -1380,7 +1380,7 @@ textarea:focus-visible {
   }
 }
 @media (max-width: 1100px) {
-  .side.right ~ .sheet {
+  :host([data-right]) .sheet {
     padding-right: calc(var(--away) * 2);
   }
 }
@@ -1390,13 +1390,13 @@ textarea:focus-visible {
     height: 40px;
   }
   .edge,
-  .side.open:not(.right, :has(~ .right)) ~ .corner.top,
+  :host([data-board]:not([data-right])) .corner.top,
   /* 真ん中の道具と重なる幅。指でつまんで拡大できる */
   .corner.bottom,
-  .side:not(.right):has(~ .right:not([hidden])) {
+  :host([data-right]) .side:not(.right) {
     display: none;
   }
-  .side.side ~ .sheet.sheet {
+  :host .sheet.sheet.sheet {
     padding: 56px var(--away) 0;
   }
   .side.open {
