@@ -67,6 +67,7 @@ export class Pointing {
   #card?: {
     root: HTMLElement;
     paint: () => void;
+    end: () => void;
     /** 書いた物を送る。送れなければ false */ leave?: () => Promise<boolean>;
   };
   /** 聞き取りをやめる */
@@ -227,6 +228,7 @@ export class Pointing {
   close() {
     this.#hush?.();
     this.#hush = undefined;
+    this.#card?.end();
     this.#card?.root.remove();
     this.#card = undefined;
     this.#pointed = [];
@@ -262,12 +264,8 @@ export class Pointing {
   /** 番号の印。どのコメントを開くかは、描くたびに替わる */
   readonly #pinned = new WeakMap<HTMLButtonElement, () => void>();
   #pin(seat: HTMLElement) {
-    const outer = button({ className: "pin" }, () => {
-      if (pin) this.#pinned.get(pin)?.();
-    });
-    const pin = outer.querySelector("button");
-    if (!pin) throw new Error("no pin");
-    seat.append(outer);
+    const pin = button({ className: "pin" }, () => this.#pinned.get(pin)?.());
+    seat.append(pin);
     return pin;
   }
   /** at の横に、吹き出しを開く */
@@ -279,15 +277,12 @@ export class Pointing {
     leave?: () => Promise<boolean>,
   ) {
     this.close();
-    const root = el("div", { className: "parts" });
-    const draw = seat(root, Card);
+    const root = el("div");
+    const card = seat(root, Card);
     let last = new DOMRect(innerWidth / 2, innerHeight / 3);
     const paint = () =>
-      draw(
-        { name, at: () => (last = at() ?? last), save, inside },
-        marks.get("theme"),
-      );
-    this.#card = { root, paint, ...(leave && { leave }) };
+      card.draw({ name, at: () => (last = at() ?? last), save, inside });
+    this.#card = { root, paint, end: card.end, ...(leave && { leave }) };
     this.root.append(root);
     paint();
     const area = root.querySelector("textarea");

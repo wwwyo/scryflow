@@ -5,31 +5,45 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@scryflow/ui/tooltip";
 import type { ComponentProps, ComponentType } from "react";
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
-import type { Theme } from "./types.ts";
+import { marks } from "./store.ts";
 import { ICONS, type IconName } from "./ui.ts";
 
 const dark = matchMedia("(prefers-color-scheme: dark)");
+const seats = new Set<() => void>();
+dark.addEventListener("change", themed);
+document.addEventListener("DOMContentLoaded", themed, { once: true });
 
-/** at に View を描く。返す関数を、今の状態で呼ぶたびに描き直す。呼んだ時には、もう DOM に出ている */
+/** theme が替わった。描いてある所を全部描き直す */
+export function themed() {
+  for (const draw of seats) draw();
+}
+
+/** at に View を描く。draw は、呼んだ時にはもう DOM に出している。要らなくなったら end を呼ぶ */
 export function seat<P extends object>(
   at: HTMLElement,
   View: ComponentType<P>,
 ) {
   const root = createRoot(at);
-  let now: { props: P; theme: Theme | null } | undefined;
-  const draw = () => {
+  let now: P | undefined;
+  const paint = () => {
     // ガラスの kernel は document.body を使う。<head> の script から始まると、まだ無い
     if (!now || !document.body) return;
-    const { props, theme } = now;
+    const theme = marks.get("theme");
+    at.classList.add("parts");
     at.classList.toggle("dark", theme ? theme === "dark" : dark.matches);
+    const props = now;
     flushSync(() => root.render(<View {...props} />));
   };
-  if (!document.body)
-    document.addEventListener("DOMContentLoaded", draw, { once: true });
-  dark.addEventListener("change", draw);
-  return (props: P, theme: Theme | null) => {
-    now = { props, theme };
-    draw();
+  seats.add(paint);
+  return {
+    draw(props: P) {
+      now = props;
+      paint();
+    },
+    end() {
+      seats.delete(paint);
+      root.unmount();
+    },
   };
 }
 

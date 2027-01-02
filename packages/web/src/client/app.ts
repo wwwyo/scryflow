@@ -1,7 +1,4 @@
 // 本物の画面と俯瞰を行き来する所。
-import "@ui-sdk/web/toast";
-import { createToaster } from "@ui-sdk/web";
-import { html, render as paint } from "lit";
 import { boardOf } from "./board.ts";
 import { Files } from "./design.ts";
 import { alike, type Device, type Task } from "./device.ts";
@@ -48,10 +45,11 @@ import {
 } from "./store.ts";
 import { wear } from "./theme.ts";
 import { Right, type Look, type Sheet } from "./right.tsx";
-import { seat } from "./react.tsx";
+import { seat, themed } from "./react.tsx";
 import { Bar } from "./tools.tsx";
 import css from "./style.css?inline";
 import { keepFiltersIn } from "@scryflow/ui/glass";
+import { createToaster, Toasts } from "@scryflow/ui/toast";
 import parts from "../../.parts/shadow.css?inline";
 import type { Comment, Feature, Flow, Frame, Mode, Verdict } from "./types.ts";
 
@@ -286,6 +284,7 @@ export function begin() {
     if (look.theme !== undefined) {
       marks.set("theme", look.theme);
       wear(look.theme);
+      themed();
       device?.task.wear?.(look.theme);
     }
     if (look.size !== undefined) {
@@ -478,14 +477,18 @@ export function begin() {
   );
   /** 下の真ん中の道具。ガラスの面は React の部品（@scryflow/ui）で描く */
   keepFiltersIn(shadow);
-  const bar = el("div", { className: "modes parts" });
-  const drawTools = seat(bar, Bar);
+  const bar = el("div", { className: "modes" });
+  const tools = seat(bar, Bar);
   /** 左の欄 */
-  const left = el("div", { className: "parts wrap" });
-  const drawSide = seat(left, Side);
+  const left = el("div", { className: "wrap" });
+  const side = seat(left, Side);
   /** 右の欄と、広げて読む物と、右上の道具 */
-  const right = el("div", { className: "parts wrap" });
-  const drawRight = seat(right, Right);
+  const right = el("div", { className: "wrap" });
+  const panels = seat(right, Right);
+  const notices = el("div", { className: "wrap" });
+  // ガラスの面は、置いた所の大きさを測る。描く前に shell に置く
+  shell.append(left, right, bar, notices);
+  seat(notices, Toasts).draw({ toaster });
 
   /** 俯瞰に出す機能。選んでいなければ、開いている画面の物か、いちばん上の物 */
   function chosen() {
@@ -702,19 +705,15 @@ export function begin() {
   function render() {
     // 暗いアプリの上に明るい道具を置くと、ガラスが濁る
     host.style.colorScheme = marks.get("theme") ?? "";
-    const theme = marks.get("theme");
-    drawTools(
-      {
-        commenting: pointing.on,
-        overview: Boolean(overview),
-        comment: () => pointing.turn(!pointing.on),
-        look: () => {
-          if (overview) close();
-          else void look();
-        },
+    tools.draw({
+      commenting: pointing.on,
+      overview: Boolean(overview),
+      comment: () => pointing.turn(!pointing.on),
+      look: () => {
+        if (overview) close();
+        else void look();
       },
-      theme,
-    );
+    });
     const board = opened();
     host.toggleAttribute("data-reading", Boolean(reading));
     // 欄が出ているかで、他の所の置き場が変わる
@@ -724,57 +723,41 @@ export function begin() {
       filing || (pointing.on && files.comments.length > 0),
     );
     host.style.setProperty("--wide", `${sideWidth()}px`);
-    paint(
-      html` ${left} ${right} ${bar}
-        <ui-toast-region .toaster=${toaster} side="top" align="center"
-          ><template
-            ><ui-toast class="toast float"
-              ><ui-toast-title></ui-toast-title></ui-toast></template
-        ></ui-toast-region>`,
-      shell,
-    );
-    // 欄を shell に置いてから描く。ガラスの面は、置いた所の大きさを測る
-    drawSide(
-      {
-        panel,
-        open: board,
-        width: sideWidth(),
-        least: NARROW,
-        most: most(),
-        widen,
+    side.draw({
+      panel,
+      open: board,
+      width: sideWidth(),
+      least: NARROW,
+      most: most(),
+      widen,
+    });
+    panels.draw({
+      comments: pointing.on && files.comments.length ? files.comments : null,
+      read: (note, row) => void read(note, row),
+      files: filing
+        ? {
+            paths: files.paths,
+            pick: (path) => {
+              if (innerWidth <= 1100) filing = false;
+              void peruse(path);
+            },
+          }
+        : null,
+      reading,
+      shut,
+      file,
+      look: { size: marks.get("size"), theme: marks.get("theme") },
+      change: (look) => void change(look),
+      setting: reset,
+      turned: (open, details) => {
+        if (
+          details.reason === "focus-out" &&
+          shadow.activeElement?.matches(".seat")
+        )
+          details.cancel();
+        else setting = open;
       },
-      theme,
-    );
-    drawRight(
-      {
-        comments: pointing.on && files.comments.length ? files.comments : null,
-        read: (note, row) => void read(note, row),
-        files: filing
-          ? {
-              paths: files.paths,
-              pick: (path) => {
-                if (innerWidth <= 1100) filing = false;
-                void peruse(path);
-              },
-            }
-          : null,
-        reading,
-        shut,
-        file,
-        look: { size: marks.get("size"), theme },
-        change: (look) => void change(look),
-        setting: reset,
-        turned: (open, details) => {
-          if (
-            details.reason === "focus-out" &&
-            shadow.activeElement?.matches(".seat")
-          )
-            details.cancel();
-          else setting = open;
-        },
-      },
-      theme,
-    );
+    });
   }
 
   async function start() {

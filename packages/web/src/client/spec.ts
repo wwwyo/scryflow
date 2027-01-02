@@ -1,34 +1,8 @@
-// 機能の要件の紙と、画面とフローに付ける note。俯瞰でも、画面を開いている間の左の欄でも、同じ物を出す。
-import { html, nothing } from "lit";
-import { unsafeHTML } from "lit/directives/unsafe-html.js";
+import { el } from "./dom.ts";
 import { type Paper, paperOf } from "./flows.ts";
-import { markdown } from "./markdown.ts";
-import { icon } from "./ui.ts";
+import { escape, markdown } from "./markdown.ts";
+import { button, iconOf } from "./ui.ts";
 import type { Note } from "./types.ts";
-
-export const prose = (text: string) =>
-  markdown(text).map((part) => unsafeHTML(part));
-type Open = (page: Paper, node: Element) => void;
-/** 全体を押せるようにする */
-const face = (name: string, go: (node: Element) => void) =>
-  html`<ui-button
-    @action=${({ currentTarget }: Event) => {
-      const node =
-        currentTarget instanceof Element && currentTarget.parentElement;
-      if (node) go(node);
-    }}
-    ><button type="button" class="face" aria-label=${name}></button
-  ></ui-button>`;
-
-/** open があれば、紙を押して開ける */
-export const sheetOf = (page: Paper, open?: Open) =>
-  html`<article class="page">
-    <header class="file">${icon("text")}${page.name}</header>
-    <div class="prose">
-      ${page.title ? html`<h2>${page.title}</h2>` : nothing}${prose(page.text)}
-    </div>
-    ${open ? face(`Open ${page.name}`, (node) => open(page, node)) : nothing}
-  </article>`;
 
 export interface Said {
   note: Note;
@@ -37,33 +11,63 @@ export interface Said {
   /** 書いてある画面の id。フローに書いた物なら無い */
   screen?: string;
 }
-/** 長い物は始めだけを出す */
+type Open = (page: Paper, node: Element) => void;
+
+/** 題と本文の HTML。題は tag で包む */
+export const proseOf = (
+  tag: "h2" | "h3",
+  title: string | undefined,
+  text: string,
+) =>
+  `${title ? `<${tag}>${escape(title)}</${tag}>` : ""}${markdown(text).join("")}`;
+export const titleOf = (note: Note, page: Paper) =>
+  note.name ?? page.title ?? (note.path ? page.name : undefined);
+
+function prose(html: string) {
+  const made = el("div", { className: "prose" });
+  made.innerHTML = html;
+  return made;
+}
+/** 全体を押せるようにする。go には、載っている物を渡す */
+function opener(name: string, go: (node: Element) => void) {
+  const made = button({ className: "face", ariaLabel: name }, () => {
+    if (made.parentElement) go(made.parentElement);
+  });
+  return made;
+}
+
+/** 俯瞰に出す、機能の要件の紙。open があれば、押して広げられる */
+export function sheetOf(page: Paper, open?: Open) {
+  const made = el(
+    "article",
+    { className: "page" },
+    el("header", { className: "file" }, iconOf("text"), page.name),
+    prose(proseOf("h2", page.title, page.text)),
+  );
+  if (open)
+    made.append(opener(`Open ${page.name}`, (node) => open(page, node)));
+  return made;
+}
+
 const isLong = ({ path, text }: Note) =>
   Boolean(path) || text.length > 160 || text.includes("\n\n");
+/** 俯瞰に出す、画面とフローの note。長い物は始めだけを出し、押して広げる。mark は、指している間 true */
 export function noteOf(
   { note, at }: Said,
-  {
-    open,
-    mark,
-  }: {
-    open?: Open;
-    /** 指している間は true */
-    mark?: (on: boolean) => void;
-  } = {},
+  { open, mark }: { open?: Open; mark?: (on: boolean) => void } = {},
 ) {
-  const { must, name } = note;
   const page = paperOf(note, at);
-  const title = name ?? page.title ?? (note.path && page.name);
   const long = open && isLong(note);
-  return html`<div
-    class="note ${must ? "must" : ""} ${long ? "long" : ""}"
-    @pointerenter=${() => mark?.(true)}
-    @pointerleave=${() => mark?.(false)}
-  >
-    ${must ? icon("check") : nothing}
-    <div class="prose">
-      ${title ? html`<h3>${title}</h3>` : nothing}${prose(page.text)}
-    </div>
-    ${long ? face(`Open ${page.name}`, (node) => open(page, node)) : nothing}
-  </div>`;
+  const made = el("div", {
+    className: ["note", note.must && "must", long && "long"]
+      .filter(Boolean)
+      .join(" "),
+  });
+  if (note.must) made.append(iconOf("check"));
+  made.append(prose(proseOf("h3", titleOf(note, page), page.text)));
+  if (long)
+    made.append(opener(`Open ${page.name}`, (node) => open(page, node)));
+  made.addEventListener("pointerenter", () => mark?.(true));
+  made.addEventListener("pointerleave", () => mark?.(false));
+  return made;
 }
