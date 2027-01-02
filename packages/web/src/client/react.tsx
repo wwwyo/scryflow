@@ -69,39 +69,40 @@ export function Tool({
   pressed?: boolean;
   className?: string;
 } & Pick<ComponentProps<typeof Button>, "aria-expanded">) {
-  return (
+  const trigger =
+    pressed === undefined ? (
+      <Button
+        {...props}
+        className={className}
+        variant="ghost"
+        size="icon"
+        aria-label={label}
+        onClick={go}
+      >
+        <Icon name={name} />
+      </Button>
+    ) : (
+      <Toggle
+        className={className}
+        aria-label={label}
+        pressed={pressed}
+        onPressedChange={go}
+      >
+        <Icon name={name} />
+      </Toggle>
+    );
+  const tip = (
     <Tooltip>
-      <TooltipTrigger
-        render={
-          pressed === undefined ? (
-            <Button
-              {...props}
-              className={className}
-              variant="ghost"
-              size="icon"
-              aria-label={label}
-              onClick={go}
-            >
-              <Icon name={name} />
-            </Button>
-          ) : (
-            <ToggleOwnsSurface value={false}>
-              <Toggle
-                className={className}
-                aria-label={label}
-                pressed={pressed}
-                onPressedChange={go}
-              >
-                <Icon name={name} />
-              </Toggle>
-            </ToggleOwnsSurface>
-          )
-        }
-      />
+      <TooltipTrigger render={trigger} />
       <TooltipContent side={side}>
         {label}
         {hint ? <kbd className="opacity-60">{hint}</kbd> : null}
       </TooltipContent>
     </Tooltip>
+  );
+  return pressed === undefined ? (
+    tip
+  ) : (
+    <ToggleOwnsSurface value={false}>{tip}</ToggleOwnsSurface>
   );
 }

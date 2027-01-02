@@ -644,8 +644,7 @@ export function begin() {
       void leave();
       return;
     }
-    overview?.root.remove();
-    overview?.corner.remove();
+    overview?.end();
     overview = null;
     wanted = reading = null;
     pointing.close();

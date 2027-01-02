@@ -59,6 +59,7 @@ const SVG = "http://www.w3.org/2000/svg";
 export class Overview implements Stage {
   readonly root = el("div", { className: "overview", tabIndex: -1 });
   readonly corner = el("div");
+  readonly #zoom = seat(this.corner, Zoom);
   readonly #world = el("div", { className: "world" });
   readonly #lines = document.createElementNS(SVG, "svg");
   readonly #rings = document.createElementNS(SVG, "svg");
@@ -102,7 +103,12 @@ export class Overview implements Stage {
     });
   }
   #tools() {
-    seat(this.corner, Zoom).draw({ zoom: (by) => this.zoom(by) });
+    this.#zoom.draw({ zoom: (by) => this.zoom(by) });
+  }
+  end() {
+    this.#zoom.end();
+    this.root.remove();
+    this.corner.remove();
   }
   get #wide() {
     return this.root.clientWidth > 760;
