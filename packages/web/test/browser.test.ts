@@ -343,114 +343,39 @@ test("include を渡すと、その glob に合うファイルだけをフロー
   }
 }, 60_000);
 
-// 試作の間だけ置く。ガラスの面がどう見えるかを、CI の log から絵に戻して確かめる
+// ガラスの縁の屈折は、filter が面と同じ shadow root の中に無いと出ない
 test("下の道具がガラスの面で出る", async () => {
-  const tab = await browser.newPage({ ...VIEW, deviceScaleFactor: 2 });
-  tab.on("pageerror", (e) =>
-    console.log(`PAGEERROR ${e.message} ${e.stack?.slice(0, 900)}`),
-  );
-  tab.on("console", (m) => {
-    if (m.type() === "error") console.log(`CONSOLE ${m.text().slice(0, 600)}`);
-  });
-  /** log の1行は長さに限りがあるので、絵を分けて出す */
-  const shot = async (
-    name: string,
-    clip?: { x: number; y: number; width: number; height: number },
-  ) => {
-    const text = (
-      await tab.screenshot({ clip, type: "jpeg", quality: clip ? 85 : 45 })
-    ).toString("base64");
-    const parts = text.match(/.{1,3000}/g) ?? [];
-    parts.forEach((part, i) =>
-      console.log(`SHOT ${name} ${i + 1}/${parts.length} ${part}`),
-    );
-  };
+  const tab = await browser.newPage(VIEW);
+  const errors: string[] = [];
+  tab.on("pageerror", (e) => errors.push(e.message));
   try {
     await tab.goto(server.resolvedUrls?.local[0] ?? "");
-    // 屈折は、奥に模様が無いと見えない
-    await tab.evaluate(() => {
-      const back = document.createElement("div");
-      back.style.cssText =
-        "position:fixed;inset:auto 0 0 0;height:160px;background:repeating-linear-gradient(45deg,#e11d48 0 14px,#facc15 14px 28px,#0ea5e9 28px 42px,#111 42px 56px)";
-      document.body.append(back);
-    });
     const bar = tab.getByRole("toolbar", { name: "Tools" });
-    await tab.waitForTimeout(1500);
-    console.log(
-      `DOM ${await tab.evaluate(() => {
-        const shadow = document.querySelector("scryflow-tool")?.shadowRoot;
-        const at = shadow?.querySelector(".modes");
-        const box = at?.firstElementChild?.getBoundingClientRect();
-        return JSON.stringify({
-          host: Boolean(shadow),
-          modes: at?.outerHTML.slice(0, 1500),
-          box: box && [box.x, box.y, box.width, box.height],
-        });
-      })}`,
-    );
     await bar.waitFor();
-    await tab.waitForTimeout(600);
-    const box = await bar.boundingBox();
-    if (!box) throw new Error("no toolbar");
-    const around = {
-      x: box.x - 60,
-      y: box.y - 70,
-      width: box.width + 120,
-      height: box.height + 90,
-    };
-    const facts = () =>
+    expect(await bar.getByRole("button").count()).toBe(2);
+    const glass = () =>
       tab.evaluate(() => {
         const shadow = document.querySelector("scryflow-tool")?.shadowRoot;
-        const bar = shadow?.querySelector(
-          '[role="toolbar"][aria-label="Tools"]',
-        );
-        const item = bar?.querySelector("button");
-        const layer = bar?.querySelector(
-          ".liqui-glass__refract, .liqui-glass__backdrop",
-        );
+        const bar = shadow?.querySelector('[role="toolbar"]');
+        const layer = bar?.querySelector(".liqui-glass__refract");
+        const id =
+          layer &&
+          /#([\w-]+)/.exec(getComputedStyle(layer).backdropFilter)?.[1];
         return {
-          glass: bar?.className,
-          layers: [...(bar?.children ?? [])].map((x) => x.className),
-          backdrop: layer && getComputedStyle(layer).backdropFilter,
-          filtersInShadow: shadow?.querySelectorAll("svg > filter").length,
-          filtersInDocument: document.querySelectorAll("body > svg > filter")
-            .length,
-          itemPadding: item && getComputedStyle(item).padding,
-          itemRadius: item && getComputedStyle(item).borderRadius,
-          itemFont: item && getComputedStyle(item).font,
-          barTransition: bar && getComputedStyle(bar).transitionProperty,
+          filter: Boolean(id && shadow?.getElementById(id)),
+          text: getComputedStyle(bar?.querySelector("button") ?? document.body)
+            .color,
         };
       });
-    console.log(`FACTS shadow ${JSON.stringify(await facts())}`);
-    await shot("bar-filters-in-shadow", around);
+    await expect.poll(async () => (await glass()).filter, SLOW).toBe(true);
 
     await tab.getByRole("button", { name: "Overview", exact: true }).hover();
-    await tab.waitForTimeout(900);
-    await shot("bar-tooltip", around);
-    await tab.mouse.move(10, 10);
+    await tab.getByText("⌥V").waitFor();
 
-    await shot("page");
-
+    const { text } = await glass();
     await tab.emulateMedia({ colorScheme: "dark" });
-    await tab.waitForTimeout(700);
-    await shot("bar-dark", around);
-    await tab.emulateMedia({ colorScheme: "light" });
-    await tab.waitForTimeout(700);
-
-    // filter を document.body の下に置いたままだと、shadow root の中の面から引けるかを見る。幅を変えて、戻されないようにする
-    await tab.evaluate(() => {
-      const shadow = document.querySelector("scryflow-tool")?.shadowRoot;
-      const svg = [...(shadow?.querySelectorAll("svg") ?? [])].find((x) =>
-        x.querySelector(":scope > filter"),
-      );
-      if (!svg) return;
-      svg.setAttribute("width", "1");
-      document.body.append(svg);
-    });
-    await tab.waitForTimeout(700);
-    console.log(`FACTS document ${JSON.stringify(await facts())}`);
-    await shot("bar-filters-in-document", around);
-    expect(await bar.getByRole("button").count()).toBe(2);
+    await expect.poll(async () => (await glass()).text, SLOW).not.toBe(text);
+    expect(errors).toEqual([]);
   } finally {
     await tab.close();
   }
