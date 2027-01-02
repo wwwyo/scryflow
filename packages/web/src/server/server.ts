@@ -1,6 +1,6 @@
 // scryflow の script と、フローをまとめた script を配り、コメントをファイルに残す。画面側の script は build.ts が隣に作る。
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { specsIn, stamp } from "../bundle/specs.ts";
 import { PATH } from "../client/path.ts";
 import type {
@@ -31,7 +31,7 @@ export function scryflowServer(
   { include = "**/*.flow.ts" }: ServerOptions = {},
 ) {
   const globs = [include].flat();
-  const specs = specsIn(root, globs);
+  const specs = specsIn(resolve(root), globs);
   const kept = join(root, ".scryflow");
   const noted = join(kept, "comments.json");
 
