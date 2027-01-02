@@ -1,5 +1,6 @@
 node_modules/
 dist/
+/packages/web/.parts/
 *.tgz
 # pack の間だけ root から写す物
 /packages/web/README.md

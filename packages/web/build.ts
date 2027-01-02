@@ -2,6 +2,7 @@ import { existsSync, realpathSync } from "node:fs";
 import { chmod, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { styles } from "../ui/css.ts";
 import { script } from "./src/bundle/script.ts";
 
 const path = (name: string) => fileURLToPath(new URL(name, import.meta.url));
@@ -43,12 +44,8 @@ const bundled = [
   "tailwindcss",
 ];
 
-const ui = Bun.spawnSync(["bun", "run", "build"], {
-  cwd: path("../ui"),
-  stdout: "inherit",
-  stderr: "inherit",
-});
-if (ui.exitCode !== 0) throw new Error("@scryflow/ui failed to build");
+const { shadow } = await styles([path("src/client")]);
+await Bun.write(path(".parts/shadow.css"), shadow);
 
 const screen = await script(path("src/client/main.ts"), true);
 await rm(path("dist"), { recursive: true, force: true });

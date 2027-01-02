@@ -14,8 +14,9 @@ const BUTTON_GLASS = {
 const SIZE = {
   sm: "gap-1.5 px-3.5 py-1.5 text-[13px] leading-tight",
   md: "gap-[7px] px-[18px] py-[10px] text-[13px] leading-tight",
+  icon: "size-8 flex-none p-0",
 };
-const SOLID_HEIGHT = { sm: 28, md: 36 };
+const SOLID_HEIGHT = { sm: 28, md: 36, icon: 32 };
 const SOLID = {
   accent:
     "bg-[var(--lq-accent)] hover:not-data-disabled:bg-[color-mix(in_srgb,white_14%,var(--lq-accent))] focus-visible:outline-[color-mix(in_srgb,var(--lq-accent)_70%,transparent)]",
@@ -26,8 +27,8 @@ const base =
   "inline-flex cursor-default select-none items-center justify-center border-none font-medium whitespace-nowrap outline-none data-[disabled]:cursor-not-allowed data-[disabled]:opacity-50";
 
 export interface ButtonProps extends ComponentProps<typeof UiButton> {
-  variant?: "glass" | "accent" | "danger";
-  size?: "sm" | "md";
+  variant?: "glass" | "accent" | "danger" | "ghost";
+  size?: "sm" | "md" | "icon";
   glass?: Partial<GlassProps>;
 }
 
@@ -39,6 +40,20 @@ export function Button({
   style,
   ...props
 }: ButtonProps) {
+  if (variant === "ghost")
+    return (
+      <UiButton
+        {...props}
+        style={style}
+        className={cn(
+          base,
+          "lq-corner rounded-[var(--lq-item-radius,10px)] bg-transparent text-[var(--lq-text)] transition-[background-color,scale] duration-150 active:scale-[0.97]",
+          "hover:not-data-disabled:bg-[color-mix(in_srgb,var(--lq-highlight)_45%,transparent)] focus-visible:shadow-[inset_0_0_0_2px_var(--lq-accent)]",
+          SIZE[size],
+          className,
+        )}
+      />
+    );
   if (variant !== "glass")
     return (
       <UiButton

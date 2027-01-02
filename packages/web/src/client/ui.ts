@@ -1,5 +1,4 @@
 import "@ui-sdk/web/button";
-import "@ui-sdk/web/scroll-area";
 import "@ui-sdk/web/toggle";
 import "@ui-sdk/web/toolbar";
 import "@ui-sdk/web/tooltip";
@@ -90,15 +89,6 @@ export const tool = (
 };
 export const inBar = (each: TemplateResult) =>
   html`<ui-toolbar-button>${each}</ui-toolbar-button>`;
-export const scroll = (name: string, inside: unknown, look = "") =>
-  html`<ui-scroll-area
-    ><ui-scroll-area-viewport role="region" aria-label=${name}
-      ><ui-scroll-area-content class="body ${look}"
-        >${inside}</ui-scroll-area-content
-      ></ui-scroll-area-viewport
-    ><ui-scroll-area-scrollbar
-      ><ui-scroll-area-thumb></ui-scroll-area-thumb></ui-scroll-area-scrollbar
-  ></ui-scroll-area>`;
 export function button(props: Partial<HTMLButtonElement>, go: () => void) {
   const outer = el("ui-button", {}, el("button", { type: "button", ...props }));
   outer.addEventListener("action", go);
