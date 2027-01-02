@@ -16,7 +16,8 @@ jobs:
         with:
           persist-credentials: false
       - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
-      - run: bun install --frozen-lockfile
+      # 公開の権限を持つ job には、site（apps/web）の依存と postinstall を入れない
+      - run: bun install --frozen-lockfile --filter '!scryflow-app-web'
       - run: bun run test
       - run: bun pm pack --destination "$GITHUB_WORKSPACE"
         working-directory: packages/web
