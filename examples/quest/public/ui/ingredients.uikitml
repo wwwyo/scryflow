@@ -1,0 +1,74 @@
+<style>
+  .panel {
+    flex-direction: column;
+    width: 360px;
+    padding-top: 26px;
+    padding-bottom: 18px;
+    padding-left: 14px;
+    padding-right: 14px;
+  }
+
+  .eyebrow {
+    color: #a9acb3;
+    font-size: 15px;
+    font-weight: 700;
+    letter-spacing: 1.6px;
+    margin-left: 14px;
+    margin-bottom: 12px;
+  }
+
+  .row {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    height: 42px;
+    padding-left: 14px;
+    padding-right: 14px;
+    border-radius: 12px;
+  }
+
+  .name {
+    color: #fafaf7;
+    font-size: 20px;
+  }
+
+  .amount {
+    color: #a9acb3;
+    font-size: 20px;
+  }
+</style>
+<Panel class="panel">
+  <span class="eyebrow">INGREDIENTS</span>
+    <div id="row-0" class="row">
+      <span id="name-0" class="name">-</span>
+      <span id="amount-0" class="amount">-</span>
+    </div>
+    <div id="row-1" class="row">
+      <span id="name-1" class="name">-</span>
+      <span id="amount-1" class="amount">-</span>
+    </div>
+    <div id="row-2" class="row">
+      <span id="name-2" class="name">-</span>
+      <span id="amount-2" class="amount">-</span>
+    </div>
+    <div id="row-3" class="row">
+      <span id="name-3" class="name">-</span>
+      <span id="amount-3" class="amount">-</span>
+    </div>
+    <div id="row-4" class="row">
+      <span id="name-4" class="name">-</span>
+      <span id="amount-4" class="amount">-</span>
+    </div>
+    <div id="row-5" class="row">
+      <span id="name-5" class="name">-</span>
+      <span id="amount-5" class="amount">-</span>
+    </div>
+    <div id="row-6" class="row">
+      <span id="name-6" class="name">-</span>
+      <span id="amount-6" class="amount">-</span>
+    </div>
+    <div id="row-7" class="row">
+      <span id="name-7" class="name">-</span>
+      <span id="amount-7" class="amount">-</span>
+    </div>
+</Panel>
