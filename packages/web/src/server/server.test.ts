@@ -20,14 +20,43 @@ test("JSON でない comment は、理由を決まった文で返す", async () 
 });
 
 test("comment を残せなかった理由は log に出し、返事には手元の path を入れない", async () => {
-  const root = await mkdtemp(join(tmpdir(), "scryflow-"));
-  await writeFile(join(root, ".scryflow"), "");
+  const home = process.env.SCRYFLOW_HOME;
+  const blocked = join(await mkdtemp(join(tmpdir(), "scryflow-")), "file");
+  await writeFile(blocked, "");
+  process.env.SCRYFLOW_HOME = blocked;
   const log = spyOn(console, "error").mockImplementation(() => {});
-  const answer = await post(root, JSON.stringify({ id: "a", text: "hello" }));
-  expect(answer.status).toBe(500);
-  expect(await answer.text()).not.toContain(root);
-  expect(String(log.mock.calls[0]?.[1])).toContain(root);
-  log.mockRestore();
+  // 前の file が残っていても、server を作る所では落ちない
+  const root = await mkdtemp(join(tmpdir(), "scryflow-"));
+  await mkdir(join(root, ".scryflow"));
+  await writeFile(
+    join(root, ".scryflow/comments.json"),
+    JSON.stringify([{ id: "a", made: "x", text: "前の形", places: [] }]),
+  );
+  try {
+    const answer = await post(root, JSON.stringify({ kind: "gone", id: "a" }));
+    expect(answer.status).toBe(500);
+    expect(await answer.text()).not.toContain(blocked);
+    expect(String(log.mock.calls[0]?.[1])).toContain(blocked);
+    // 置き場が読めなくても、フローの一覧は返す
+    const design = await scryflowServer(root)(
+      new Request(`http://localhost${PATH}/design`),
+    );
+    expect([design.status, (await design.json()).comments]).toEqual([200, []]);
+  } finally {
+    process.env.SCRYFLOW_HOME = home;
+    log.mockRestore();
+  }
+});
+
+test("形の違う comment の変更は、置き場に足さずに断る", async () => {
+  const answer = await post(
+    await mkdtemp(join(tmpdir(), "scryflow-")),
+    JSON.stringify({ id: "a", text: "hello" }),
+  );
+  expect([answer.status, await answer.text()]).toEqual([
+    400,
+    "Not a change to a comment",
+  ]);
 });
 
 async function flows(

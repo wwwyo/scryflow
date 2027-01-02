@@ -94,7 +94,7 @@ ln -s ../../node_modules/scryflow/skills/scryflow .claude/skills/scryflow
 
 ### コメント
 
-`.scryflow/comments.json` に残る（commit しない）。agent が直して返信すると、画面に数秒で出る。
+コメントには絵を貼るか添えられる。project の外の `~/.local/state/scryflow/` に残り、同じ repo の worktree は同じコメントを見る。agent は `npx scryflow comments` で読み、直して `comments reply` で返信し、`comments resolve` で解決にする。返信は画面に数秒で出る。
 
 所を押すと聞き始め、話した言葉がコメントに入る。打ち始めると止まり、マイクを押すと声を使わない設定になる。ブラウザの音声認識を使うので、Chrome は音声を Google に送る。
 

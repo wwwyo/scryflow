@@ -12,6 +12,7 @@ import tune from "@phosphor-icons/core/bold/sliders-horizontal-bold.svg?raw";
 import cursor from "@phosphor-icons/core/bold/cursor-bold.svg?raw";
 import comment from "@phosphor-icons/core/bold/chat-bold.svg?raw";
 import talk from "@phosphor-icons/core/bold/microphone-bold.svg?raw";
+import attach from "@phosphor-icons/core/bold/paperclip-bold.svg?raw";
 import panel from "@phosphor-icons/core/bold/sidebar-simple-bold.svg?raw";
 import less from "@phosphor-icons/core/bold/minus-bold.svg?raw";
 import more from "@phosphor-icons/core/bold/plus-bold.svg?raw";
@@ -32,6 +33,7 @@ export const ICONS = {
   cursor,
   comment,
   talk,
+  attach,
   panel,
   less,
   more,

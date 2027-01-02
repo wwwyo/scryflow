@@ -27,6 +27,8 @@ import {
   titlesTo,
   wayTo,
 } from "./flows.ts";
+import { locatorOf } from "./locate.ts";
+import { namesOf, refOf } from "../../../cli/src/ref.ts";
 import { Overview } from "./overview.ts";
 import { Page, shortcut } from "./page.ts";
 import { Panel } from "./panel.ts";
@@ -346,6 +348,7 @@ export function begin() {
   };
   const hit = (node: Element): Hit => ({
     ...spotOf(node, inside().at),
+    locator: locatorOf(node),
     state: marks.get("now"),
     scale: inside().z,
     box: onScreen(node.getBoundingClientRect()),
@@ -395,9 +398,9 @@ export function begin() {
     stage: () => overview ?? live,
     comments: () => files.comments,
     blank: () => Boolean(overview),
-    screen: (place) => {
+    where: (place) => {
       const at = placeOf(files.features, place?.state ?? null);
-      if (at) return { screen: titlesTo(at), file: at.flow.file };
+      if (at) return { ref: refOf(titlesTo(at)), file: at.flow.file };
       // 要件の文か、俯瞰の余白なら、その文を書いたフローか、出している機能へのコメント
       const feature =
         !place?.state && (overview || place?.page === "")
@@ -416,9 +419,10 @@ export function begin() {
             );
       const file = (flow ?? feature?.flows[0])?.file;
       return feature && file
-        ? { screen: [feature.title, ...(flow?.path ?? [])], file }
+        ? { ref: refOf([feature.title, ...(flow?.path ?? [])]), file }
         : {};
     },
+    attach: (file) => files.attach(file),
     send: (change) => files.comment(change),
     turned: () => {
       host.toggleAttribute("data-pointing", pointing.on);
@@ -527,7 +531,7 @@ export function begin() {
     );
   }
   async function read(comment: Comment, row: DOMRect) {
-    const [first] = comment.places;
+    const [first] = comment.elements;
     const at = overview && placeOf(files.features, first?.state ?? null);
     // 出している機能に無い画面なら、その画面の機能に替える
     if (at && first?.state && !overview?.has(first.state)) {
@@ -540,7 +544,9 @@ export function begin() {
         file === comment.file || flows.some((x) => x.file === comment.file),
     );
     const about =
-      near.find(({ title }) => title === comment.screen?.[0]) ?? near[0];
+      near.find(
+        ({ title }) => title === (comment.ref && namesOf(comment.ref)[0]),
+      ) ?? near[0];
     if (first && !first.at.length && !first.state && about)
       if (chosen()?.id !== about.id) {
         panel.choose(about.id);
@@ -762,11 +768,11 @@ export function begin() {
                             }}
                             ><button
                               type="button"
-                              class="comment ${note.done ? "done" : ""}"
+                              class="comment ${note.resolved ? "done" : ""}"
                             >
                               <i>${i + 1}</i
                               ><span
-                                >${note.text}${note.replies?.length ? html`<small>${note.replies.at(-1)?.text}</small>` : nothing}</span
+                                >${note.body}${note.replies.length ? html`<small>${note.replies.at(-1)?.body}</small>` : nothing}</span
                               >
                             </button></ui-button
                           >

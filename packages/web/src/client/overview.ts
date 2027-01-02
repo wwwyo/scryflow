@@ -6,6 +6,7 @@ import { el, find, hitIn, sleep, spotOf, textOf, within } from "./dom.ts";
 import { show } from "./snapshot.ts";
 import type { Hit, Stage } from "./pointing.ts";
 import type { Paper } from "./flows.ts";
+import { locatorOf } from "./locate.ts";
 import { noteOf, sheetOf } from "./spec.ts";
 import { button, inBar, tool } from "./ui.ts";
 import type { Frame, Spot } from "./types.ts";
@@ -749,6 +750,7 @@ export class Overview implements Stage {
   #hit(card: Card, node: Element): Hit {
     return {
       ...spotOf(node, card.frame?.page ?? ""),
+      locator: locatorOf(node),
       state: card.id,
       scale: this.#camera.pose.z,
       box: this.#onScreen(

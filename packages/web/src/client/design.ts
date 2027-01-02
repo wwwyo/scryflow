@@ -2,7 +2,7 @@ import { featuresOf, flow, type Source, spec } from "./flows.ts";
 import { PATH } from "./path.ts";
 import { realFetch } from "./page.ts";
 import { expect } from "./run.ts";
-import type { Comment, CommentChange, Design, Feature } from "./types.ts";
+import type { Attachment, Change, Comment, Design, Feature } from "./types.ts";
 
 declare global {
   interface Window {
@@ -104,7 +104,19 @@ export class Files {
     ).catch(() => null);
     return answer?.ok ? answer.text() : null;
   }
-  comment(change: CommentChange) {
+  comment(change: Change) {
     return this.#ask("comment", change);
+  }
+  /** 置けなければ null */
+  async attach(file: File): Promise<Attachment | null> {
+    const answer = await realFetch(
+      `${PATH}/attachment?${new URLSearchParams({ name: file.name })}`,
+      {
+        method: "POST",
+        headers: { "content-type": file.type || "application/octet-stream" },
+        body: file,
+      },
+    ).catch(() => null);
+    return answer?.ok ? answer.json() : null;
   }
 }

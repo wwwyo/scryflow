@@ -5,7 +5,7 @@ import type {
   OutgoingHttpHeaders,
   ServerResponse,
 } from "node:http";
-import { text } from "node:stream/consumers";
+import { buffer } from "node:stream/consumers";
 import type { Connect, Plugin } from "vite";
 import {
   scryflowServer,
@@ -47,12 +47,12 @@ async function reply(
         ? [[name, headers[name]] as [string, string]]
         : [],
     ),
-    ...(method === "POST" && { body: await text(req) }),
+    ...(method === "POST" && { body: await buffer(req) }),
   });
   const said = await answer(asked);
   res
     .writeHead(said.status, Object.fromEntries(said.headers))
-    .end(await said.text());
+    .end(Buffer.from(await said.arrayBuffer()));
 }
 
 /** 応答が HTML なら、全部届いてから script を足して返す */

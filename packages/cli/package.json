@@ -1,0 +1,9 @@
+{
+  "name": "scryflow-cli",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "bun test",
+    "check": "tsc"
+  }
+}
