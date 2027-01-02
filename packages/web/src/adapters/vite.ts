@@ -7,7 +7,7 @@ import type {
 } from "node:http";
 import { text } from "node:stream/consumers";
 import type { Connect, Plugin } from "vite";
-import { scryflowServer, inject, PATH } from "./server.ts";
+import { scryflowServer, inject, PATH } from "../server/server.ts";
 
 function serve(use: Connect.Server["use"], root: string) {
   const answer = scryflowServer(root);

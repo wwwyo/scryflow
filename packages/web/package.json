@@ -1,0 +1,50 @@
+{
+  "name": "scryflow",
+  "version": "0.0.1",
+  "description": "See your running app as user flows, then point and say what to change",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/wwwyo/scryflow.git"
+  },
+  "type": "module",
+  "files": [
+    "dist",
+    "skills",
+    "types"
+  ],
+  "exports": {
+    ".": {
+      "types": "./types/index.d.ts"
+    },
+    "./server": {
+      "types": "./types/server.d.ts",
+      "default": "./dist/server.js"
+    },
+    "./vite": {
+      "types": "./types/vite.d.ts",
+      "default": "./dist/vite.js"
+    }
+  },
+  "scripts": {
+    "build": "bun build.ts",
+    "dev": "bun build.ts && (bun --watch build.ts & vite ../../examples/web)",
+    "test": "bun build.ts && bun test",
+    "check": "tsc",
+    "prepack": "bun build.ts && cp -r ../../README.md ../../LICENSE ../../skills .",
+    "postpack": "rm -r README.md LICENSE skills"
+  },
+  "devDependencies": {
+    "@phosphor-icons/core": "2.1.1",
+    "@ui-sdk/core": "0.1.0-beta.26",
+    "@ui-sdk/web": "0.1.0-beta.26",
+    "dom-accessibility-api": "0.7.1",
+    "lit": "3.3.3",
+    "playwright-core": "1.66.1",
+    "rrweb-snapshot": "2.4.1",
+    "vite": "8.4.4"
+  },
+  "peerDependencies": {
+    "vite": "^8"
+  }
+}

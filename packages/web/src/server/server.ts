@@ -1,0 +1,126 @@
+// scryflow の script と、`*.flow.ts` をまとめた script を配り、コメントをファイルに残す。画面側の script は build.ts が隣に作る。
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { specsIn, stamp } from "../bundle/specs.ts";
+import { PATH } from "../client/path.ts";
+import type {
+  Comment,
+  CommentChange,
+  Design,
+  Place,
+  Spot,
+} from "../client/types.ts";
+
+export { PATH } from "../client/path.ts";
+export const inject = (html: string) =>
+  html.replace(
+    /<head[^>]*>/i,
+    (head) => `${head}<script src="${PATH}/script.js"></script>`,
+  );
+
+const read = <T>(file: string, none: T): T =>
+  existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : none;
+
+/** PATH の下への依頼に答える */
+export function scryflowServer(root: string) {
+  const specs = specsIn(root);
+  const kept = join(root, ".scryflow");
+  const noted = join(kept, "comments.json");
+
+  /** 1か所だけに付けていた頃の書き方も読む */
+  type Old = Omit<Comment, "places"> & Omit<Place, keyof Spot> & { spot: Spot };
+  const comments = () =>
+    read<(Comment | Old)[]>(noted, []).map((x): Comment => {
+      if ("places" in x) return x;
+      const { spot, state, html, ...rest } = x;
+      return { ...rest, places: [{ ...spot, state, html }] };
+    });
+  const put = (change: CommentChange) => {
+    const all = comments();
+    const old = all.find(({ id }) => id === change.id);
+    if (!existsSync(kept)) {
+      mkdirSync(kept);
+      writeFileSync(join(kept, ".gitignore"), "*\n");
+    }
+    const save = (next: Comment[]) =>
+      writeFileSync(noted, `${JSON.stringify(next, null, 2)}\n`);
+    if ("gone" in change) {
+      save(all.filter((x) => x !== old));
+      return;
+    }
+    const { reply, ...rest } = change;
+    const next = {
+      ...old,
+      ...rest,
+      ...(reply && {
+        done: false,
+        replies: [...(old?.replies ?? []), { by: "person", text: reply }],
+      }),
+    } as Comment;
+    save(old ? all.map((x) => (x === old ? next : x)) : [...all, next]);
+  };
+
+  return async (request: Request): Promise<Response> => {
+    const { pathname, hostname, searchParams } = new URL(request.url);
+    // 別のサイトのページから、手元のファイルを読み書きされないようにする
+    if (
+      !["localhost", "127.0.0.1", "[::1]"].includes(hostname) ||
+      !["same-origin", null].includes(request.headers.get("sec-fetch-site"))
+    )
+      return new Response("Only available on this machine", { status: 403 });
+    const asked = `${request.method} ${pathname.slice(PATH.length)}`;
+    const js =
+      asked === "GET /script.js"
+        ? readFileSync(new URL("./script.js", import.meta.url), "utf8")
+        : asked === "GET /specs.js"
+          ? specs().then((x) => x.code)
+          : null;
+    if (js)
+      return new Response(await js, {
+        headers: { "content-type": "text/javascript; charset=utf-8" },
+      });
+    if (asked === "GET /file") {
+      const { files } = await specs();
+      const path = files.find((x) => x === searchParams.get("path"));
+      return path
+        ? new Response(readFileSync(join(root, path), "utf8"), {
+            headers: {
+              "content-type": "text/plain; charset=utf-8",
+              "cache-control": "no-store",
+            },
+          })
+        : new Response("Not Found", { status: 404 });
+    }
+    if (
+      request.method === "POST" &&
+      request.headers.get("content-type") !== "application/json"
+    )
+      return new Response("Send JSON", { status: 415 });
+    if (asked === "POST /comment") {
+      const change: CommentChange | null = await request
+        .json()
+        .catch(() => null);
+      if (!change) return new Response("Send JSON", { status: 400 });
+      try {
+        put(change);
+      } catch (e) {
+        // 理由には手元の path が入るので、返事には入れない
+        console.error("[scryflow] Couldn’t save the comment.", e);
+        return new Response(
+          "Couldn’t save the comment. The dev server’s log says why.",
+          { status: 500 },
+        );
+      }
+    } else if (asked !== "GET /design")
+      return new Response("Not Found", { status: 404 });
+    const { code, files } = await specs();
+    return Response.json(
+      {
+        specs: stamp(code),
+        files,
+        comments: comments(),
+      } satisfies Design,
+      { headers: { "cache-control": "no-store" } },
+    );
+  };
+}

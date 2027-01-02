@@ -10,28 +10,36 @@ Core actions:
 - 画面や要件を指して、話してコメントする — 気付くたび
 - 直った所を、フローを流して確かめる — agent が直すたび
 
+## 構造
+
+bun の workspace。npm に出すのは `packages/web` の `scryflow` 1つ。
+
+- `packages/web/`: 使う人の project に入る物。`src/` は `client`（ページに入る script）、`bundle`（フローを探してまとめる）、`server`（Request に答える）、`adapters`（vite）
+- `examples/web/`: 見本のアプリ。テストもこれを開く
+- `skills/`・`design/`・`DESIGN.md`: 配る skill と、見た目の決まり
+
 ## セットアップ
 
-ツールは mise で管理している。
+ツールは mise で管理している。command は root で打つ。
 
 ```bash
 mise install
 bun install
-bun run dev      # example を http://localhost:5173 で開く
-bun run test     # build してから、単体と、Chrome で example を触るテスト
-bun run check    # 型検査。dist の型は types/ に手で書く
+bun run dev      # examples/web を http://localhost:5173 で開く
+bun run test     # build してから、単体と、Chrome で examples/web を触るテスト
+bun run check    # 型検査。dist の型は packages/web/types/ に手で書く
 bun fmt
 bun lint
 bun run lint:md
 ```
 
 - 素の `bun test` は build しない。ブラウザのテストは手元の Chrome を使い、別の場所なら `CHROME_PATH` で渡す
-- `dist/` は commit しない。`bun pm pack` が build して、配る tgz を作る
+- `dist/` は commit しない。`packages/web` で `bun pm pack` を打つと、build し、root の README・LICENSE・skills を写して、配る tgz を作る
 
 ## 決まり
 
 - 入れたアプリの本番に何も残さない。plugin は dev と preview の server の hook だけを持つ
-- 画面側の依存は `dist/script.js` にまとめ、入れる側の依存は `vite` だけに保つ。足したら `build.ts` の `bundled` にも足す
+- 画面側の依存は `dist/script.js` にまとめ、入れる側の依存は `vite` だけに保つ。足したら `packages/web/build.ts` の `bundled` にも足す
 - 画面の部品は UI SDK、icon は Phosphor の bold を使う。UI は shadow root に閉じ、アプリの見た目を変えない
 - ツールの文字は英語、要件・フロー・画面の名前は書いた人の言葉のまま出す
 - 写した画面と通信の返事は、そのブラウザにだけ置く。書き込みの通信は、本人が ▶ を押した時だけ送る
@@ -46,7 +54,7 @@ bun run lint:md
 ## 公開
 
 - README は英語が正本。`docs/README.ja.md` も同じ変更で直す
-- `package.json` の `version` を上げて main に入れ、`v<version>` の tag を push すると、`release.yml` が tgz を npm に stage し、同じ tgz を付けた Release を下書きで作る
+- `packages/web/package.json` の `version` を上げて main に入れ、`v<version>` の tag を push すると、`release.yml` が tgz を npm に stage し、同じ tgz を付けた Release を下書きで作る
 - stage には npm の trusted publisher に `release.yml` の登録が要る。owner が npmjs.com でし、登録から 2 日以内に tag を push する
 - 公開は owner の返事をもらってから。npm は owner が npmjs.com の Staged Packages で承認し、Release は `gh release edit v<version> --draft=false` でする
 

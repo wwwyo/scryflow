@@ -6,16 +6,29 @@
       "name": "scryflow",
       "devDependencies": {
         "@eslint/markdown": "9.1.0",
-        "@phosphor-icons/core": "2.1.1",
         "@types/bun": "1.5.0",
+        "eslint": "10.17.0",
+        "typescript": "7.1.2",
+      },
+    },
+    "examples/web": {
+      "name": "scryflow-example-web",
+      "devDependencies": {
+        "scryflow": "workspace:*",
+        "vite": "8.4.4",
+      },
+    },
+    "packages/web": {
+      "name": "scryflow",
+      "version": "0.0.1",
+      "devDependencies": {
+        "@phosphor-icons/core": "2.1.1",
         "@ui-sdk/core": "0.1.0-beta.26",
         "@ui-sdk/web": "0.1.0-beta.26",
         "dom-accessibility-api": "0.7.1",
-        "eslint": "10.17.0",
         "lit": "3.3.3",
         "playwright-core": "1.66.1",
         "rrweb-snapshot": "2.4.1",
-        "typescript": "7.1.2",
         "vite": "8.4.4",
       },
       "peerDependencies": {
@@ -433,6 +446,10 @@
     "rolldown": ["rolldown@1.5.1", "", { "dependencies": { "@oxc-project/types": "=0.163.0", "@rolldown/pluginutils": "^1.0.0" }, "optionalDependencies": { "@rolldown/binding-android-arm-eabi": "1.5.1", "@rolldown/binding-android-arm64": "1.5.1", "@rolldown/binding-darwin-arm64": "1.5.1", "@rolldown/binding-darwin-x64": "1.5.1", "@rolldown/binding-freebsd-x64": "1.5.1", "@rolldown/binding-linux-arm-gnueabihf": "1.5.1", "@rolldown/binding-linux-arm64-gnu": "1.5.1", "@rolldown/binding-linux-arm64-musl": "1.5.1", "@rolldown/binding-linux-ppc64-gnu": "1.5.1", "@rolldown/binding-linux-s390x-gnu": "1.5.1", "@rolldown/binding-linux-x64-gnu": "1.5.1", "@rolldown/binding-linux-x64-musl": "1.5.1", "@rolldown/binding-openharmony-arm64": "1.5.1", "@rolldown/binding-wasm32-wasi": "1.5.1", "@rolldown/binding-win32-arm64-msvc": "1.5.1", "@rolldown/binding-win32-x64-msvc": "1.5.1" }, "bin": { "rolldown": "./bin/cli.mjs" } }, "sha512-KWyt0TfYKmhdnGQk1+fXT2KWrH6bwdBL3hbUk4or2hA5NO3pVaKSY4905CwzntZi1pXIp9tcKNazviqlm0JAwQ=="],
 
     "rrweb-snapshot": ["rrweb-snapshot@2.4.1", "", { "dependencies": { "postcss": "^8.5.32" } }, "sha512-n52nosGIFg/MTlo/6OddXG0roHoy+Hly4xPN90nG+I4RnMT3Um673YmuKyOru/RokZuNYGO/URz5SSKCetEqbA=="],
+
+    "scryflow": ["scryflow@workspace:packages/web"],
+
+    "scryflow-example-web": ["scryflow-example-web@workspace:examples/web"],
 
     "shebang-command": ["shebang-command@2.0.0", "", { "dependencies": { "shebang-regex": "^3.0.0" } }, "sha512-kHxr2zZpYtdmrN1qDjrrX/Z1rR1kG8Dx+gkpK1G4eXmvXswmcE1hTWBWYUzlraYw1/yZp6YuDY77YtvbN0dmDA=="],
 

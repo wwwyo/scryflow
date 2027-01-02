@@ -1,8 +1,8 @@
 import type { snapshot } from "rrweb-snapshot";
-import type { Check, Fixtures } from "../types/index.d.ts";
+import type { Check, Fixtures } from "../../types/index.d.ts";
 import type { Grid } from "./grid.ts";
 
-export type { Fixtures } from "../types/index.d.ts";
+export type { Fixtures } from "../../types/index.d.ts";
 
 export type Html = NonNullable<ReturnType<typeof snapshot>>;
 

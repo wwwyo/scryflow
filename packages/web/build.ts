@@ -1,7 +1,7 @@
 // 配る物を dist に作る。画面側は依存ごと1つの script にまとめるので、入れる側に増える依存は vite だけになる。
 import { rm } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
-import { script } from "./server.ts";
+import { script } from "./src/bundle/script.ts";
 
 const path = (name: string) => fileURLToPath(new URL(name, import.meta.url));
 
@@ -21,11 +21,12 @@ const bundled = [
   "rrweb-snapshot",
 ];
 
-const screen = await script(path("src/main.ts"), true);
+const screen = await script(path("src/client/main.ts"), true);
 await rm(path("dist"), { recursive: true, force: true });
 const { success, logs } = await Bun.build({
-  entrypoints: [path("server.ts"), path("vite.ts")],
+  entrypoints: [path("src/server/server.ts"), path("src/adapters/vite.ts")],
   outdir: path("dist"),
+  naming: { entry: "[name].[ext]" },
   target: "node",
   packages: "external",
   splitting: true,

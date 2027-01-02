@@ -8,7 +8,7 @@ import { chromium, type Browser, type Page } from "playwright-core";
 import { scryflow } from "scryflow/vite";
 import { createServer, type ViteDevServer } from "vite";
 
-const repo = join(import.meta.dir, "..");
+const example = join(import.meta.dir, "../../../examples/web");
 let [root, server, browser, page] = [] as unknown as [
   string,
   ViteDevServer,
@@ -18,11 +18,11 @@ let [root, server, browser, page] = [] as unknown as [
 
 beforeAll(async () => {
   root = await mkdtemp(join(tmpdir(), "scryflow-"));
-  await cp(join(repo, "example"), root, {
+  await cp(example, root, {
     recursive: true,
-    filter: (from) => !from.includes(".scryflow"),
+    filter: (from) => !/\.scryflow|node_modules/.test(from),
   });
-  await symlink(join(repo, "node_modules"), join(root, "node_modules"));
+  await symlink(join(example, "node_modules"), join(root, "node_modules"));
   server = await createServer({
     root,
     configFile: false,

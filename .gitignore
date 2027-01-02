@@ -2,6 +2,10 @@ node_modules/
 dist/
 .scryflow/
 *.tgz
+# pack の間だけ root から写す物
+/packages/web/README.md
+/packages/web/LICENSE
+/packages/web/skills/
 .DS_Store
 .env
 .env.local

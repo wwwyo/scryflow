@@ -25,7 +25,7 @@ import { defineConfig } from "vite";
 export default defineConfig({ plugins: [scryflow()] });
 ```
 
-`vite` を起動して、画面の下の Overview を押す。書き方の見本は [example](../example)。
+`vite` を起動して、画面の下の Overview を押す。書き方の見本は [examples/web](../examples/web)。
 
 ## 使い方
 
@@ -78,7 +78,7 @@ export const shopping = sf.spec(text, { flows: [add, refuse] });
 - 仕様と note は画面の周りの、付けた要素の近くに出る。要件の紙と長い note は、押すと全画面で読める
 - 機能は `sf.spec(text, { flows })`。`text` は Markdown でも文でもよく、1つのファイルに何個も書ける
 - `from` には、別の flow のどの step の後から始まるかを書く。無い step の名前は型で止まる
-- 名前と引数は [e2e](https://e2e.com) の `@e2e-dev/web` にそろえてある。使える物は [types/index.d.ts](../types/index.d.ts)
+- 名前と引数は [e2e](https://e2e.com) の `@e2e-dev/web` にそろえてある。使える物は [types/index.d.ts](../packages/web/types/index.d.ts)
 - 保存領域は空の仮の物で、本人の物は変えない。cookie と API は本物なので、書き込みの通信は、▶ を押した時だけ送る
 - 写した画面と `fetch` の返事は、そのブラウザの IndexedDB にだけ置く
 - CI で流す口はまだ無い。サーバーで描く画面のデータ、XHR・WebSocket・SSE、時刻と乱数は、画面を開き直した時に再現しない
