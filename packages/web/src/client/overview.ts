@@ -1,13 +1,14 @@
-import { html, nothing, render } from "lit";
 import type { Board, Row, Tag, Tile } from "./board.ts";
 import { Camera } from "./camera.ts";
 import { el, find, hitIn, sleep, spotOf, textOf, within } from "./dom.ts";
 import { show } from "./snapshot.ts";
-import type { Hit, Stage } from "./pointing.ts";
+import type { Hit, Stage } from "./pointing.tsx";
 import type { Paper } from "./flows.ts";
 import { locatorOf } from "./locate.ts";
 import { noteOf, sheetOf } from "./spec.ts";
-import { button, inBar, tool } from "./ui.ts";
+import { seat } from "./react.tsx";
+import { Zoom } from "./tools.tsx";
+import { button } from "./ui.ts";
 import type { Frame, Spot } from "./types.ts";
 
 interface Card extends Tile {
@@ -101,12 +102,7 @@ export class Overview implements Stage {
     });
   }
   #tools() {
-    render(
-      html`<ui-toolbar class="corner bottom float" aria-label="Zoom">
-        ${inBar(tool("less", "Zoom out", () => this.zoom(1 / 1.25), { key: "−" }))}${inBar(tool("more", "Zoom in", () => this.zoom(1.25), { key: "+" }))}</ui-toolbar
-      >`,
-      this.corner,
-    );
+    seat(this.corner, Zoom).draw({ zoom: (by) => this.zoom(by) });
   }
   get #wide() {
     return this.root.clientWidth > 760;
@@ -172,10 +168,14 @@ export class Overview implements Stage {
       line.head.textContent = tiles.length ? row.title : "";
       const open = (page: Paper, node: Element) =>
         void this.#spread(page, node);
-      render(
-        html`${row.spec ? sheetOf(row.spec, open) : nothing}${row.notes.map((note) => noteOf({ note, at: row.title }, { open }))}`,
-        line.stack,
-      );
+      const written = JSON.stringify([row.spec, row.notes, row.title]);
+      if (line.stack.dataset.written !== written) {
+        line.stack.dataset.written = written;
+        line.stack.replaceChildren(
+          ...(row.spec ? [sheetOf(row.spec, open)] : []),
+          ...row.notes.map((note) => noteOf({ note, at: row.title }, { open })),
+        );
+      }
       if (!kept) this.#world.append(line.head, line.stack);
       return line;
     });
@@ -508,9 +508,10 @@ export class Overview implements Stage {
         else act.bare();
       }),
     );
-    const seats = notes.map(() => el("div"));
-    card.tags = notes.map((tag, i) => {
-      render(
+    const seats = notes.map((tag) =>
+      el(
+        "div",
+        {},
         noteOf(
           { note: tag, at: label },
           {
@@ -523,15 +524,14 @@ export class Overview implements Stage {
               ),
           },
         ),
-        seats[i] as HTMLElement,
-      );
-      return {
-        tag,
-        root: seats[i] as HTMLElement,
-        side: "foot",
-        top: 0,
-      };
-    });
+      ),
+    );
+    card.tags = notes.map((tag, i) => ({
+      tag,
+      root: seats[i] as HTMLElement,
+      side: "foot",
+      top: 0,
+    }));
     if (notes.length) root.append(el("div", { className: "foot" }, ...seats));
     if (wrong) root.append(el("p", { className: "why tag" }, wrong));
   }
