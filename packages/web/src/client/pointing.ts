@@ -370,8 +370,12 @@ export class Pointing {
             elements: this.#pointed,
             env: {
               url: location.origin,
-              size: marks.get("size") ?? undefined,
-              theme: marks.get("theme") ?? undefined,
+              size: marks.get("size") ?? `${innerWidth}x${innerHeight}`,
+              theme:
+                marks.get("theme") ??
+                (matchMedia("(prefers-color-scheme: dark)").matches
+                  ? "dark"
+                  : "light"),
             },
           },
         })) ?? "";

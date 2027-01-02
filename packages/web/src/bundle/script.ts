@@ -9,6 +9,7 @@ export async function script(
     configFile: false,
     logLevel: "silent",
     plugins,
+    define: { "process.env.NODE_ENV": JSON.stringify("production") },
     build: {
       write: false,
       minify,

@@ -47,8 +47,10 @@ import {
 } from "./store.ts";
 import { wear } from "./theme.ts";
 import { sheet, tree, type Sheet } from "./tree.ts";
-import { inBar, scroll, tool } from "./ui.ts";
+import { tools } from "./tools.tsx";
+import { scroll, tool } from "./ui.ts";
 import css from "./style.css?inline";
+import parts from "@scryflow/ui/shadow.css?inline";
 import type { Comment, Feature, Flow, Frame, Mode, Verdict } from "./types.ts";
 
 export function begin() {
@@ -477,7 +479,17 @@ export function begin() {
       else overview.whole();
     },
   });
-  shadow.append(el("style", {}, css), shell, pointing.root);
+  shadow.append(
+    el(
+      "style",
+      {},
+      `@layer properties, ui-sdk, theme, base, legacy, components, utilities;\n${parts}\n@layer legacy {\n${css}\n}`,
+    ),
+    shell,
+    pointing.root,
+  );
+  const bar = el("div", { className: "modes" });
+  const drawTools = tools(bar, shadow);
 
   function chosen() {
     const all = shown(files.features, mode());
@@ -680,6 +692,16 @@ export function begin() {
   }
   function render() {
     host.style.colorScheme = marks.get("theme") ?? "";
+    drawTools({
+      theme: marks.get("theme"),
+      commenting: pointing.on,
+      overview: Boolean(overview),
+      comment: () => pointing.turn(!pointing.on),
+      look: () => {
+        if (overview) close();
+        else void look();
+      },
+    });
     const board = opened();
     host.toggleAttribute("data-reading", Boolean(reading));
     host.style.setProperty("--wide", `${sideWidth()}px`);
@@ -757,20 +779,7 @@ export function begin() {
             reset,
           )}
         </div>
-        <ui-toolbar class="modes float" aria-label="Tools">
-          ${inBar(tool("comment", "Comment", () => pointing.turn(!pointing.on), { key: "⌥C", pressed: pointing.on, named: true }))}
-          ${inBar(
-            tool(
-              overview ? "cursor" : "board",
-              overview ? "Back to app" : "Overview",
-              () => {
-                if (overview) close();
-                else void look();
-              },
-              { key: "⌥V", named: true },
-            ),
-          )}
-        </ui-toolbar>
+        ${bar}
         <ui-toast-region .toaster=${toaster} side="top" align="center"
           ><template
             ><ui-toast class="toast float"

@@ -3,6 +3,7 @@ import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
 import { Refusal } from "./fail.ts";
+import type { Box } from "./kit.ts";
 
 const ON_MAC = [
   "Google Chrome",
@@ -44,6 +45,8 @@ function chromePath(): string {
 
 export interface Tab {
   evaluate<T>(expression: string): Promise<T>;
+  fit(box: Box): Promise<void>;
+  shoot(box: Box): Promise<Buffer>;
   close(): Promise<void>;
 }
 
@@ -154,6 +157,26 @@ export async function openTab(url: string): Promise<Tab> {
           exceptionDetails.exception?.description ?? ""
         ).split("\n");
         throw new Refusal(why.replace(/^Error: /, ""));
+      },
+      fit: async ({ x, y, width, height }) => {
+        await send(
+          "Emulation.setDeviceMetricsOverride",
+          {
+            width: Math.ceil(x + width),
+            height: Math.ceil(y + height),
+            deviceScaleFactor: 1,
+            mobile: false,
+          },
+          sessionId,
+        );
+      },
+      shoot: async (clip) => {
+        const { data } = await send<{ data: string }>(
+          "Page.captureScreenshot",
+          { format: "png", clip: { ...clip, scale: 1 } },
+          sessionId,
+        );
+        return Buffer.from(data, "base64");
       },
       close: async () => {
         socket.close();

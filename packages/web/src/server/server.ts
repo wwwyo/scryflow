@@ -78,7 +78,7 @@ export function scryflowServer(
       return new Response("Only available on this machine", { status: 403 });
     if (asked === "GET /cli")
       return new Response(
-        `<!doctype html><meta charset="utf-8"><title>scryflow</title><script src="${PATH}/script.js"></script>`,
+        `<!doctype html><meta charset="utf-8"><title>scryflow</title><style>body{margin:0}iframe{display:block;border:0}</style><script src="${PATH}/script.js"></script>`,
         { headers: { "content-type": "text/html; charset=utf-8" } },
       );
     const js =

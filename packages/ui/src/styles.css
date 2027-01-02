@@ -1,0 +1,66 @@
+/* 部品の見た目。ガラスの面は Liqui Design（https://liqui.design）の kernel、部品の動きは UI SDK（https://ui-sdk.dev） */
+@layer ui-sdk;
+@import "tailwindcss";
+@import "@liqui-design/glass/styles.css";
+@source "./";
+
+/* kernel は token を :root に書く。shadow root の中でも届くよう、:host にも書く */
+@layer base {
+  :root,
+  :host {
+    --lq-corner-k: var(--lq-radius-scale, 1);
+    --lq-text: rgba(0, 0, 0, 0.85);
+    --lq-text-dim: rgba(0, 0, 0, 0.5);
+    --lq-tint: rgba(255, 255, 255, 0.48);
+    --lq-tint-deep: rgba(255, 255, 255, 0.14);
+    --lq-rim-hi: rgba(255, 255, 255, 0.85);
+    --lq-rim-lo: rgba(255, 255, 255, 0.28);
+    --lq-shadow:
+      0 24px 60px rgba(10, 15, 40, 0.35), 0 4px 14px rgba(10, 15, 40, 0.18);
+    --lq-highlight: rgba(255, 255, 255, 0.5);
+    --lq-control: rgba(255, 255, 255, 0.72);
+    --lq-control-rim: rgba(28, 28, 40, 0.16);
+    --lq-accent: #0088ff;
+    --lq-danger: #ff383c;
+    --lq-danger-text: #e0262b;
+    --lq-scrim: rgba(12, 14, 28, 0.32);
+  }
+  @supports (corner-shape: squircle) {
+    :root,
+    :host {
+      --lq-corner-k: calc(1.4 * var(--lq-radius-scale, 1));
+    }
+  }
+  [data-theme="dark"],
+  .dark {
+    --lq-text: rgba(255, 255, 255, 0.85);
+    --lq-text-dim: rgba(255, 255, 255, 0.55);
+    --lq-tint: rgba(30, 32, 46, 0.62);
+    --lq-tint-deep: rgba(18, 20, 32, 0.4);
+    --lq-rim-hi: rgba(255, 255, 255, 0.5);
+    --lq-rim-lo: rgba(255, 255, 255, 0.12);
+    --lq-shadow:
+      0 24px 60px rgba(0, 0, 5, 0.55), 0 4px 14px rgba(0, 0, 5, 0.35);
+    --lq-highlight: rgba(255, 255, 255, 0.18);
+    --lq-control: rgba(126, 128, 146, 0.3);
+    --lq-control-rim: rgba(255, 255, 255, 0.22);
+    --lq-accent: #0091ff;
+    --lq-danger: #ff4245;
+    --lq-danger-text: #ff6467;
+    --lq-scrim: rgba(0, 0, 6, 0.48);
+  }
+}
+
+/* 透けを減らす設定の人には、奥を混ぜない面にする */
+@media (prefers-reduced-transparency: reduce) {
+  :root,
+  :host {
+    --lq-tint: rgb(255, 255, 255);
+    --lq-tint-deep: rgb(255, 255, 255);
+  }
+  [data-theme="dark"],
+  .dark {
+    --lq-tint: rgb(30, 32, 46);
+    --lq-tint-deep: rgb(30, 32, 46);
+  }
+}

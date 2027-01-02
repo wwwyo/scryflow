@@ -12,7 +12,8 @@
     "paths": {
       "void/routes": ["./.void/routes.d.ts"]
     },
-    "noEmit": true
+    "noEmit": true,
+    "allowImportingTsExtensions": true
   },
   "include": [
     "src",
