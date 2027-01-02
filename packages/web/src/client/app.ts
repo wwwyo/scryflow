@@ -504,7 +504,7 @@ export function begin() {
     el(
       "style",
       {},
-      `@layer ui-sdk, theme, base, legacy, components, utilities;\n${parts}\n@layer legacy {\n${css}\n}`,
+      `@layer properties, ui-sdk, theme, base, legacy, components, utilities;\n${parts}\n@layer legacy {\n${css}\n}`,
     ),
     shell,
     pointing.root,
