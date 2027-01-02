@@ -277,6 +277,12 @@ test("include を渡すと、その glob に合うファイルだけをフロー
 // 試作の間だけ置く。ガラスの面がどう見えるかを、CI の log から絵に戻して確かめる
 test("下の道具がガラスの面で出る", async () => {
   const tab = await browser.newPage({ ...VIEW, deviceScaleFactor: 2 });
+  tab.on("pageerror", (e) =>
+    console.log(`PAGEERROR ${e.message} ${e.stack?.slice(0, 900)}`),
+  );
+  tab.on("console", (m) => {
+    if (m.type() === "error") console.log(`CONSOLE ${m.text().slice(0, 600)}`);
+  });
   /** log の1行は長さに限りがあるので、絵を分けて出す */
   const shot = async (
     name: string,
@@ -300,6 +306,19 @@ test("下の道具がガラスの面で出る", async () => {
       document.body.append(back);
     });
     const bar = tab.getByRole("toolbar", { name: "Tools" });
+    await tab.waitForTimeout(1500);
+    console.log(
+      `DOM ${await tab.evaluate(() => {
+        const shadow = document.querySelector("scryflow-tool")?.shadowRoot;
+        const at = shadow?.querySelector(".modes");
+        const box = at?.firstElementChild?.getBoundingClientRect();
+        return JSON.stringify({
+          host: Boolean(shadow),
+          modes: at?.outerHTML.slice(0, 1500),
+          box: box && [box.x, box.y, box.width, box.height],
+        });
+      })}`,
+    );
     await bar.waitFor();
     await tab.waitForTimeout(600);
     const box = await bar.boundingBox();
