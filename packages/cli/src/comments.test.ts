@@ -3,12 +3,12 @@ import { changeOf, fold, type Change, type Reply } from "./comments.ts";
 
 const put = (id: string): Change => ({
   kind: "put",
-  comment: { id, createdAt: "2027-01-02T00:00:00.000Z", text: id, places: [] },
+  comment: { id, createdAt: "2027-01-02T00:00:00.000Z", body: id, places: [] },
 });
 const reply = (id: string, by: Reply["by"], own = `${id}-${by}`): Change => ({
   kind: "reply",
   id,
-  reply: { id: own, by, text: by, createdAt: "2027-01-02T00:00:00.000Z" },
+  reply: { id: own, by, body: by, createdAt: "2027-01-02T00:00:00.000Z" },
 });
 const resolve = (id: string, resolved = true): Change => ({
   kind: "resolve",
@@ -47,15 +47,15 @@ test("形の違う物は Change として読まない", () => {
   for (const wrong of [
     null,
     [],
-    { kind: "put", comment: { id: "a", text: "no date", places: [] } },
+    { kind: "put", comment: { id: "a", body: "no date", places: [] } },
     {
       kind: "put",
-      comment: { id: "a", createdAt: "x", text: "x", places: [{}] },
+      comment: { id: "a", createdAt: "x", body: "x", places: [{}] },
     },
     {
       kind: "reply",
       id: "a",
-      reply: { id: "r", by: "robot", text: "x", createdAt: "x" },
+      reply: { id: "r", by: "robot", body: "x", createdAt: "x" },
     },
     { kind: "resolve", id: "a" },
     { kind: "edit", id: "a" },

@@ -58,7 +58,7 @@ function pick(all: Comment[], given: string): Comment {
 
 const indented = (text: string) => text.replace(/^/gm, "  ");
 function shown(comment: Comment): string {
-  const { id, text, file, look, env, places, replies, ref } = told(comment);
+  const { id, body, file, look, env, places, replies, ref } = told(comment);
   const where = [
     file,
     [look?.size, look?.theme].filter(Boolean).join(", "),
@@ -68,11 +68,11 @@ function shown(comment: Comment): string {
   return [
     `${id.slice(0, 8)}  ${ref ?? "(not on a flow)"}`,
     ...(where.length ? [`          ${where.join("  ")}`] : []),
-    indented(text),
+    indented(body),
     ...places.map(({ page, label, html }) =>
       indented(`↳ ${page}  ${label || html.split("\n")[0]}`),
     ),
-    ...replies.map(({ by, text: said }) => indented(`${by}: ${said}`)),
+    ...replies.map(({ by, body: said }) => indented(`${by}: ${said}`)),
   ].join("\n");
 }
 
@@ -82,14 +82,14 @@ async function comments() {
   const [action, ...args] = rest;
   if (action === "reply") {
     const [given, ...words] = args;
-    const text = words.join(" ").trim();
-    if (!given || !text)
+    const body = words.join(" ").trim();
+    if (!given || !body)
       throw new Misuse('Missing id or text: comments reply <id> "<text>"');
     const { id } = pick(all, given);
     const reply: Reply = {
       id: randomUUID(),
       by: "agent",
-      text,
+      body,
       createdAt: new Date().toISOString(),
     };
     await store.apply({ kind: "reply", id, reply });

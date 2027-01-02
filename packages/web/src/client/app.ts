@@ -742,7 +742,7 @@ export function begin() {
                             >
                               <i>${i + 1}</i
                               ><span
-                                >${note.text}${note.replies.length ? html`<small>${note.replies.at(-1)?.text}</small>` : nothing}</span
+                                >${note.body}${note.replies.length ? html`<small>${note.replies.at(-1)?.body}</small>` : nothing}</span
                               >
                             </button></ui-button
                           >

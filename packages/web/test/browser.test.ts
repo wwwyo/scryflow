@@ -69,10 +69,10 @@ const cli = async (...args: string[]) => {
 };
 /** 残したコメント */
 const comment = async (text: string) => {
-  const all: { id: string; text: string }[] = JSON.parse(
+  const all: { id: string; body: string }[] = JSON.parse(
     await cli("comments", "--json"),
   );
-  return all.find((x) => x.text === text);
+  return all.find((x) => x.body === text);
 };
 
 test("spec のフローを全部並べ、仕様と note を画面の周りと左の欄に出す", async () => {
@@ -143,7 +143,7 @@ test("フローを流し、テストケースにコメントを書ける", async
   const note = await comment("売り場の順にして");
   expect(existsSync(join(root, ".scryflow"))).toBe(false);
   expect(note).toMatchObject({
-    text: "売り場の順にして",
+    body: "売り場の順にして",
     file: "specs/shopping.flow.ts",
     ref: "買い忘れを無くす/残りだけを見る",
     env: { url: new URL(page.url()).origin },

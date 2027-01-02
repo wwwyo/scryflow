@@ -242,7 +242,7 @@ export class Pointing {
         pin.style.translate = `${Math.min(innerWidth - 24, box.right - 10)}px ${Math.max(2, box.top - 10)}px`;
         if (pin.textContent !== String(no)) pin.textContent = String(no);
         pin.classList.toggle("done", note.resolved);
-        pin.ariaLabel = `Comment ${no}: ${note.text}`;
+        pin.ariaLabel = `Comment ${no}: ${note.body}`;
       },
     );
   }
@@ -345,7 +345,7 @@ export class Pointing {
           comment: {
             id: crypto.randomUUID(),
             createdAt: new Date().toISOString(),
-            text,
+            body: text,
             places: this.#places,
             ...this.#hooks.screen(this.#places[0]),
             look: {
@@ -440,15 +440,15 @@ export class Pointing {
             reply: {
               id: crypto.randomUUID(),
               by: "person",
-              text: reply,
+              body: reply,
               createdAt: new Date().toISOString(),
             },
           });
       },
       () =>
         html` <small>${names(note.places)}</small>
-          <p>${note.text}</p>
-          ${note.replies.map(({ by, text }) => html`<p><small>${by === "agent" ? "Agent" : "You"}</small>${text}</p>`)}
+          <p>${note.body}</p>
+          ${note.replies.map(({ by, body }) => html`<p><small>${by === "agent" ? "Agent" : "You"}</small>${body}</p>`)}
           <ui-textarea auto-resize>
             <textarea
               aria-label="Reply"

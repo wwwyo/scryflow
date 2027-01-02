@@ -40,7 +40,7 @@ async function write(root: string, id: string, text: string) {
         comment: {
           id,
           createdAt: new Date().toISOString(),
-          text,
+          body: text,
           places: [],
           screen: ["買い忘れを無くす", "思い出した物を足す", "一覧 / 足した物"],
           file: "specs/shopping.flow.ts",
@@ -68,7 +68,7 @@ test("頁で書いたコメントを一覧に出し、返信と解決ができ�
 
   const [first] = await listed(root);
   expect(first).toMatchObject({
-    text: "数も出して",
+    body: "数も出して",
     ref: "買い忘れを無くす/思い出した物を足す/一覧 %2F 足した物",
     look: { size: "phone" },
     resolved: false,
@@ -85,11 +85,11 @@ test("頁で書いたコメントを一覧に出し、返信と解決ができ�
     (await cli(root, "comments", "reply", "3f2a", "出しました")).code,
   ).toBe(0);
   expect((await listed(root))[0]?.replies).toMatchObject([
-    { by: "agent", text: "出しました" },
+    { by: "agent", body: "出しました" },
   ]);
 
   expect((await cli(root, "comments", "resolve", "3f2a")).code).toBe(0);
-  expect((await listed(root)).map(({ text }) => text)).toEqual(["色を変えて"]);
+  expect((await listed(root)).map(({ body }) => body)).toEqual(["色を変えて"]);
   const { comments }: { comments: Comment[] } = await (
     await scryflowServer(root)(new Request(`http://localhost${PATH}/design`))
   ).json();
@@ -113,7 +113,7 @@ test("同時に返信しても、1つも失わない", async () => {
     said.map((text) => cli(root, "comments", "reply", "3f2a", text)),
   );
   const [{ replies = [] } = {}] = await listed(root);
-  expect(replies.map(({ text }) => text).sort()).toEqual(said.sort());
+  expect(replies.map(({ body }) => body).sort()).toEqual(said.sort());
 });
 
 test("project の中に置いていた頃のコメントを、1回だけ取り込んで消す", async () => {
@@ -159,13 +159,13 @@ test("同じ repo の worktree は同じコメントを見て、書いた branch
   await write(root, "3f2a91c0-0000-4000-8000-000000000001", "main で書いた");
   await write(other, "4a000000-0000-4000-8000-000000000002", "fix で書いた");
   const seen = await listed(other);
-  expect(seen.map(({ text, env }) => [text, env?.branch])).toEqual([
+  expect(seen.map(({ body, env }) => [body, env?.branch])).toEqual([
     ["fix で書いた", "fix"],
     ["main で書いた", "main"],
   ]);
   expect(seen[0]?.env?.commit).toMatch(/^[0-9a-f]{7,}$/);
   expect(
-    (await listed(other, "--branch", "main")).map(({ text }) => text),
+    (await listed(other, "--branch", "main")).map(({ body }) => body),
   ).toEqual(["main で書いた"]);
   expect((await listed(root)).length).toBe(2);
 });
