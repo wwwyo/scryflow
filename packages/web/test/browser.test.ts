@@ -391,8 +391,14 @@ test("下の道具がガラスの面で出る", async () => {
       });
     await expect.poll(async () => (await glass()).filter, SLOW).toBe(true);
 
-    await tab.getByRole("button", { name: "Overview", exact: true }).hover();
+    const look = tab.getByRole("button", { name: "Overview", exact: true });
+    await look.hover();
     await tab.getByText("⌥V").waitFor();
+
+    await tab.getByRole("button", { name: "Comment", exact: true }).focus();
+    await tab.keyboard.press("ArrowRight");
+    const ring = () => look.evaluate((x) => getComputedStyle(x).boxShadow);
+    await expect.poll(ring, SLOW).toContain("inset");
 
     const { text } = await glass();
     await tab.emulateMedia({ colorScheme: "dark" });
