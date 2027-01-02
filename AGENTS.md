@@ -17,7 +17,7 @@ bun の workspace。npm に出すのは `packages/web` の `scryflow` 1つ。
 - `packages/web/`: 使う人の project に入る物。`src/` は `client`（ページに入る script）、`bundle`（フローを探してまとめる）、`server`（Request に答える）、`adapters`（vite）
 - `apps/web/`: scryflow が deploy して動かす HP と画面。[Void](https://void.cloud) の app で、決まりは `apps/web/AGENTS.md`。logo は `apps/web/public/`
 - `examples/web/`: 見本のアプリ。テストもこれを開く
-- `examples/quest/`: Meta Quest 用の見本（レシピガイド）。IWSDK の app で、workspace の外。`npm install` して動かす
+- `examples/quest/`: Meta Quest 用の見本（レシピガイド）。IWSDK の app で、workspace の外。中で `bun install` して動かす
 - `skills/`・`DESIGN.md`: 配る skill と、見た目の決まり
 
 ## セットアップ
