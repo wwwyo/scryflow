@@ -1,1 +1,1 @@
-export const PATH = "/__scryflow";
+export { PATH } from "../../../cli/src/path.ts";
