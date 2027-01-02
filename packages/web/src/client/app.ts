@@ -32,7 +32,7 @@ import { namesOf, refOf } from "../../../cli/src/ref.ts";
 import { Overview } from "./overview.ts";
 import { Page, shortcut } from "./page.ts";
 import { Panel, Side } from "./panel.tsx";
-import { Pointing, type Hit, type Stage } from "./pointing.ts";
+import { Pointing, type Hit, type Stage } from "./pointing.tsx";
 import { run } from "./run.ts";
 import { SIZES } from "./settings.ts";
 import { scrolled, show } from "./snapshot.ts";

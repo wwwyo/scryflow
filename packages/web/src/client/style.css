@@ -113,12 +113,6 @@ iframe {
     0 0 0 1px var(--line),
     0 8px 24px light-dark(rgb(0 0 0 / 0.08), transparent);
 }
-/* 読む物を載せる面は、奥の字が混ざらない濃さにする */
-.note-card.float {
-  background: var(--thick);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
-}
 @media (prefers-reduced-transparency: reduce) {
   .float.float {
     background: var(--paper);
@@ -992,18 +986,6 @@ button.mark > :last-child {
     Menlo,
     monospace;
 }
-textarea {
-  padding: 8px 12px;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  background: light-dark(#fff, #1a1a1a);
-  resize: none;
-  overscroll-behavior: contain;
-}
-textarea:focus-visible {
-  outline: none;
-  border-color: var(--ink);
-}
 .comment {
   display: flex;
   gap: 8px;
@@ -1151,25 +1133,6 @@ textarea:focus-visible {
 .pin.done {
   background: var(--quiet);
 }
-.note-card {
-  width: 288px;
-  max-height: calc(100vh - 24px);
-  margin: 0;
-  padding: 12px;
-  overflow: auto;
-  border: 0;
-  border-radius: 16px;
-  color: inherit;
-  pointer-events: auto;
-  transform-origin: var(--transform-origin);
-  transition:
-    opacity 0.16s,
-    scale 0.2s var(--spring);
-}
-.note-card:is([data-starting-style], [data-ending-style]) {
-  opacity: 0;
-  scale: 0.97;
-}
 .note-card form {
   display: flex;
   flex-direction: column;
@@ -1210,16 +1173,6 @@ textarea:focus-visible {
     box-shadow: 0 0 0 5px color-mix(in srgb, var(--bad) 22%, transparent);
   }
 }
-.note-card textarea {
-  display: block;
-  width: 100%;
-  min-height: 64px;
-  max-height: 40vh;
-  font: inherit;
-}
-.note-card textarea[rows="1"] {
-  min-height: 36px;
-}
 
 @media (prefers-reduced-motion: reduce) {
   .state.running .icon,
@@ -1250,9 +1203,6 @@ textarea:focus-visible {
   .side.open {
     width: calc(100vw - var(--away) * 2);
     max-height: 50%;
-  }
-  .note-card textarea {
-    font-size: 16px;
   }
 }
 /* 真ん中に置くと右の道具に重なる幅 */

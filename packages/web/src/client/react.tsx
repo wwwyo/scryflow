@@ -1,5 +1,6 @@
 // React で描く所。Lit の画面の中に、所ごとに root を置く。部品は @scryflow/ui。
 import { Button } from "@scryflow/ui/button";
+import { Toggle, ToggleOwnsSurface } from "@scryflow/ui/toggle";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@scryflow/ui/tooltip";
 import type { ComponentProps, ComponentType } from "react";
 import { flushSync } from "react-dom";
@@ -40,35 +41,52 @@ export const Icon = ({ name }: { name: IconName }) => (
   />
 );
 
-/** icon の道具。名前とキーは、乗せるか Tab で移ると出る */
+/** icon の道具。名前とキーは、乗せるか Tab で移ると出る。pressed を渡すと、押したままになる道具 */
 export function Tool({
   name,
   label,
   go,
   hint,
   side = "top",
+  pressed,
+  className,
   ...props
 }: {
   name: IconName;
   label: string;
   go: () => void;
-  /** キーの名前 */
   hint?: string;
   side?: ComponentProps<typeof TooltipContent>["side"];
-} & Pick<ComponentProps<typeof Button>, "aria-expanded" | "className">) {
+  pressed?: boolean;
+  className?: string;
+} & Pick<ComponentProps<typeof Button>, "aria-expanded">) {
   return (
     <Tooltip>
       <TooltipTrigger
         render={
-          <Button
-            {...props}
-            variant="ghost"
-            size="icon"
-            aria-label={label}
-            onClick={go}
-          >
-            <Icon name={name} />
-          </Button>
+          pressed === undefined ? (
+            <Button
+              {...props}
+              className={className}
+              variant="ghost"
+              size="icon"
+              aria-label={label}
+              onClick={go}
+            >
+              <Icon name={name} />
+            </Button>
+          ) : (
+            <ToggleOwnsSurface value={false}>
+              <Toggle
+                className={className}
+                aria-label={label}
+                pressed={pressed}
+                onPressedChange={go}
+              >
+                <Icon name={name} />
+              </Toggle>
+            </ToggleOwnsSurface>
+          )
         }
       />
       <TooltipContent side={side}>

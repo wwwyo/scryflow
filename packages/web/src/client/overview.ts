@@ -4,7 +4,7 @@ import type { Board, Row, Tag, Tile } from "./board.ts";
 import { Camera } from "./camera.ts";
 import { el, find, hitIn, sleep, spotOf, textOf, within } from "./dom.ts";
 import { show } from "./snapshot.ts";
-import type { Hit, Stage } from "./pointing.ts";
+import type { Hit, Stage } from "./pointing.tsx";
 import type { Paper } from "./flows.ts";
 import { locatorOf } from "./locate.ts";
 import { noteOf, sheetOf } from "./spec.ts";
