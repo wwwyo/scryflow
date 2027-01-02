@@ -1,0 +1,32 @@
+{
+  "name": "@scryflow/ui",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./styles.css": "./dist/styles.css",
+    "./shadow.css": "./dist/shadow.css",
+    "./*": "./src/*.tsx"
+  },
+  "scripts": {
+    "build": "bun build.ts",
+    "test": "bun build.ts",
+    "check": "tsc"
+  },
+  "dependencies": {
+    "@liqui-design/glass": "0.8.0",
+    "@ui-sdk/core": "0.1.0-beta.26",
+    "@ui-sdk/react": "0.1.0-beta.26",
+    "clsx": "2.1.1",
+    "tailwind-merge": "3.7.3"
+  },
+  "devDependencies": {
+    "@tailwindcss/cli": "4.3.5",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "tailwindcss": "4.3.5"
+  },
+  "peerDependencies": {
+    "react": "^19",
+    "react-dom": "^19"
+  }
+}

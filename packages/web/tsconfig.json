@@ -1,7 +1,8 @@
 {
   "extends": "../../tsconfig.json",
   "compilerOptions": {
-    "types": ["vite/client", "bun"]
+    "types": ["vite/client", "bun"],
+    "jsx": "react-jsx"
   },
   "include": ["src", "test", "*.ts"]
 }
