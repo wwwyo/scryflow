@@ -1,11 +1,20 @@
 // example を本物のブラウザで開き、フローを流して、テストケースにコメントを書く。dist を使うので、先に build する。
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import { existsSync } from "node:fs";
-import { cp, mkdtemp, readFile, rename, rm, symlink } from "node:fs/promises";
+import {
+  cp,
+  mkdtemp,
+  readFile,
+  rename,
+  rm,
+  symlink,
+  writeFile,
+} from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { chromium, type Browser, type Page } from "playwright-core";
 import { scryflow } from "scryflow/vite";
+import type { FlowResult } from "../../cli/src/kit.ts";
 import { createServer, type Plugin, type ViteDevServer } from "vite";
 
 const example = join(import.meta.dir, "../../../examples/web");
@@ -60,6 +69,19 @@ const SLOW = { timeout: 10_000 };
 const press = (name: string) =>
   page.getByRole("button", { name, exact: true }).click();
 
+/** 終わり方も見る方 */
+async function ran(...args: string[]) {
+  const run = Bun.spawn(
+    ["node", join(import.meta.dir, "../dist/cli.js"), "run", ...args],
+    { env: { ...process.env }, stdout: "pipe", stderr: "pipe" },
+  );
+  const [out, err, code] = await Promise.all([
+    new Response(run.stdout).text(),
+    new Response(run.stderr).text(),
+    run.exited,
+  ]);
+  return { out, err, code };
+}
 const cli = async (...args: string[]) => {
   const run = Bun.spawn(
     ["node", join(import.meta.dir, "../dist/cli.js"), ...args, "--root", root],
@@ -380,6 +402,149 @@ test("下の道具がガラスの面で出る", async () => {
     await tab.close();
   }
 }, 60_000);
+
+/** 見本の写しを、書き換えてから立てて、その url で試す */
+async function withApp(
+  changes: Record<string, (text: string) => string>,
+  tried: (url: string) => Promise<void>,
+) {
+  const app = await copied();
+  for (const [file, change] of Object.entries(changes))
+    await writeFile(
+      join(app, file),
+      change(await readFile(join(app, file), "utf8")),
+    );
+  // 要件だけの機能は、流す物が無いので出ない
+  await Bun.write(
+    join(app, "specs/share.flow.ts"),
+    'import { sf } from "scryflow";\nexport const share = sf.spec("家族と分ける", { flows: [] });\n',
+  );
+  const other = await served(app, scryflow());
+  try {
+    await tried(other.resolvedUrls?.local[0] ?? "");
+  } finally {
+    await other.close();
+    await rm(app, { recursive: true, force: true });
+  }
+}
+/** 頁に、今の theme と大きさを書く */
+const LOOK =
+  '<p id="look"></p><script>look.textContent = `${matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"} ${innerWidth}x${innerHeight}`</script></body>';
+const REST = "買い忘れを無くす/残りだけを見る";
+
+test(
+  "CLI の run は、フローを Chrome で流して、通ったかを終わり方で返す",
+  () =>
+    withApp({}, async (url) => {
+      const all = await ran("--url", url);
+      expect(all.err).toBe("");
+      expect(all.out.trim().split("\n")).toEqual([
+        "✓ 買い忘れを無くす/思い出した物を足す  3 screens",
+        "✓ 買い忘れを無くす/思い出した物を足す/名前が無ければ断る  1 screen",
+        `✓ ${REST}  1 screen, 1 todo`,
+        "0 failed, 3 passed",
+      ]);
+      expect(all.code).toBe(0);
+
+      const one = await ran("--url", url, REST, "--json");
+      expect(JSON.parse(one.out)).toEqual([
+        {
+          ref: REST,
+          file: "specs/shopping.flow.ts",
+          status: "passed",
+          screens: [
+            { ref: `${REST}/買った物が消える`, status: "passed" },
+            { ref: `${REST}/店の売り場の順に並ぶ`, status: "todo" },
+          ],
+        },
+      ]);
+
+      const none = await ran("--url", url, "無い機能");
+      expect(none.err).toContain("No flow 無い機能. There are:");
+      expect(none.code).toBe(1);
+    }),
+  120_000,
+);
+
+test(
+  "CLI の run は、--size と --theme の見た目でアプリを開く",
+  () =>
+    withApp(
+      {
+        "index.html": (html) => html.replace("</body>", LOOK),
+        "specs/shopping.flow.ts": (flow) =>
+          flow.replace(
+            "await sf.expect(screen.getByRole",
+            'await sf.expect(screen.getByText("dark 390x780")).toBeVisible();\n      await sf.expect(screen.getByRole',
+          ),
+      },
+      async (url) => {
+        const worn = ["--size", "phone", "--theme", "dark"];
+        expect((await ran("--url", url, REST, ...worn)).code).toBe(0);
+        const plain = await ran("--url", url, REST);
+        expect(plain.out).toContain("買った物が消える: ");
+        expect(plain.code).toBe(1);
+      },
+    ),
+  120_000,
+);
+
+test(
+  "CLI の run は、落ちた画面と理由を出して 1 で終わる",
+  () =>
+    withApp(
+      {
+        "specs/shopping.flow.ts": (flow) =>
+          flow.replace(
+            'getByRole("link", "足す")',
+            'getByRole("link", "無い")',
+          ),
+      },
+      async (url) => {
+        const { out, code } = await ran("--url", url, "--json");
+        const [add, refuse, rest]: FlowResult[] = JSON.parse(out);
+        expect(code).toBe(1);
+        expect(add?.screens.map((x) => x.status)).toEqual([
+          "passed",
+          "failed",
+          "skipped",
+        ]);
+        expect(add?.screens[1]?.why).toContain("無い");
+        // 分かれる前の画面で止まったフローも、落ちた事にする
+        expect(refuse?.screens[0]?.why).toContain(
+          "Stopped at “足す画面が開く”",
+        );
+        expect([add?.status, refuse?.status, rest?.status]).toEqual([
+          "failed",
+          "failed",
+          "passed",
+        ]);
+
+        const told = await ran(
+          "--url",
+          url,
+          REST,
+          "買い忘れを無くす/思い出した物を足す",
+        );
+        expect(told.out).toContain(
+          "✗ 買い忘れを無くす/思い出した物を足す\n    足す画面が開く: ",
+        );
+        expect(told.out).toContain("2 failed, 1 passed");
+        expect(told.code).toBe(1);
+      },
+    ),
+  120_000,
+);
+
+test("CLI の run は、アプリが動いていなければ、立ててと言って 1 で終わる", async () => {
+  const { err, code } = await ran("--url", "http://127.0.0.1:9");
+  expect(err).toContain("Start the dev server");
+  expect(code).toBe(1);
+  expect((await ran()).code).toBe(2);
+  expect(
+    (await ran("--url", "http://127.0.0.1:9", "--size", "huge")).code,
+  ).toBe(2);
+});
 
 // 試作の間だけ置く。左の欄がどう見えるかを、CI の log から絵に戻して確かめる
 test("左の欄の絵を log に出す", async () => {

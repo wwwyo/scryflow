@@ -32,7 +32,7 @@ export default defineConfig({ plugins: [scryflow()] });
 | モード | する事 |
 | --- | --- |
 | Requirements | 何を作るかを決める。要件とフローを読む |
-| Tests | できているかを確かめる。機能の右端の ▶ でフローを流し、だめな所を赤く出す |
+| Tests | できているかを確かめる。機能の右端の ▶ でフローを流し、だめな所を赤く出す。terminal からは、dev server を立てたまま `npx scryflow run --url http://localhost:5173` |
 
 コメントはどちらでも書ける。画面と要素のほか、Requirements では要件の文、Tests ではフローと画面の行も押せる。
 
@@ -79,9 +79,10 @@ export const shopping = sf.spec(text, { flows: [add, refuse] });
 - 機能は `sf.spec(text, { flows })`。`text` は Markdown でも文でもよく、1つのファイルに何個も書ける
 - `from` には、別の flow のどの step の後から始まるかを書く。無い step の名前は型で止まる
 - 名前と引数は [e2e](https://e2e.com) の `@e2e-dev/web` にそろえてある。使える物は [types/index.d.ts](../packages/web/types/index.d.ts)
-- 保存領域は空の仮の物で、本人の物は変えない。cookie と API は本物なので、書き込みの通信は、▶ を押した時だけ送る
+- 保存領域は空の仮の物で、本人の物は変えない。cookie と API は本物なので、書き込みの通信は、▶ を押した時か、`scryflow run` で流した時だけ送る
 - 写した画面と `fetch` の返事は、そのブラウザの IndexedDB にだけ置く
-- CI で流す口はまだ無い。サーバーで描く画面のデータ、XHR・WebSocket・SSE、時刻と乱数は、画面を開き直した時に再現しない
+- `scryflow run` は、動いているアプリと、手元の Chrome・Chromium・Edge を使う。見つからなければ `CHROME_PATH` で渡す。1つでも落ちると 1 で終わる
+- サーバーで描く画面のデータ、XHR・WebSocket・SSE、時刻と乱数は、画面を開き直した時に再現しない
 
 ### agent に書いてもらう
 

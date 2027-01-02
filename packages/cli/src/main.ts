@@ -14,6 +14,7 @@ import {
   type Reply,
 } from "./comments.ts";
 import { Misuse, Refusal } from "./fail.ts";
+import { run } from "./run.ts";
 
 const HELP = `Usage: scryflow <command> [options]
 
@@ -22,6 +23,10 @@ const HELP = `Usage: scryflow <command> [options]
   comments reply <id> "<text>"  Reply to a comment. It stays open
                                   --attach <file>  add a file, such as an image. Repeatable
   comments resolve <id>...      Resolve comments
+  run [<ref>...]                Run the flows in Chrome and say which screens fail. All flows without a ref
+                                  --url <origin>  the running app, such as http://localhost:5173. Required
+                                  --size <size>   phone, tablet or desktop (default)
+                                  --theme <theme> light (default) or dark
 
   --json         Print JSON
   --root <dir>   The project (default: the current directory)
@@ -37,6 +42,9 @@ const { values: opt, positionals } = (() => {
         root: { type: "string" },
         branch: { type: "string" },
         attach: { type: "string", multiple: true },
+        url: { type: "string" },
+        size: { type: "string" },
+        theme: { type: "string" },
         help: { type: "boolean", short: "h" },
       },
     });
@@ -178,18 +186,23 @@ async function comments() {
   else console.log(open.map(shown).join("\n\n") || "No open comments");
 }
 
-const commands: Record<string, () => Promise<void>> = { comments };
-const run =
+const commands: Record<string, () => Promise<void>> = {
+  comments,
+  run: async () => {
+    if (!(await run(rest, opt))) process.exitCode = 1;
+  },
+};
+const asked =
   command !== undefined && Object.hasOwn(commands, command)
     ? commands[command]
     : undefined;
 if (opt.help || !command) console.log(HELP);
-else if (!run) {
+else if (!asked) {
   console.error(`Unknown command: ${command}\n\n${HELP}`);
   process.exitCode = 2;
 } else
   try {
-    await run();
+    await asked();
   } catch (error) {
     console.error(error instanceof Refusal ? error.message : error);
     process.exitCode = error instanceof Misuse ? 2 : 1;

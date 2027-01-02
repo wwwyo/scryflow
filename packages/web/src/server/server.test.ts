@@ -118,3 +118,18 @@ test("root が相対 path でも、同じファイルを拾う", async () => {
     ["flows/b.scry.ts"],
   );
 });
+
+test("CLI の頁だけは address bar から開け、ほかのサイトからは開けない", async () => {
+  const serve = scryflowServer(await mkdtemp(join(tmpdir(), "scryflow-")));
+  const from = (path: string, site: string) =>
+    serve(
+      new Request(`http://localhost${PATH}${path}`, {
+        headers: { "sec-fetch-site": site },
+      }),
+    );
+  const page = await from("/cli", "none");
+  expect(page.status).toBe(200);
+  expect(await page.text()).toContain(`<script src="${PATH}/script.js">`);
+  expect((await from("/cli", "cross-site")).status).toBe(403);
+  expect((await from("/design", "none")).status).toBe(403);
+});

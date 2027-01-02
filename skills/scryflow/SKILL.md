@@ -56,7 +56,7 @@ Every function and its defaults are in `node_modules/scryflow/types/index.d.ts`.
 
 1. Add each new screen with `.todo`, give it the `expect` that was decided, and let the person look at them in Overview.
 2. Build it, turn each `.todo` into a `.step`, and give each `expect` its check.
-3. Run the type check. Then open the dev server in a browser, press the Overview button, choose the Tests radio, and press `Run <feature>`. Every flow must show the image named Passed, not Failed. The tool is in a shadow root.
+3. Run the type check. Then, with the dev server running, run `npx scryflow run --url <its origin>` (`bunx` in a Bun project). It runs every flow in Chrome and exits with 1 when a screen fails, naming the screen and the reason. Pass the name of a feature or of a flow, such as `"<feature>/<flow>"`, to run only those, and `--json` to read the result. It sends the writes the flows make, and it does not start the dev server for you.
 
 ## Answer the comments
 
