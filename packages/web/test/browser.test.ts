@@ -759,3 +759,64 @@ test("TEMP pictures of the comment card, the toast and the overview", async () =
     await tab.close();
   }
 }, 120_000);
+
+test("TEMP which step makes a flow fail in Tests", async () => {
+  const phase = async (
+    name: string,
+    go: (tab: Awaited<ReturnType<typeof browser.newPage>>) => Promise<void>,
+  ) => {
+    const tab = await browser.newPage(VIEW);
+    tab.on("pageerror", (e) =>
+      console.log(`PAGEERROR ${name} ${e.message} ${e.stack?.slice(0, 600)}`),
+    );
+    try {
+      await tab.goto(server.resolvedUrls?.local[0] ?? "");
+      await tab.getByRole("button", { name: "Overview", exact: true }).click();
+      await go(tab);
+      await tab.waitForTimeout(6000);
+      console.log(
+        `PHASE ${name} failed=${await tab.getByRole("img", { name: "Failed" }).count()} passed=${await tab.getByRole("img", { name: "Passed" }).count()} why=${JSON.stringify(await tab.locator(".why").allTextContents())}`,
+      );
+    } catch (e) {
+      console.log(`PHASEFAIL ${name} ${String(e).slice(0, 300)}`);
+    } finally {
+      await tab.close();
+    }
+  };
+  const tests = (tab: Awaited<ReturnType<typeof browser.newPage>>) =>
+    tab.getByRole("radio", { name: "Tests" }).click();
+  const press = (
+    tab: Awaited<ReturnType<typeof browser.newPage>>,
+    name: string,
+  ) => tab.getByRole("button", { name, exact: true }).click();
+  await phase("plain", tests);
+  await phase("settled-then-comment", async (tab) => {
+    await tests(tab);
+    await tab.getByRole("img", { name: "Passed" }).nth(2).waitFor();
+    await press(tab, "Comment");
+    await press(tab, "残りだけを見る");
+  });
+  await phase("comment-on-first", async (tab) => {
+    await press(tab, "Comment");
+    await tests(tab);
+  });
+  await phase("click-mid-run", async (tab) => {
+    await tests(tab);
+    await tab.waitForTimeout(900);
+    await press(tab, "残りだけを見る");
+  });
+  await phase("comment-and-click-mid-run", async (tab) => {
+    await press(tab, "Comment");
+    await tests(tab);
+    await tab.waitForTimeout(900);
+    await press(tab, "残りだけを見る");
+  });
+  await phase("todo-then-tests", async (tab) => {
+    await press(tab, "Open 店の売り場の順に並ぶ");
+    await tests(tab);
+  });
+  await phase("zoom-then-tests", async (tab) => {
+    await press(tab, "Zoom in");
+    await tests(tab);
+  });
+}, 180_000);
