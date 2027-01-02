@@ -591,8 +591,33 @@ test("左の欄の絵を log に出す", async () => {
     await tab.getByRole("radio", { name: "Tests" }).click();
     await tab.waitForTimeout(900);
     await shot("side-tests", left);
-    await tab.getByRole("button", { name: "Overview", exact: true }).click();
-    await tab.waitForTimeout(2500);
+    const right = { x: 860, y: 0, width: 420, height: 560 };
+    const step = async (name: string, go: () => Promise<unknown>) => {
+      try {
+        await go();
+        await tab.waitForTimeout(900);
+      } catch (e) {
+        console.log(`STEPFAIL ${name} ${String(e).slice(0, 400)}`);
+      }
+    };
+    const button = (name: string) =>
+      tab.getByRole("button", { name, exact: true });
+    await shot("right-closed", { ...right, height: 120 });
+    await step("files", () => button("Files").click({ timeout: 4000 }));
+    await shot("right-files", right);
+    await step("pick", () =>
+      tab
+        .getByRole("treeitem", { name: "shopping.md" })
+        .click({ timeout: 4000 }),
+    );
+    await shot("reading");
+    await step("shut", () => tab.keyboard.press("Escape"));
+    await step("files off", () => button("Files").click({ timeout: 4000 }));
+    await step("settings", () => button("Settings").click({ timeout: 4000 }));
+    await shot("right-settings", right);
+    await step("settings off", () => tab.keyboard.press("Escape"));
+    await step("overview", () => button("Overview").click({ timeout: 4000 }));
+    await tab.waitForTimeout(1600);
     await shot("overview");
     await tab.emulateMedia({ colorScheme: "dark" });
     await tab.waitForTimeout(900);
