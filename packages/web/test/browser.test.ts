@@ -638,3 +638,117 @@ test("CLI の run は、アプリが動いていなければ、立ててと言�
     (await ran("--url", "http://127.0.0.1:9", "--size", "huge")).code,
   ).toBe(2);
 });
+
+test("TEMP pictures of the comment card, the toast and the overview", async () => {
+  const tab = await browser.newPage({ ...VIEW, deviceScaleFactor: 2 });
+  tab.on("pageerror", (e) =>
+    console.log(`PAGEERROR ${e.message} ${e.stack?.slice(0, 900)}`),
+  );
+  tab.on("console", (m) => {
+    if (m.type() === "error") console.log(`CONSOLE ${m.text().slice(0, 600)}`);
+  });
+  const shot = async (
+    name: string,
+    clip?: { x: number; y: number; width: number; height: number },
+  ) => {
+    const text = (
+      await tab.screenshot({ clip, type: "jpeg", quality: clip ? 80 : 45 })
+    ).toString("base64");
+    const parts = text.match(/.{1,3000}/g) ?? [];
+    parts.forEach((part, i) =>
+      console.log(`SHOT ${name} ${i + 1}/${parts.length} ${part}`),
+    );
+  };
+  const step = async (name: string, go: () => Promise<unknown>) => {
+    try {
+      await go();
+      await tab.waitForTimeout(900);
+    } catch (e) {
+      console.log(`STEPFAIL ${name} ${String(e).slice(0, 400)}`);
+    }
+  };
+  const button = (name: string) =>
+    tab.getByRole("button", { name, exact: true });
+  const facts = async (name: string, pick: string) =>
+    console.log(
+      `FACTS ${name} ${await tab.evaluate((pick) => {
+        const shadow = document.querySelector("scryflow-tool")?.shadowRoot;
+        const x = shadow?.querySelector(pick);
+        if (!x) return "none";
+        const s = getComputedStyle(x);
+        const box = x.getBoundingClientRect();
+        return `${s.position} ${s.display} p=${s.padding} r=${s.borderRadius} bg=${s.backgroundColor} c=${s.color} ${Math.round(box.x)},${Math.round(box.y)} ${Math.round(box.width)}x${Math.round(box.height)} class=${x.className}`;
+      }, pick)}`,
+    );
+  try {
+    await tab.goto(server.resolvedUrls?.local[0] ?? "");
+    await tab.getByRole("toolbar", { name: "Tools" }).waitFor();
+    await step("comment on", () => button("Comment").click({ timeout: 4000 }));
+    const title = await tab
+      .getByRole("heading", { name: "買い物リスト" })
+      .boundingBox();
+    await step("point", () =>
+      tab.mouse.click((title?.x ?? 40) + 4, (title?.y ?? 40) + 4),
+    );
+    await shot("card-empty");
+    await step("write", () =>
+      tab
+        .getByRole("textbox", { name: "Comment" })
+        .fill("見出しを大きくして。\n2行目も書く", { timeout: 4000 }),
+    );
+    await step("attach", async () => {
+      const choosing = tab.waitForEvent("filechooser", { timeout: 4000 });
+      await button("Attach a file").click({ timeout: 4000 });
+      await (
+        await choosing
+      ).setFiles({
+        name: "shot.png",
+        mimeType: "image/png",
+        buffer: Buffer.from(PNG),
+      });
+    });
+    await shot("card-filled", { x: 0, y: 0, width: 700, height: 420 });
+    await facts("card", ".note-card");
+    await facts("field", ".note-card textarea");
+    await step("send", () =>
+      tab.locator("button[type=submit]").click({ timeout: 4000 }),
+    );
+    await shot("pin");
+    await step("read", () =>
+      tab
+        .getByRole("button", { name: /^Comment \d+: 見出しを/ })
+        .click({ timeout: 4000 }),
+    );
+    await shot("card-read", { x: 0, y: 0, width: 700, height: 460 });
+    await tab.emulateMedia({ colorScheme: "dark" });
+    await tab.waitForTimeout(900);
+    await shot("card-read-dark", { x: 0, y: 0, width: 700, height: 460 });
+    await tab.emulateMedia({ colorScheme: "light" });
+    await step("shut", () => tab.keyboard.press("Escape"));
+    await step("comment off", () => button("Comment").click({ timeout: 4000 }));
+    await step("overview", () => button("Overview").click({ timeout: 4000 }));
+    await tab.waitForTimeout(1800);
+    await shot("overview");
+    await shot("zoom", { x: 1040, y: 680, width: 240, height: 120 });
+    await facts("zoom", ".corner.bottom");
+    await step("todo", () =>
+      button("Open 店の売り場の順に並ぶ").click({ timeout: 4000 }),
+    );
+    await shot("toast", { x: 340, y: 0, width: 600, height: 120 });
+    await facts("toast", "[data-slot=toast]");
+    await step("zoom in", () => button("Zoom in").click({ timeout: 4000 }));
+    await shot("overview-zoomed");
+    await step("comment on 2", () =>
+      button("Comment").click({ timeout: 4000 }),
+    );
+    await step("point 2", () =>
+      button("残りだけを見る").click({ timeout: 4000 }),
+    );
+    await shot("card-overview");
+    await tab.emulateMedia({ colorScheme: "dark" });
+    await tab.waitForTimeout(900);
+    await shot("overview-dark");
+  } finally {
+    await tab.close();
+  }
+}, 120_000);
