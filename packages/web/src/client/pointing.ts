@@ -344,7 +344,7 @@ export class Pointing {
           kind: "put",
           comment: {
             id: crypto.randomUUID(),
-            made: new Date().toISOString(),
+            createdAt: new Date().toISOString(),
             text,
             places: this.#places,
             ...this.#hooks.screen(this.#places[0]),
@@ -441,7 +441,7 @@ export class Pointing {
               id: crypto.randomUUID(),
               by: "person",
               text: reply,
-              made: new Date().toISOString(),
+              createdAt: new Date().toISOString(),
             },
           });
       },

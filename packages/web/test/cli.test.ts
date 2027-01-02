@@ -39,7 +39,7 @@ async function write(root: string, id: string, text: string) {
         kind: "put",
         comment: {
           id,
-          made: new Date().toISOString(),
+          createdAt: new Date().toISOString(),
           text,
           places: [],
           screen: ["買い忘れを無くす", "思い出した物を足す", "一覧 / 足した物"],

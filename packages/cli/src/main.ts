@@ -90,7 +90,7 @@ async function comments() {
       id: randomUUID(),
       by: "agent",
       text,
-      made: new Date().toISOString(),
+      createdAt: new Date().toISOString(),
     };
     await store.apply({ kind: "reply", id, reply });
     if (opt.json) print(reply);

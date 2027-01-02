@@ -30,7 +30,7 @@ export interface Reply {
   id: string;
   by: "agent" | "person";
   text: string;
-  made: string;
+  createdAt: string;
 }
 export interface Env {
   url: string;
@@ -39,7 +39,7 @@ export interface Env {
 }
 export interface Comment {
   id: string;
-  made: string;
+  createdAt: string;
   text: string;
   /** 図の余白に書いた時は空 */
   places: Place[];
@@ -96,13 +96,13 @@ function envOf(x: unknown): Env | null {
 }
 function writtenOf(x: unknown): Written | null {
   if (!isFields(x)) return null;
-  const { id, made, text, screen, file } = x;
+  const { id, createdAt, text, screen, file } = x;
   const places = Array.isArray(x.places) ? x.places.map(placeOf) : null;
   const look = x.look === undefined ? undefined : lookOf(x.look);
   const env = x.env === undefined ? undefined : envOf(x.env);
   if (
     !isText(id) ||
-    !isText(made) ||
+    !isText(createdAt) ||
     !isText(text) ||
     !places ||
     !maybe(screen, isTexts) ||
@@ -115,7 +115,7 @@ function writtenOf(x: unknown): Written | null {
   if (found.length < places.length) return null;
   return {
     id,
-    made,
+    createdAt,
     text,
     places: found,
     ...(screen && { screen }),
@@ -126,12 +126,12 @@ function writtenOf(x: unknown): Written | null {
 }
 function replyOf(x: unknown): Reply | null {
   if (!isFields(x)) return null;
-  const { id, by, text, made } = x;
+  const { id, by, text, createdAt } = x;
   return isText(id) &&
     (by === "agent" || by === "person") &&
     isText(text) &&
-    isText(made)
-    ? { id, by, text, made }
+    isText(createdAt)
+    ? { id, by, text, createdAt }
     : null;
 }
 export function changeOf(x: unknown): Change | null {
@@ -250,14 +250,18 @@ function adopt(root: string, file: string) {
     const placesOfOneSpot = isFields(x.spot) && [
       { ...x.spot, state: x.state ?? null, html: x.html },
     ];
-    const comment = writtenOf({ ...x, places: placesOfOneSpot || x.places });
+    const comment = writtenOf({
+      ...x,
+      createdAt: x.made,
+      places: placesOfOneSpot || x.places,
+    });
     if (!comment) continue;
     append(file, { kind: "put", comment });
     const replies = Array.isArray(x.replies) ? x.replies : [];
     for (const [i, said] of replies.entries()) {
       const sameOnEveryAdoption = `${comment.id}-${i}`;
       const reply = replyOf({
-        made: comment.made,
+        createdAt: comment.createdAt,
         ...(isFields(said) ? said : {}),
         id: sameOnEveryAdoption,
       });
