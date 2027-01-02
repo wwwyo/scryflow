@@ -23,7 +23,15 @@ export function keepFiltersIn(root: ShadowRoot) {
   const seen = new MutationObserver((changes) => {
     for (const { addedNodes } of changes) addedNodes.forEach(move);
   });
-  seen.observe(document.body, { childList: true });
-  [...document.body.children].forEach(move);
-  return () => seen.disconnect();
+  // <head> の script から呼ばれると、まだ <body> が無い
+  const watch = () => {
+    seen.observe(document.body, { childList: true });
+    [...document.body.children].forEach(move);
+  };
+  if (document.body) watch();
+  else document.addEventListener("DOMContentLoaded", watch, { once: true });
+  return () => {
+    document.removeEventListener("DOMContentLoaded", watch);
+    seen.disconnect();
+  };
 }
