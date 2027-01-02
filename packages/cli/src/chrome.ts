@@ -111,9 +111,12 @@ export async function openTab(url: string): Promise<Tab> {
     const waiting = new Map<number, (answer: Answer) => void>();
     socket.addEventListener("message", ({ data }) => {
       const answer: Answer = JSON.parse(String(data));
-      if (answer.id === undefined) return;
-      waiting.get(answer.id)?.(answer);
+      // id の無い物は、Chrome からの知らせ
+      if (typeof answer.id !== "number") return;
+      const done = waiting.get(answer.id);
+      if (typeof done !== "function") return;
       waiting.delete(answer.id);
+      done(answer);
     });
     const send = <T>(method: string, params: object, sessionId?: string) =>
       new Promise<T>((done, failed) => {
