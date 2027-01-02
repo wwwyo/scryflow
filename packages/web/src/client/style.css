@@ -597,7 +597,7 @@ kbd {
 .note .face {
   border-radius: inherit;
 }
-.side .note + .note {
+.side .said + .said {
   margin-top: 8px;
 }
 .side .note {
@@ -714,11 +714,6 @@ circle.tie.must {
   color: var(--quiet);
   font-weight: 400;
   font-variant-numeric: tabular-nums;
-}
-.row .tool {
-  width: 32px;
-  height: 32px;
-  color: var(--quiet);
 }
 .mark {
   display: grid;

@@ -4,11 +4,11 @@ name: scryflow
 description: 動いているプロダクトの上で、人と agent が設計するための道具。
 omitted:
   - section: spacing
-    reason: scryflow の UIの値は packages/web/src/client/style.css が正本で、ここには写さない
+    reason: scryflow の UIの値は packages/ui と packages/web/src/client/style.css が正本で、ここには写さない
   - section: rounded
-    reason: scryflow の UIの値は packages/web/src/client/style.css が正本で、ここには写さない
+    reason: scryflow の UIの値は packages/ui と packages/web/src/client/style.css が正本で、ここには写さない
   - section: motion
-    reason: scryflow の UIの値は packages/web/src/client/style.css が正本で、ここには写さない
+    reason: scryflow の UIの値は packages/ui と packages/web/src/client/style.css が正本で、ここには写さない
   - section: components
     reason: 部品は UI SDK を使い、決まりは AGENTS.md にある
 colors:
