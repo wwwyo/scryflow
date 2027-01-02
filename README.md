@@ -1,4 +1,9 @@
-# scryflow
+<h1>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/wwwyo/scryflow/main/design/images/logo-dark.svg">
+    <img src="https://raw.githubusercontent.com/wwwyo/scryflow/main/design/images/logo-light.svg" alt="scryflow" width="220">
+  </picture>
+</h1>
 
 [日本語](docs/README.ja.md)
 
