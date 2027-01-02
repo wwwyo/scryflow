@@ -52,7 +52,7 @@ import { seat } from "./react.tsx";
 import { Bar } from "./tools.tsx";
 import css from "./style.css?inline";
 import { keepFiltersIn } from "@scryflow/ui/glass";
-import parts from "@scryflow/ui/shadow.css?inline";
+import parts from "../../.parts/shadow.css?inline";
 import type { Comment, Feature, Flow, Frame, Mode, Verdict } from "./types.ts";
 
 export function begin() {
@@ -121,7 +121,7 @@ export function begin() {
     host.addEventListener(type, (e) => e.stopPropagation());
   // 左右の欄を押しても、書いている欄の焦点を外さない
   shell.addEventListener("mousedown", (e) => {
-    if (e.target instanceof Element && !e.target.closest(".modes"))
+    if (e.target instanceof Element && !e.target.closest(".modes, .corner"))
       e.preventDefault();
   });
 
