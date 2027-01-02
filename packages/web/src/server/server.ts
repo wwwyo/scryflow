@@ -96,15 +96,23 @@ export function scryflowServer(root: string) {
       request.headers.get("content-type") !== "application/json"
     )
       return new Response("Send JSON", { status: 415 });
-    try {
-      if (asked === "POST /comment") put(await request.json());
-      else if (asked !== "GET /design")
-        return new Response("Not Found", { status: 404 });
-    } catch (e) {
-      return new Response(e instanceof Error ? e.message : String(e), {
-        status: 400,
-      });
-    }
+    if (asked === "POST /comment") {
+      const change: CommentChange | null = await request
+        .json()
+        .catch(() => null);
+      if (!change) return new Response("Send JSON", { status: 400 });
+      try {
+        put(change);
+      } catch (e) {
+        // 理由には手元の path が入るので、返事には入れない
+        console.error("[scryflow] Couldn’t save the comment.", e);
+        return new Response(
+          "Couldn’t save the comment. The dev server’s log says why.",
+          { status: 500 },
+        );
+      }
+    } else if (asked !== "GET /design")
+      return new Response("Not Found", { status: 404 });
     const { code, files } = await specs();
     return Response.json(
       {
