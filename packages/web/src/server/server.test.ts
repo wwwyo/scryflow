@@ -25,11 +25,15 @@ test("comment を残せなかった理由は log に出し、返事には手元�
   await writeFile(blocked, "");
   process.env.SCRYFLOW_HOME = blocked;
   const log = spyOn(console, "error").mockImplementation(() => {});
+  // 前の file が残っていても、server を作る所では落ちない
+  const root = await mkdtemp(join(tmpdir(), "scryflow-"));
+  await mkdir(join(root, ".scryflow"));
+  await writeFile(
+    join(root, ".scryflow/comments.json"),
+    JSON.stringify([{ id: "a", made: "x", text: "前の形", places: [] }]),
+  );
   try {
-    const answer = await post(
-      await mkdtemp(join(tmpdir(), "scryflow-")),
-      JSON.stringify({ kind: "gone", id: "a" }),
-    );
+    const answer = await post(root, JSON.stringify({ kind: "gone", id: "a" }));
     expect(answer.status).toBe(500);
     expect(await answer.text()).not.toContain(blocked);
     expect(String(log.mock.calls[0]?.[1])).toContain(blocked);

@@ -283,7 +283,8 @@ function folderOf(root: string): string {
 
 const append = (file: string, change: Change) => {
   mkdirSync(dirname(file), { recursive: true });
-  appendFileSync(file, `${JSON.stringify(change)}\n`);
+  // 途中で切れた行が前にあっても、続きにならないように行を改めてから足す
+  appendFileSync(file, `\n${JSON.stringify(change)}\n`);
 };
 const changeIn = (line: string): Change | null => {
   try {
@@ -348,10 +349,11 @@ export function openStore(root: string): CommentStore {
   const folder = folderOf(root);
   const file = join(folder, "comments.ndjson");
   const fileOf = (id: string) => join(folder, "files", id);
-  adopt(root, file);
+  // 置き場に書けない時に、開くだけで落ちないよう、使う時に取り込む
+  const adopted = () => adopt(root, file);
   return {
-    list: async () => fold(appended(file)),
-    apply: async (change) => append(file, change),
+    list: async () => (adopted(), fold(appended(file))),
+    apply: async (change) => (adopted(), append(file, change)),
     attach: async (name, type, bytes) => {
       const id = randomUUID();
       mkdirSync(dirname(fileOf(id)), { recursive: true });

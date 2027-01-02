@@ -1,5 +1,14 @@
 import { expect, test } from "bun:test";
-import { changeOf, fold, type Change, type Reply } from "./comments.ts";
+import { appendFileSync, mkdtempSync, readdirSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { basename, join } from "node:path";
+import {
+  changeOf,
+  fold,
+  openStore,
+  type Change,
+  type Reply,
+} from "./comments.ts";
 
 const put = (id: string): Change => ({
   kind: "put",
@@ -85,4 +94,17 @@ test("形の違う物は Change として読まない", () => {
     { id: "a", done: true },
   ])
     expect(changeOf(wrong)).toBeNull();
+});
+
+test("途中で切れた行の後に足した変更も読める", async () => {
+  const root = mkdtempSync(join(tmpdir(), "scryflow-"));
+  const store = openStore(root);
+  await store.apply(put("a"));
+  const home = process.env.SCRYFLOW_HOME ?? "";
+  const [folder] = readdirSync(home).filter((x) =>
+    x.startsWith(basename(root)),
+  );
+  appendFileSync(join(home, folder ?? "", "comments.ndjson"), '{"kind":"pu');
+  await store.apply(put("b"));
+  expect((await store.list()).map(({ id }) => id)).toEqual(["a", "b"]);
 });
