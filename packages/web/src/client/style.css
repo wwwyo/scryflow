@@ -510,7 +510,7 @@ kbd {
 .note .face {
   border-radius: inherit;
 }
-.side .note + .note {
+.side .said + .said {
   margin-top: 8px;
 }
 .side .note {

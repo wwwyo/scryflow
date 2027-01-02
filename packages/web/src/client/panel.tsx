@@ -347,7 +347,7 @@ function Opened({ panel }: { panel: Panel }) {
           className="border-t border-[color-mix(in_srgb,var(--lq-text)_12%,transparent)]"
         >
           {notes.map((said, i) => (
-            <div key={i} onClick={asked(said.screen)}>
+            <div key={i} className="said" onClick={asked(said.screen)}>
               <Note said={said} />
             </div>
           ))}

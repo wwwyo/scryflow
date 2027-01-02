@@ -16,7 +16,11 @@ export function keepFiltersIn(root: ShadowRoot) {
     node.getAttribute("height") === "0" &&
     node.getAttribute("aria-hidden") === "true" &&
     node.style.pointerEvents === "none" &&
-    [...node.children].every((child) => child.localName === "filter");
+    node.children.length > 0 &&
+    [...node.children].every(
+      (child) =>
+        child.localName === "filter" && child.id.startsWith("lq-refract-"),
+    );
   const move = (node: Node) => {
     if (ours(node)) root.append(node);
   };
