@@ -18,7 +18,8 @@ jobs:
       - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
       - run: bun install --frozen-lockfile
       - run: bun run test
-      - run: bun pm pack
+      - run: bun pm pack --destination "$GITHUB_WORKSPACE"
+        working-directory: packages/web
       - run: npm stage publish ./*.tgz
       - run: gh release create "$GITHUB_REF_NAME" ./*.tgz --draft --generate-notes --verify-tag
         env:

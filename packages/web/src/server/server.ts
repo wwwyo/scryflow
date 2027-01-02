@@ -10,16 +10,16 @@ import {
 } from "node:fs";
 import { join, relative } from "node:path";
 import { build, type Plugin } from "vite";
-import { PATH } from "./src/path.ts";
+import { PATH } from "../client/path.ts";
 import type {
   Comment,
   CommentChange,
   Design,
   Place,
   Spot,
-} from "./src/types.ts";
+} from "../client/types.ts";
 
-export { PATH } from "./src/path.ts";
+export { PATH } from "../client/path.ts";
 export const inject = (html: string) =>
   html.replace(
     /<head[^>]*>/i,

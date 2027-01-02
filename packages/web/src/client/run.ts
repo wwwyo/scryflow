@@ -7,7 +7,7 @@ import type {
   Locator as LocatorFixture,
   Route,
   TextMatch,
-} from "../types/index.d.ts";
+} from "../../types/index.d.ts";
 import { el, sleep, textOf, words } from "./dom.ts";
 import type { Scene } from "./flows.ts";
 import type { Inside, Job, Seat } from "./inside.ts";

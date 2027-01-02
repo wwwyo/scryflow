@@ -1,0 +1,13 @@
+{
+  "name": "scryflow-example-web",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "check": "tsc"
+  },
+  "devDependencies": {
+    "scryflow": "workspace:*",
+    "vite": "8.4.4"
+  }
+}

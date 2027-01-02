@@ -4,11 +4,11 @@ name: scryflow
 description: 動いているプロダクトの上で、人と agent が設計するための道具。
 omitted:
   - section: spacing
-    reason: ツールの画面の値は src/style.css が正本で、ここには写さない
+    reason: ツールの画面の値は packages/web/src/client/style.css が正本で、ここには写さない
   - section: rounded
-    reason: ツールの画面の値は src/style.css が正本で、ここには写さない
+    reason: ツールの画面の値は packages/web/src/client/style.css が正本で、ここには写さない
   - section: motion
-    reason: ツールの画面の値は src/style.css が正本で、ここには写さない
+    reason: ツールの画面の値は packages/web/src/client/style.css が正本で、ここには写さない
   - section: components
     reason: 部品は UI SDK を使い、決まりは AGENTS.md にある
 colors:
@@ -43,14 +43,14 @@ People and agents look at the same running product and say what they think, and 
 - **on-primary（#ffffff）:** 面の上のペンの丸と、暗い背景に置く wordmark の色。
 - **neutral（#ffffff）:** 白は純白。クリーム色を白として使わない。
 
-暗い背景に logo を置く時は、面に白 16% の細い縁を付ける。ツールの画面の色は `@src/style.css` が正本。
+暗い背景に logo を置く時は、面に白 16% の細い縁を付ける。ツールの画面の色は `@packages/web/src/client/style.css` が正本。
 
 ## Typography
 
 - **wordmark:** Geist Semibold（600、SIL OFL 1.1）の小文字 `scryflow`。字は path にしてあり、font は読み込まない。
 - 字間は全体を -0.02em。2字ごとの補正（1/1000 em）は sc 0、cr -6、ry +6、yf 0、fl -10、lo +6、ow +6。
 
-ツールの画面の字は system-ui で、`@src/style.css` が正本。
+ツールの画面の字は system-ui で、`@packages/web/src/client/style.css` が正本。
 
 ## Shapes
 

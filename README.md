@@ -25,7 +25,7 @@ import { defineConfig } from "vite";
 export default defineConfig({ plugins: [scryflow()] });
 ```
 
-Write a feature in a `*.flow.ts` file, anywhere in the project, like next to its screen. Then start `vite`, and press Overview at the bottom of the page. [example](example) is a complete app.
+Write a feature in a `*.flow.ts` file, anywhere in the project, like next to its screen. Then start `vite`, and press Overview at the bottom of the page. [examples/web](examples/web) is a complete app.
 
 ```ts
 import { sf } from "scryflow";
@@ -77,7 +77,7 @@ Agents that read `.agents/skills` take the same link there.
 - **Comments**: press Comment, then a screen, an element, a requirement or a flow, and talk or type. They are kept in `.scryflow/comments.json`, which is not committed.
 - **Screen size and theme**: the button at the top right sets both, for the overview and the app. The theme changes `prefers-color-scheme` and `color-scheme`, not a switch of your own.
 - **Keys**: Alt+V switches between the app and the overview, Alt+C comments, Alt+R opens the left pane.
-- **Mocks**: `browser.route()` replaces an API response. The other functions are in [types/index.d.ts](types/index.d.ts).
+- **Mocks**: `browser.route()` replaces an API response. The other functions are in [types/index.d.ts](packages/web/types/index.d.ts).
 - **Without Vite's server**: pass requests under `/__scryflow/` to `scryflowServer()` from `scryflow/server`, and pass your HTML through `inject()`.
 
 ## Before you use it

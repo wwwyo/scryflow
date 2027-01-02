@@ -1,6 +1,10 @@
 // 画面の要素を、役割や見えている字で探す。
 import { computeAccessibleName, getRole } from "dom-accessibility-api";
-import type { RoleOptions, TextMatch, TextOptions } from "../types/index.d.ts";
+import type {
+  RoleOptions,
+  TextMatch,
+  TextOptions,
+} from "../../types/index.d.ts";
 import { roots, textOf, words } from "./dom.ts";
 
 export type Query = { in?: Query } & (

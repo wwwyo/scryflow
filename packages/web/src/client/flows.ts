@@ -1,5 +1,5 @@
 // `sf` で書いた物を、機能・フロー・画面にする。
-import type * as Api from "../types/index.d.ts";
+import type * as Api from "../../types/index.d.ts";
 import type { Feature, Flow, Mode, Note, Screen } from "./types.ts";
 
 export interface Scene {

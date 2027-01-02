@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import type * as Api from "../types/index.d.ts";
+import type * as Api from "../../types/index.d.ts";
 import {
   featuresOf,
   flow,
