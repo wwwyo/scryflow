@@ -147,6 +147,9 @@ class Driver {
   close() {
     this.#seat?.remove();
   }
+  get seat() {
+    return this.#seat;
+  }
   get here() {
     if (!this.page) throw new Error("Call app.open() first");
     return this.page;
@@ -529,6 +532,11 @@ async function met(target: LocatorFixture): Promise<Element | null> {
   }
 }
 
+/** 流し終えて、開いたままの画面 */
+export interface Stage {
+  seat: HTMLIFrameElement;
+  close(): void;
+}
 export async function run(
   root: ParentNode & Node,
   scenes: Scene[],
@@ -536,6 +544,8 @@ export async function run(
   writes: boolean,
   turn: () => Promise<void>,
   took: (id: string, shot: ReturnType<Driver["shot"]>) => Promise<void>,
+  /** 渡すと、流した後も画面を閉じずに渡す。閉じるのは受け取った側 */
+  keep?: (stage: Stage) => void,
 ): Promise<Verdict["wrong"]> {
   const driver = new Driver(root, size, writes, turn);
   const fixtures: Fixtures = {
@@ -600,6 +610,8 @@ export async function run(
     }
     return wrong;
   } finally {
-    driver.close();
+    const { seat } = driver;
+    if (keep && seat) keep({ seat, close: () => driver.close() });
+    else driver.close();
   }
 }

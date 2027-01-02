@@ -56,10 +56,12 @@ Every function and its defaults are in `node_modules/scryflow/types/index.d.ts`.
 
 1. Add each new screen with `.todo`, give it the `expect` that was decided, and let the person look at them in Overview.
 2. Build it, turn each `.todo` into a `.step`, and give each `expect` its check.
-3. Run the type check. Then, with the dev server running, run `npx scryflow run --url <its origin>` (`bunx` in a Bun project). It runs every flow in Chrome and exits with 1 when a screen fails, naming the screen and the reason. Pass the name of a feature or of a flow, such as `"<feature>/<flow>"`, to run only those, and `--json` to read the result. It sends the writes the flows make, and it does not start the dev server for you.
+3. Run the type check. Then, with the dev server running, run `npx scryflow run --url <its origin>` (`bunx` in a Bun project). It runs every flow in Chrome and exits with 1 when a screen fails, naming the screen and the reason. Pass the name of a feature or of a flow, such as `"<feature>/<flow>"`, to run only those, and `--json` to read the result. It sends the writes the flows make, and it does not start the dev server for you. To look at a screen, `npx scryflow render --url <its origin> "<feature>/<flow>/<step>"` writes a PNG of it and prints the path. `--size phone` and `--theme dark` change how it is shown.
 
 ## Answer the comments
 
 `npx scryflow comments --json` lists the open ones (`bunx` in a Bun project). Run every `scryflow` command in the folder that holds the Vite config, or pass `--root <dir>`. `ref` names the feature, the flow and, when it is about one screen, the step. The names are from when it was written, so go by `file` when one has changed. `elements` are the elements it points at, if any: `locator` is how a flow would find one, such as a role and its name, and `html` is how it starts. `env` says the screen size, the theme, the branch and the commit it was written on. `attachments` are files added to it, each with a `path` you can open.
+
+To see what a comment is about, `npx scryflow render --url <the dev server's origin> --comment <id>` writes a PNG of its screen, in the size and theme it was written in, and one of each element it points at.
 
 Fix what it asks and run the feature. If the app already does it, add the `expect` that shows so. If it asks to write something down, add a `note`. Then say what you did with `npx scryflow comments reply <id> "<text>"`, adding `--attach <file>` to show an image, and close it with `npx scryflow comments resolve <id>`. An id can be shortened to its first characters.
