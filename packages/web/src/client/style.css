@@ -57,7 +57,7 @@ textarea {
   font: inherit;
   color: inherit;
 }
-button {
+:where(button:not(.parts *)) {
   padding: 6px 12px;
   border: 0;
   border-radius: 99px;
@@ -66,11 +66,11 @@ button {
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
 }
-button:active {
+:where(button:not(.parts *)):active {
   background: var(--fill);
 }
 @media (hover: hover) {
-  button:hover {
+  :where(button:not(.parts *)):hover {
     background: var(--hover);
   }
 }
@@ -114,7 +114,7 @@ iframe {
     0 8px 24px light-dark(rgb(0 0 0 / 0.08), transparent);
 }
 /* 読む物を載せる面は、奥の字が混ざらない濃さにする */
-:is(.side.open, .note-card, .menu).float {
+.note-card.float {
   background: var(--thick);
   backdrop-filter: blur(16px);
   -webkit-backdrop-filter: blur(16px);
@@ -175,46 +175,12 @@ kbd {
   padding: 0 12px;
   font-weight: 500;
 }
-/* 溝の上を、白い印が滑る */
-.switch {
-  position: relative;
-  display: flex;
-  flex: 1;
-  isolation: isolate;
-  padding: 2px;
-  border-radius: 8px;
-  background: var(--fill);
-}
-[data-slot="segmented-control-item"] {
-  flex: 1;
-  padding: 4px 8px;
-  border-radius: 6px;
-  color: var(--quiet);
-  font-weight: 500;
-  text-align: center;
-  cursor: pointer;
-}
-[data-slot="segmented-control-item"]:is(:hover, [data-checked]) {
-  color: var(--ink);
-}
-[data-slot="segmented-control-indicator"] {
-  position: absolute;
-  z-index: -1;
-  top: var(--segmented-control-indicator-top);
-  left: 0;
-  translate: var(--segmented-control-indicator-left);
-  width: var(--segmented-control-indicator-width);
-  height: var(--segmented-control-indicator-height);
-  border-radius: 6px;
-  background: light-dark(#fff, #525252);
-  box-shadow: 0 1px 2px rgb(0 0 0 / 0.08);
-  transition: translate 0.2s var(--spring);
-}
-[data-slot="segmented-control-indicator"][data-activation-direction="none"] {
-  transition: none;
-}
-
 /* ---- 置き場所 */
+
+/* React で描く所の入れ物。箱を作らず、中の物を shell に直に置く */
+.parts.wrap {
+  display: contents;
+}
 
 .modes {
   position: absolute;
@@ -248,16 +214,6 @@ kbd {
   max-width: min(var(--side), calc(100vw - var(--away) * 3 - 40px));
   padding: 4px;
   border-radius: 99px;
-}
-.opened {
-  flex: 0 1 auto;
-  min-height: 32px;
-  padding: 0 12px 0 4px;
-  overflow: hidden;
-  border-radius: 99px;
-  font-size: 14px;
-  font-weight: 600;
-  text-overflow: ellipsis;
 }
 /* 左の欄は、中身が増減しても高さを変えない */
 .side.open {
@@ -295,13 +251,6 @@ kbd {
     opacity: 0.4;
   }
 }
-.side > header {
-  display: flex;
-  flex: none;
-  align-items: center;
-  gap: 4px;
-  padding: 8px;
-}
 /* 右上の設定と、右下の倍率に重ねない */
 .side.right {
   top: calc(max(var(--away), env(safe-area-inset-top)) + 52px);
@@ -321,9 +270,6 @@ kbd {
   border-radius: 99px;
   cursor: default;
   pointer-events: auto;
-}
-.corner > ui-popover {
-  display: contents;
 }
 .corner.top {
   top: max(var(--away), env(safe-area-inset-top));
@@ -387,61 +333,6 @@ kbd {
 .device > iframe {
   width: 100%;
   height: 100%;
-}
-/* 設定。1行に1つ並べ、選んだ物に印を付ける */
-.menu {
-  display: grid;
-  min-width: 176px;
-  margin: 0;
-  padding: 4px;
-  border: 0;
-  border-radius: 12px;
-  color: inherit;
-  pointer-events: auto;
-  transform-origin: var(--transform-origin);
-  transition:
-    opacity 0.16s,
-    scale 0.2s var(--spring);
-}
-.menu:is([data-starting-style], [data-ending-style]) {
-  opacity: 0;
-  scale: 0.97;
-}
-.menu ui-radio-group {
-  display: grid;
-}
-.menu ui-radio-group + ui-radio-group {
-  margin-top: 4px;
-  padding-top: 4px;
-  border-top: 1px solid var(--line);
-}
-.menu label {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 32px;
-  padding: 0 12px 0 8px;
-  border-radius: 8px;
-  cursor: pointer;
-}
-.menu label:has(:focus-visible) {
-  background: var(--hover);
-}
-.menu small {
-  margin-left: auto;
-  color: var(--quiet);
-  font-size: inherit;
-  font-variant-numeric: tabular-nums;
-}
-.menu ui-radio {
-  width: 16px;
-  height: 16px;
-  outline: none;
-}
-@media (hover: hover) {
-  .menu label:hover {
-    background: var(--hover);
-  }
 }
 .cover {
   position: absolute;
@@ -542,14 +433,6 @@ kbd {
 }
 .spec .prose li + li {
   margin-top: 4px;
-}
-/* 画面を開いている間は、一覧の下に要件を出す */
-.side:has(.beside) > [data-slot="scroll-area"]:first-of-type {
-  flex: 0 1 auto;
-  max-height: 50%;
-}
-.side > [data-slot="scroll-area"]:has(.beside) {
-  border-top: 1px solid var(--line);
 }
 .title {
   position: absolute;
@@ -780,37 +663,6 @@ circle.tie.must {
 }
 
 /* ---- 左と右の欄 */
-[data-slot="scroll-area"] {
-  position: relative;
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  min-height: 0;
-  overflow: hidden;
-}
-[data-slot="scroll-area-viewport"] {
-  flex: 1;
-  min-height: 0;
-  overscroll-behavior: contain;
-  mask-image: linear-gradient(
-    transparent,
-    #000 4px calc(100% - 16px),
-    transparent
-  );
-}
-[data-slot="scroll-area-scrollbar"] {
-  width: 8px;
-  padding: 6px 2px;
-  opacity: 0;
-  transition: opacity 0.2s;
-}
-[data-slot="scroll-area-scrollbar"][data-visible] {
-  opacity: 1;
-}
-[data-slot="scroll-area-thumb"] {
-  border-radius: 99px;
-  background: var(--faint);
-}
 .body {
   padding: 4px 8px 8px;
 }
@@ -853,8 +705,8 @@ circle.tie.must {
   font-weight: 600;
 }
 /* 塗るのは、今いる所の1つだけにする */
-ui-collapsible[data-open]
-  > .row.on:has(+ ui-collapsible-panel .step[aria-current]) {
+[data-slot="collapsible"][data-open]
+  > .row.on:has(+ [data-slot="collapsible-panel"] .step[aria-current]) {
   background: none;
 }
 .row small {
@@ -933,80 +785,6 @@ button.mark > :last-child {
     opacity: 1;
   }
 }
-[data-slot="collapsible-panel"] {
-  height: var(--collapsible-panel-height);
-  overflow: hidden;
-  transition:
-    height 0.2s var(--spring),
-    opacity 0.2s;
-}
-[data-slot="collapsible-panel"]:is([data-starting-style], [data-ending-style]) {
-  height: 0;
-  opacity: 0;
-}
-/* ファイルの一覧と、選んだファイル */
-.side > h2 {
-  flex: none;
-  padding: 12px 16px 4px;
-  font-weight: 600;
-}
-.side ui-tree {
-  display: block;
-  padding: 0 4px 4px;
-}
-[data-slot="tree-item"] {
-  display: block;
-  outline: none;
-}
-[data-slot="tree-label"] {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  height: 32px;
-  padding: 0 8px 0 calc((var(--tree-level, 1) - 1) * 16px + 4px);
-  border-radius: 8px;
-  cursor: pointer;
-}
-[data-slot="tree-label"] > .icon {
-  color: var(--quiet);
-}
-[data-slot="tree-label"] > span:last-child {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-[data-slot="tree-label"] > i {
-  flex: none;
-  width: 14px;
-}
-[data-slot="tree-label"][data-current] {
-  background: var(--fill);
-  font-weight: 600;
-}
-[data-slot="tree-item"]:focus-visible > [data-slot="tree-label"] {
-  outline: 2px solid var(--ink);
-  outline-offset: -2px;
-}
-[data-slot="tree-indicator"] {
-  display: grid;
-  flex: none;
-  place-items: center;
-  width: 14px;
-  color: var(--quiet);
-  transition: rotate 0.24s var(--spring);
-}
-[data-slot="tree-indicator"] .icon {
-  width: 12px;
-  height: 12px;
-}
-[data-slot="tree-indicator"][data-expanded] {
-  rotate: 90deg;
-}
-@media (hover: hover) {
-  [data-slot="tree-label"]:not([data-current]):hover {
-    background: var(--hover);
-  }
-}
 .sheet {
   position: absolute;
   inset: 0;
@@ -1018,11 +796,11 @@ button.mark > :last-child {
   background: var(--paper);
   pointer-events: auto;
 }
-.side.open:not(.right) ~ .sheet {
+:host([data-board]) .sheet {
   padding-top: var(--away);
   padding-left: calc(var(--wide) + var(--away) * 2);
 }
-.side.right ~ .sheet {
+:host([data-right]) .sheet {
   padding-right: calc(var(--side) + var(--away) * 2);
 }
 .sheet > header {
@@ -1450,7 +1228,7 @@ textarea:focus-visible {
   }
 }
 @media (max-width: 1100px) {
-  .side.right ~ .sheet {
+  :host([data-right]) .sheet {
     padding-right: calc(var(--away) * 2);
   }
 }
@@ -1460,13 +1238,13 @@ textarea:focus-visible {
     height: 40px;
   }
   .edge,
-  .side.open:not(.right, :has(~ .right)) ~ .corner.top,
+  :host([data-board]:not([data-right])) .corner.top,
   /* 真ん中の道具と重なる幅。指でつまんで拡大できる */
   .corner.bottom,
-  .side:not(.right):has(~ .right:not([hidden])) {
+  :host([data-right]) .side:not(.right) {
     display: none;
   }
-  .side.side ~ .sheet.sheet {
+  :host .sheet.sheet.sheet {
     padding: 56px var(--away) 0;
   }
   .side.open {

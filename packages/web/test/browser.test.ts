@@ -551,3 +551,76 @@ test("CLI の run は、アプリが動いていなければ、立ててと言�
     (await ran("--url", "http://127.0.0.1:9", "--size", "huge")).code,
   ).toBe(2);
 });
+
+// 試作の間だけ置く。左の欄がどう見えるかを、CI の log から絵に戻して確かめる
+test("左の欄の絵を log に出す", async () => {
+  const tab = await browser.newPage({ ...VIEW, deviceScaleFactor: 2 });
+  tab.on("pageerror", (e) =>
+    console.log(`PAGEERROR ${e.message} ${e.stack?.slice(0, 900)}`),
+  );
+  tab.on("console", (m) => {
+    if (m.type() === "error") console.log(`CONSOLE ${m.text().slice(0, 600)}`);
+  });
+  const shot = async (
+    name: string,
+    clip?: { x: number; y: number; width: number; height: number },
+  ) => {
+    const text = (
+      await tab.screenshot({ clip, type: "jpeg", quality: clip ? 80 : 45 })
+    ).toString("base64");
+    const parts = text.match(/.{1,3000}/g) ?? [];
+    parts.forEach((part, i) =>
+      console.log(`SHOT ${name} ${i + 1}/${parts.length} ${part}`),
+    );
+  };
+  const left = { x: 0, y: 0, width: 420, height: 800 };
+  try {
+    await tab.goto(server.resolvedUrls?.local[0] ?? "");
+    await tab.evaluate(() => {
+      const back = document.createElement("div");
+      back.style.cssText =
+        "position:fixed;inset:0 auto 0 0;width:200px;z-index:-1;background:repeating-linear-gradient(45deg,#e11d48 0 14px,#facc15 14px 28px,#0ea5e9 28px 42px,#111 42px 56px)";
+      document.body.append(back);
+    });
+    await tab.getByRole("toolbar", { name: "Tools" }).waitFor();
+    await tab.waitForTimeout(800);
+    await shot("side-closed", { ...left, height: 120 });
+    await tab.getByRole("button", { name: "Flows", exact: true }).click();
+    await tab.waitForTimeout(900);
+    await shot("side-open", left);
+    await tab.getByRole("radio", { name: "Tests" }).click();
+    await tab.waitForTimeout(900);
+    await shot("side-tests", left);
+    await tab.getByRole("button", { name: "Overview", exact: true }).click();
+    await tab.waitForTimeout(2500);
+    await shot("overview");
+    await tab.emulateMedia({ colorScheme: "dark" });
+    await tab.waitForTimeout(900);
+    await shot("side-dark", left);
+    console.log(
+      `FACTS side ${await tab.evaluate(() => {
+        const shadow = document.querySelector("scryflow-tool")?.shadowRoot;
+        const side = shadow?.querySelector(".side");
+        const go = shadow?.querySelector(".go");
+        const seg = shadow?.querySelector('[role="radio"]');
+        const style = (x: Element | null | undefined) => {
+          if (!x) return null;
+          const s = getComputedStyle(x);
+          const box = x.getBoundingClientRect();
+          return `${s.position} ${s.display} ${s.padding} r=${s.borderRadius} bg=${s.backgroundColor} c=${s.color} f=${s.font} ${Math.round(box.width)}x${Math.round(box.height)}`;
+        };
+        return JSON.stringify({
+          side: style(side),
+          sideClass: side?.className,
+          go: style(go),
+          seg: style(seg),
+          thumb: style(
+            shadow?.querySelector(".parts [data-slot=scroll-area-thumb]"),
+          ),
+        });
+      })}`,
+    );
+  } finally {
+    await tab.close();
+  }
+}, 90_000);

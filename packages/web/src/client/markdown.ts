@@ -9,7 +9,7 @@ const KINDS = [
 ] as const;
 const kindOf = (line: string) =>
   KINDS.find(([, test]) => test.test(line))?.[0] ?? "p";
-const escape = (text: string) =>
+export const escape = (text: string) =>
   text.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
 const inline = (text: string) =>
   escape(text)
