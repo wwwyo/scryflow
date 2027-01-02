@@ -1,5 +1,4 @@
 // Liqui Design の Radio Group（https://liqui.design/docs/components/radio-group、MIT）を UI SDK の上に置き換えた物。
-// 丸は面を持たない。選ぶと、色が付いて中に点が出る。
 import {
   Radio as UiRadio,
   RadioGroup as UiRadioGroup,
@@ -38,7 +37,6 @@ export function Radio({ className, ...props }: ComponentProps<typeof UiRadio>) {
   );
 }
 
-/** 丸と文を1つにまとめ、行のどこを押しても選べるようにする */
 export function RadioLabel({ className, ...props }: ComponentProps<"label">) {
   return (
     <label

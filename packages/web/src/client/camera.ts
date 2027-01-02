@@ -1,4 +1,3 @@
-// 図を動かす・拡大する。proto（wwwyo/skills）の camera を、この図に要る分だけ移した物。
 export interface Pose {
   x: number;
   y: number;
@@ -14,7 +13,6 @@ const calm = matchMedia("(prefers-reduced-motion: reduce)");
 
 export class Camera {
   pose: Pose = { x: 0, y: 0, z: 1 };
-  /** 直前に押したのが、図を動かすためだったか */
   dragged = false;
   size = { w: 0, h: 0 };
   #speed: Pose = { x: 0, y: 0, z: 0 };
@@ -35,7 +33,6 @@ export class Camera {
     this.stop();
     this.#place({ ...this.pose, ...pose });
   }
-  /** ばねで近づく。途中で呼んでも、今の位置と速さから続ける */
   glide(to: Partial<Pose>) {
     const goal = { ...this.pose, ...to };
     if (calm.matches) {
@@ -93,7 +90,6 @@ export class Camera {
     );
   }
 
-  /** 図を見失わないように、端が少しは残る所で止める */
   #place({ x, y, z }: Pose) {
     const keep = 80;
     this.pose = {

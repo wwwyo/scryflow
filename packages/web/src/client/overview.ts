@@ -1,4 +1,3 @@
-// 機能1つのフローを全部並べる。フロー1本が1段で、画面は順に右へ並べる。
 import type { Board, Row, Tag, Tile } from "./board.ts";
 import { Camera } from "./camera.ts";
 import { el, find, hitIn, sleep, spotOf, textOf, within } from "./dom.ts";
@@ -16,74 +15,49 @@ interface Card extends Tile {
   root: HTMLElement;
   x: number;
   y: number;
-  /** 中身を出し終えた記録 */ shown?: string;
-  /** 前の画面の中の、押した所 */ source: DOMRect[];
+  shown?: string;
+  source: DOMRect[];
   from?: Card;
   tags: Placed[];
-  /** 左の枠との間のうち、この枠の note に使う幅（図の中での px） */ lead: number;
+  lead: number;
 }
-/** 置いた note */
 interface Placed {
   tag: Tag;
   root: HTMLElement;
-  /** 要素に付けた物は、近い側の横に置く。画面そのものに付けた物は下に並べる */
   side: "left" | "right" | "foot";
-  /** 枠の上からの高さ（図の中での px） */
   top: number;
 }
-/** フロー1本の段 */
 interface Line extends Omit<Row, "tiles"> {
   cards: Card[];
   head: HTMLElement;
-  /** 段の左に置く、要件の紙とフローの note */
   stack: HTMLElement;
-  /** 紙の大きさ（画面での px）と、縮める割合。無ければ、この段に要件が無い */
   paper?: { w: number; h: number; scale: number };
-  /** 枠の下にはみ出す note の高さ（画面での px） */
   foot: number;
-  /** 段の、紙から終わりまで */
   box: DOMRect;
 }
 export interface Actions {
   open(frame: Frame): void;
-  /** まだ中身の無い枠を押した */
   bare(): void;
-  /** 本物の画面の、今のページとスクロールの位置 */
   live(): { page: string; scroll: Frame["scroll"] };
-  /** 広げた紙を読む */
   read(page: Paper): void;
-  /** note を指した */
   mark(spots: (Spot & { state: string })[]): void;
-  /** 本物の画面を出す所 */
   place(): DOMRect;
-  /** 左と右の欄の幅。隠れない所に図を出す */
   inset(): { left: number; right: number };
 }
-/** 枠と枠の間と、段と段の間（画面での px）。段の間には、次の段の名前が入る */
 const GAP = { x: 52, y: 88 };
-/** 枠の上の見出しの高さ（画面での px） */
 const HEAD = 28;
-/** 上と下の道具に隠れない所（画面での px） */
 const [TOP, BOTTOM] = [96, 72];
-/** 図を全部見せる時の、いちばん大きい倍率 */
 const MOST = 0.6;
-/** 図を全部見せる時の、枠の長い辺（画面での px）。何の画面かが分かる所で止め、入らない分は動かして見る */
 const LEAST = 110;
-/** note と紙を縮めずに出す、枠の長い辺（画面での px） */
 const FULL = 300;
-/** 要件の紙の幅（画面での px）。画面の枠より目立たせず、長い時だけ広げる */
 const PAPER = [200, 280];
-/** 枠の横に置く note の幅と、枠との間（画面での px） */
 const [SIDE, NEAR] = [148, 14];
-/** 広げた紙の、文章の幅（画面での px）。style.css の .sheet .prose と同じ */
 const READ = 720;
-/** 続けて描く時間（ms） */
 const BREATH = 12;
 const SVG = "http://www.w3.org/2000/svg";
 
 export class Overview implements Stage {
   readonly root = el("div", { className: "overview", tabIndex: -1 });
-  /** 図の倍率。要素を指している間も押せるよう、図とは別に置く */
   readonly corner = el("div");
   readonly #world = el("div", { className: "world" });
   readonly #lines = document.createElementNS(SVG, "svg");
@@ -92,9 +66,7 @@ export class Overview implements Stage {
   readonly #act: Actions;
   #cards: Card[] = [];
   #rows: Line[] = [];
-  /** 全部を見せた時の、図の位置 */
   #seen = "";
-  /** note の、図の中での倍率 */
   #k = 1;
   #now: string | null = null;
   #filling = 0;
@@ -132,11 +104,9 @@ export class Overview implements Stage {
   #tools() {
     seat(this.corner, Zoom).draw({ zoom: (by) => this.zoom(by) });
   }
-  /** 欄と並べる広さがあるか。無ければ縦に積む */
   get #wide() {
     return this.root.clientWidth > 760;
   }
-  /** 紙が縦に収まる幅を選ぶ。それでも長ければ、読める所まで縮めて下へはみ出す */
   #measure(row: Line) {
     row.paper = undefined;
     if (!row.spec && !row.notes.length) return;
@@ -150,14 +120,12 @@ export class Overview implements Stage {
       if (h <= tall) return;
     }
   }
-  /** いちばん大きい枠 */
   get #cell() {
     return {
       w: Math.max(1, ...this.#cards.map(({ size }) => size.w)),
       h: Math.max(1, ...this.#cards.map(({ size }) => size.h)),
     };
   }
-  /** 図の倍率が z の時の、note と紙の倍率。枠が小さい時は一緒に縮め、近づいて読む */
   #scale(z: number) {
     const { w, h } = this.#cell;
     return this.#cards.length ? Math.min(1, (Math.max(w, h) * z) / FULL) : 1;
@@ -169,7 +137,7 @@ export class Overview implements Stage {
   }
   draw({ rows, now }: Board) {
     this.#now = now;
-    // iframe は動かすと中身が消えるので、残る枠は置いたままにする
+    // iframe は動かすと中身が消える: https://developer.chrome.com/blog/movebefore-api
     const old = new Map(this.#cards.map((card) => [card.id, card]));
     const lines = new Map(this.#rows.map((row) => [row.id, row]));
     const made = new Map<string, Card>();
@@ -200,7 +168,6 @@ export class Overview implements Stage {
       line.head.textContent = tiles.length ? row.title : "";
       const open = (page: Paper, node: Element) =>
         void this.#spread(page, node);
-      // 同じ中身なら作り直さない。指している要素が替わると、指し直しになる
       const written = JSON.stringify([row.spec, row.notes, row.title]);
       if (line.stack.dataset.written !== written) {
         line.stack.dataset.written = written;
@@ -221,12 +188,10 @@ export class Overview implements Stage {
     const { x, y, z } = this.#camera.pose;
     const still = this.#seen === [x, y, z].join();
     this.#place();
-    // 全部を見せたまま動かしていなければ、note が増えても全部を見せる
     if (still) this.whole();
     this.#moved();
     void this.#fill();
   }
-  /** 枠の中身を、今の画面から順に、止まらないよう少しずつ出す */
   async #fill() {
     const turn = ++this.#filling;
     const live = this.#act.live();
@@ -239,7 +204,6 @@ export class Overview implements Stage {
       const shown = `${frame?.made} ${card.size.w}`;
       if (!frame || !stage || card.shown === shown) continue;
       stage.replaceChildren();
-      // 今の画面は、今のスクロールの位置から引く
       show(stage, {
         ...frame,
         size: card.size,
@@ -255,7 +219,6 @@ export class Overview implements Stage {
     await new Promise(requestAnimationFrame);
     this.#aim();
   }
-  /** 押した所を、今出ている枠の中で探す */
   #aim() {
     for (const card of this.#cards) {
       const { from } = card;
@@ -278,7 +241,6 @@ export class Overview implements Stage {
   zoom(by: number) {
     this.#camera.zoom(by);
   }
-  /** その状態が本物の画面と重なる位置 */
   over(id: string | null) {
     const card = this.#cards.find((x) => x.id === id);
     if (!card) return;
@@ -286,7 +248,6 @@ export class Overview implements Stage {
     const z = width / card.size.w;
     return { x: x - card.x * z, y: y - card.y * z, z };
   }
-  /** 触っていた画面から引き始める。無ければ、同じページの画面から */
   start(id: string | null) {
     const { page } = this.#act.live();
     const pose = this.over(
@@ -299,9 +260,7 @@ export class Overview implements Stage {
     const pose = this.over(id);
     if (pose) await this.#camera.glide(pose);
   }
-  /** 紙を広げる前の、図の位置 */
   #before?: ReturnType<Overview["over"]>;
-  /** 紙が読む大きさになるまで近づいてから、中身を出す */
   async #spread(page: Paper, node: Element) {
     const { pose } = this.#camera;
     const box = node.getBoundingClientRect();
@@ -309,7 +268,6 @@ export class Overview implements Stage {
     const w = Math.min(READ, width - 48);
     const by = w / box.width;
     this.#before = pose;
-    // 途中で図を動かされても、中身は出す
     await Promise.race([
       this.#camera.glide({
         x: left + (width - w) / 2 - (box.x - pose.x) * by,
@@ -318,10 +276,8 @@ export class Overview implements Stage {
       }),
       sleep(500),
     ]);
-    // 近づく間に俯瞰を閉じていたら、出さない
     if (this.root.isConnected) this.#act.read(page);
   }
-  /** 広げた紙を閉じたら、元の位置に戻す */
   fold() {
     if (this.#before) void this.#camera.glide(this.#before);
     this.#before = undefined;
@@ -334,7 +290,6 @@ export class Overview implements Stage {
     const { clientHeight } = this.root;
     const { left, width } = this.#room();
     const z = this.#cards.length ? this.#fit(w, h, width) : 1;
-    // 入り切らない時は、今の画面が見える所を出す
     const live = this.#cards.find(({ id }) => id === this.#now);
     const [free, tall] = [
       clientHeight - h * z,
@@ -357,7 +312,6 @@ export class Overview implements Stage {
     const { left, right } = this.#act.inset();
     return { left, width: this.root.clientWidth - left - right };
   }
-  /** 全部入る倍率。欄の出し入れで並びが変わらないよう、並べ方は左の欄がある時の幅で決める */
   #fit(
     w: number,
     h: number,
@@ -370,7 +324,6 @@ export class Overview implements Stage {
         LEAST / Math.max(cell.w, cell.h),
         Math.min(
           (width - 72) / w,
-          // 狭い窓では、縦に動かして見る
           this.#wide
             ? (this.root.clientHeight - TOP - BOTTOM) / h
             : Number.POSITIVE_INFINITY,
@@ -378,7 +331,6 @@ export class Overview implements Stage {
       ),
     );
   }
-  /** 段1つを、欄の間に大きく出す */
   #across({ box }: Line) {
     const { left, width } = this.#room();
     const tall = this.root.clientHeight - TOP - BOTTOM;
@@ -405,7 +357,6 @@ export class Overview implements Stage {
   #place() {
     for (const row of this.#rows) this.#measure(row);
     let z = 0.2;
-    // 間と文字は画面での大きさが変わらないので、倍率と交互に決める
     for (let i = 0; i < 8; i++) {
       if (i % 4 === 0) this.#feet(z);
       const { w, h } = this.#arrange(z);
@@ -420,7 +371,6 @@ export class Overview implements Stage {
     for (const { root, top, side } of this.#cards.flatMap(({ tags }) => tags))
       root.style.top = side === "foot" ? "" : `${top}px`;
   }
-  /** note を置く側と高さを決め、枠の下にはみ出す分を段ごとに測る */
   #feet(z: number) {
     for (const row of this.#rows)
       row.foot = Math.max(0, ...row.cards.map((card) => this.#pin(card, z)));
@@ -463,17 +413,14 @@ export class Overview implements Stage {
     foot.style.width = "";
     return low;
   }
-  /** 図の倍率が z の時の置き場所。紙と間は画面での大きさで決めるので、図の中では倍率で割る */
   #arrange(z: number) {
     const [cell, wide] = [this.#cell, this.#wide];
     const [gapX, gapY] = [GAP.x / z, GAP.y / z];
     const sheets = this.#rows.map((row) => this.#sheet(row, z));
-    // 始めの画面から始まる段の紙は、左の1列にそろえる
     const side = Math.max(
       ...sheets.map(({ w }, i) => (this.#rows[i]?.column ? 0 : w / z)),
     );
     const left = side && wide ? side + gapX : 0;
-    // 隣の枠との間は、どちらかの段に横の note がある所だけ広げる
     const spare = (column: number, to: "left" | "right") =>
       this.#rows.some((row) =>
         row.cards[column - row.column]?.tags.some((x) => x.side === to),
@@ -516,13 +463,11 @@ export class Overview implements Stage {
         ? last.x + cell.w + spare(row.column + row.cards.length - 1, "right")
         : from + w;
       right = Math.max(right, edge);
-      // 左の列の紙は、紙の無い段の横まで伸びてよい
       if (w && wide && !row.column) low = y + h + gapY / 2;
       const tall = Math.max(
         row.cards.length ? cell.h + row.foot / z : 0,
         w && wide && row.column ? h : 0,
       );
-      // 段だけを見る時は、機能の要件の紙を外す
       const start = row.spec && last ? x - lead : from;
       row.box = new DOMRect(
         start,
@@ -534,11 +479,9 @@ export class Overview implements Stage {
       y = end + gapY;
     }
     const page = (this.root.clientHeight - TOP - BOTTOM) / z;
-    // 長い紙に合わせて画面を小さくせず、紙は下へ動かして読む
     return { w: right, h: Math.max(end, Math.min(low - gapY / 2, page)) };
   }
 
-  /** 枠の見出しと道具を、今の中身に合わせる */
   #dress(card: Card) {
     const { root, id, size, frame, label, todo, wrong, notes } = card;
     const act = this.#act;
@@ -607,7 +550,6 @@ export class Overview implements Stage {
       ]),
     );
   }
-  /** 押した所の高さから次の画面へ、角を丸めた線を引く */
   #line({ size, todo, x, y, source, from, lead }: Card): SVGElement[] {
     if (!from) return [];
     const { pose } = this.#camera;
@@ -635,7 +577,6 @@ export class Overview implements Stage {
       draw("path", { class: "tip", d: `M${bx - 1},${by} l-8,-4.5 v9 z` }),
     ];
   }
-  /** 要素と note を結ぶ線 */
   #ties(card: Card): SVGElement[] {
     const { pose } = this.#camera;
     const k = this.#k * pose.z;
@@ -662,7 +603,6 @@ export class Overview implements Stage {
       ];
     });
   }
-  /** 押した所の囲み */
   #ring({ source, from }: Card): SVGElement[] {
     if (!from) return [];
     return source.map((box) => {
@@ -678,8 +618,6 @@ export class Overview implements Stage {
     });
   }
 
-  // ---- 指す
-  /** 枠の中なら要素、枠の上の見出しなら画面そのもの */
   pick(x: number, y: number): Hit | null {
     const { pose } = this.#camera;
     const at = (card: Card, above = 0) => {
@@ -697,7 +635,6 @@ export class Overview implements Stage {
     for (const each of this.#cards)
       for (const { root, tag } of each.tags) {
         const box = root.getBoundingClientRect();
-        // note を押したら、付いている要素か画面へのコメントにする
         if (covers(box, x, y))
           return {
             ...this.#screen(each),
@@ -723,7 +660,6 @@ export class Overview implements Stage {
     );
     return node && this.#hit(card, node);
   }
-  /** 要件の紙の中の、コメントを付けられる文 */
   #sentences() {
     return [
       ...this.#world.querySelectorAll(
@@ -777,7 +713,6 @@ export class Overview implements Stage {
       box: this.#onScreen(card, new DOMRect(0, 0, size.w, size.h)),
     };
   }
-  /** 丸ごと囲んだ枠は画面そのもの、一部なら中の要素 */
   sweep(area: DOMRect): Hit[] {
     const { pose } = this.#camera;
     const said = this.#sentences().filter((node) => {
@@ -847,7 +782,6 @@ export class Overview implements Stage {
     const node = doc ? find(spot.at, doc) : null;
     return node?.getBoundingClientRect().width ? node : null;
   }
-  /** その要素のある枠を真ん中に出す。枠の中も、要素が見える所まで動かす */
   bring(spot: Spot, state?: string | null) {
     const only = state && this.#cards.find(({ id }) => id === state);
     const cards = only
@@ -865,7 +799,6 @@ export class Overview implements Stage {
     this.#aim();
     if (cards[0]) void this.#camera.glide(this.#centered(cards[0]));
   }
-  /** 枠1つを大きく出す */
   one(id: string) {
     const card = this.#cards.find((x) => x.id === id);
     const row = this.#rows.find((x) => x.id === id);
@@ -879,7 +812,6 @@ export class Overview implements Stage {
 }
 
 type Point = [x: number, y: number];
-/** 折れ線の角を丸める */
 const rounded = (points: Point[]) =>
   points
     .map(([x, y], i) => {
@@ -896,7 +828,6 @@ const rounded = (points: Point[]) =>
     .join(" ");
 const covers = ({ left, top, right, bottom }: DOMRect, x: number, y: number) =>
   x >= left && x <= right && y >= top && y <= bottom;
-/** 枠からはみ出さない所だけ */
 const clipped = (
   { left, top, right, bottom }: DOMRect,
   { w, h }: { w: number; h: number },

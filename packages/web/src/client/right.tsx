@@ -51,7 +51,6 @@ function Branches({ list }: { list: Branch[] }) {
   ));
 }
 
-/** 広げて読む物。path が無ければ、フローに直接書いた要件 */
 export interface Sheet {
   name: string;
   title?: string;

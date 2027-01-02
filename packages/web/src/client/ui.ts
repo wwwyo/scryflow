@@ -41,13 +41,11 @@ export const ICONS = {
   again,
 };
 export type IconName = keyof typeof ICONS;
-/** React を使わない所の icon */
 export function iconOf(name: IconName) {
   const icon = el("span", { className: "icon", ariaHidden: "true" });
   icon.innerHTML = ICONS[name];
   return icon;
 }
-/** React を使わない所のボタン */
 export function button(props: Partial<HTMLButtonElement>, go: () => void) {
   const made = el("button", { type: "button", ...props });
   made.addEventListener("click", go);

@@ -1,5 +1,4 @@
 // Liqui Design の Scroll Area（https://liqui.design/docs/components/scroll-area、MIT）を UI SDK の上に置き換えた物。
-// つまみがガラスの面で、後ろに溝は無い。上下の端は、先がある時だけ薄くする。
 import {
   ScrollArea as UiScrollArea,
   ScrollAreaContent as UiContent,
@@ -18,7 +17,6 @@ const THUMB_GLASS = {
   bezel: 4,
 } satisfies Partial<GlassProps>;
 
-/** 中身が長ければ、その中だけ動く所。label は、読み上げる時の名前 */
 export function ScrollArea({
   label,
   className,

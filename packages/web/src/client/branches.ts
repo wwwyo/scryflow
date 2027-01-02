@@ -1,10 +1,8 @@
-// ファイルの path の一覧を、フォルダの木にする。
 export interface Branch {
   name: string;
   path: string;
-  /** フォルダの中身 */ inside?: Branch[];
+  inside?: Branch[];
 }
-/** フォルダを先に、名前の順で並べる */
 export function branches(paths: string[], at = ""): Branch[] {
   const inside = Map.groupBy(
     paths,

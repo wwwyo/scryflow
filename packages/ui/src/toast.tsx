@@ -1,5 +1,4 @@
 // Liqui Design の Toast（https://liqui.design/docs/components/toast、MIT）を UI SDK の上に置き換えた物。
-// 知らせは、上の真ん中に出る小さなガラスの面。
 import {
   createToaster,
   Toast as UiToast,

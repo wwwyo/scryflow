@@ -1,4 +1,3 @@
-// 枝を開閉できる一覧。面は持たず、ガラスの面の上に載せる。Tab では1回だけ止まり、矢印で移る。
 import {
   Tree as UiTree,
   TreeGroup,
@@ -44,7 +43,6 @@ export function TreeItemLabel({
   );
 }
 
-/** 枝の矢印。開くと下を向く */
 export function TreeItemIndicator({
   className,
   ...props

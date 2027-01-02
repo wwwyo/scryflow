@@ -1,5 +1,4 @@
 // Liqui Design の Toolbar（https://liqui.design/docs/components/toolbar、MIT）を UI SDK の上に置き換えた物。
-// 帯がガラスの面で、上に載る物は平ら。
 import {
   Toolbar as UiToolbar,
   ToolbarButton as UiToolbarButton,
@@ -35,7 +34,6 @@ export function Toolbar({
           <Glass
             {...STRIP_GLASS}
             {...glass}
-            // data-orientation は root に付くので、中身を並べる所は group 越しに読む
             contentClassName="flex items-center gap-1 p-[5px] lq-nest [--lq-inset:5px] [--lq-item-h:30px] group-data-[orientation=vertical]:flex-col group-data-[orientation=vertical]:items-stretch"
           />
         }

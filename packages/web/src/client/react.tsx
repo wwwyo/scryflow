@@ -1,4 +1,3 @@
-// React で描く所。Lit の画面の中に、所ごとに root を置く。部品は @scryflow/ui。
 import { Button } from "@scryflow/ui/button";
 import { Toggle, ToggleOwnsSurface } from "@scryflow/ui/toggle";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@scryflow/ui/tooltip";
@@ -13,12 +12,10 @@ const seats = new Set<() => void>();
 dark.addEventListener("change", themed);
 document.addEventListener("DOMContentLoaded", themed, { once: true });
 
-/** theme が替わった。描いてある所を全部描き直す */
 export function themed() {
   for (const draw of seats) draw();
 }
 
-/** at に View を描く。draw は、呼んだ時にはもう DOM に出している。要らなくなったら end を呼ぶ */
 export function seat<P extends object>(
   at: HTMLElement,
   View: ComponentType<P>,
@@ -26,7 +23,6 @@ export function seat<P extends object>(
   const root = createRoot(at);
   let now: P | undefined;
   const paint = () => {
-    // ガラスの kernel は document.body を使う。<head> の script から始まると、まだ無い
     if (!now || !document.body) return;
     const theme = marks.get("theme");
     at.classList.add("parts");
@@ -55,7 +51,6 @@ export const Icon = ({ name }: { name: IconName }) => (
   />
 );
 
-/** icon の道具。名前とキーは、乗せるか Tab で移ると出る。pressed を渡すと、押したままになる道具 */
 export function Tool({
   name,
   label,

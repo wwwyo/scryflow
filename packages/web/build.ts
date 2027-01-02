@@ -1,4 +1,3 @@
-// 配る物を dist に作る。画面側は依存ごと1つの script にまとめるので、入れる側に増える依存は vite だけになる。
 import { existsSync, realpathSync } from "node:fs";
 import { chmod, rm } from "node:fs/promises";
 import { join } from "node:path";
@@ -8,9 +7,7 @@ import { script } from "./src/bundle/script.ts";
 
 const path = (name: string) => fileURLToPath(new URL(name, import.meta.url));
 
-/** script に入る package と、その license */
 async function notice(name: string) {
-  // 部品の package だけが使う物は、そちらの node_modules にある。依存の依存（scheduler、tailwindcss など）は、使う package の隣にある
   const homes = ["node_modules", "../ui/node_modules"].map(path);
   const beside = homes.flatMap((home) =>
     ["react-dom", "@tailwindcss/cli"]

@@ -1,4 +1,3 @@
-// 左の欄。機能の一覧。見せ方は proto（wwwyo/skills）にそろえる。Tests の間だけ、流した結果を付ける。
 import {
   Collapsible,
   CollapsiblePanel,
@@ -32,19 +31,12 @@ export interface Hooks {
   turn: (to: Mode) => void;
   fold: () => void;
   verdict: (id: string) => Verdict | undefined;
-  /** 流しているフロー */
   running: () => string | null;
-  /** 今開いている画面 */
   now: () => string | null;
-  /** 俯瞰に移って、選んでいる機能の全部か、id のフローか画面を見せる */
   show: (id?: string) => void;
-  /** 画面を開いている間、一覧の下に出す note と要件 */
   spec: () => { notes: Said[]; page?: Paper };
-  /** 要件の文か、テストケースを押した。コメントを書く間だけ働く */
   about: (label: string, node: Element, state?: string) => void;
-  /** フローを流す */
   run: (ids: string[]) => void;
-  /** 描き直す */
   draw: () => void;
 }
 
@@ -60,25 +52,19 @@ const MARKS: Record<
 const stateOf = (verdict: Verdict | undefined) =>
   !verdict ? "none" : Object.keys(verdict.wrong).length ? "wrong" : "ok";
 
-/** 左の欄で選んでいる物 */
 export class Panel {
-  /** 俯瞰に出す機能の id */
   feature: string | null = null;
-  /** その中で選んだフローの id。無ければ、機能の全部を見ている */
   flow: string | null = null;
-  /** 一覧で下を開いた行 */
   readonly opened = new Set<string>();
   readonly hooks: Hooks;
 
   constructor(hooks: Hooks) {
     this.hooks = hooks;
   }
-  /** 見ている機能の題。欄を閉じている間も出す */
   get title() {
     return this.hooks.files.features.find(({ id }) => id === this.feature)
       ?.title;
   }
-  /** 機能かフローを選ぶ */
   choose(id: string) {
     const feature = this.hooks.files.features.find(
       (x) => x.id === id || x.flows.some((flow) => flow.id === id),
@@ -89,7 +75,6 @@ export class Panel {
     if (this.flow) this.opened.add(this.flow);
     this.hooks.draw();
   }
-  /** 一覧の行を押した。Tests では、その行がテストケース */
   press(label: string, flow: string, screen?: string) {
     return ({ currentTarget }: MouseEvent) => {
       this.choose(flow);
@@ -109,7 +94,6 @@ const State = ({ state }: { state: keyof typeof MARKS }) => {
   );
 };
 
-/** 行と、その下に畳める物。先頭の icon を指すと矢印に替わる */
 function Folds({
   panel,
   id,
@@ -285,7 +269,6 @@ function FeatureRow({
   );
 }
 
-/** 開いた欄の中身 */
 function Opened({ panel }: { panel: Panel }) {
   const { files, mode, turn, fold, spec, about } = panel.hooks;
   const { notes, page } = spec();
@@ -366,13 +349,11 @@ export interface Side {
   panel: Panel;
   open: boolean;
   width: number;
-  /** 幅の下限と上限 */
   least: number;
   most: number;
   widen: (to: number) => void;
 }
 
-/** 欄の右端。引くと幅が変わる */
 function Edge({ width, least, most, widen }: Side) {
   const drag = (e: Pressed<HTMLDivElement>) => {
     if (e.button) return;
@@ -411,12 +392,10 @@ function Edge({ width, least, most, widen }: Side) {
   );
 }
 
-/** 左の欄。閉じている間は、開く道具と、見ている機能の題だけを出す */
 export function Side(side: Side) {
   const { panel, open, width } = side;
   const { fold } = panel.hooks;
   if (open)
-    // 読む物を載せる面で、幅も変わる。屈折の絵を作り直さない frost にする
     return (
       <Glass
         role="complementary"

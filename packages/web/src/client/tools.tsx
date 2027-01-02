@@ -1,4 +1,3 @@
-// 下の真ん中の道具。帯は @scryflow/ui のガラスの面。
 import { Toggle } from "@scryflow/ui/toggle";
 import { Toolbar, ToolbarButton } from "@scryflow/ui/toolbar";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@scryflow/ui/tooltip";

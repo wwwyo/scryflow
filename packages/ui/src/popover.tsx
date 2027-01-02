@@ -1,5 +1,4 @@
 // Liqui Design の Popover（https://liqui.design/docs/components/popover、MIT）を UI SDK の上に置き換えた物。
-// 浮いた面は、奥を強く屈折する、持ち上がったガラス。
 import {
   Popover,
   PopoverContent as UiPopoverContent,

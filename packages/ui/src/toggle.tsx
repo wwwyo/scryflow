@@ -4,7 +4,6 @@ import { createContext, use, type ComponentProps } from "react";
 import { cn } from "./cn.ts";
 import { Glass, type GlassProps } from "./glass.tsx";
 
-/** 自分でガラスの面を持つか。帯（Toolbar）の上では持たない。面を重ねると、上の面は下の面の色を屈折する */
 export const ToggleOwnsSurface = createContext(true);
 
 const TOGGLE_GLASS = {

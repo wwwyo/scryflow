@@ -6,14 +6,11 @@ import type { Note } from "./types.ts";
 
 export interface Said {
   note: Note;
-  /** 書いてある所の名前 */
   at: string;
-  /** 書いてある画面の id。フローに書いた物なら無い */
   screen?: string;
 }
 type Open = (page: Paper, node: Element) => void;
 
-/** 題と本文の HTML。題は tag で包む */
 export const proseOf = (
   tag: "h2" | "h3",
   title: string | undefined,
@@ -28,7 +25,6 @@ function prose(html: string) {
   made.innerHTML = html;
   return made;
 }
-/** 全体を押せるようにする。go には、載っている物を渡す */
 function opener(name: string, go: (node: Element) => void) {
   const made = button({ className: "face", ariaLabel: name }, () => {
     if (made.parentElement) go(made.parentElement);
@@ -36,7 +32,6 @@ function opener(name: string, go: (node: Element) => void) {
   return made;
 }
 
-/** 俯瞰に出す、機能の要件の紙。open があれば、押して広げられる */
 export function sheetOf(page: Paper, open?: Open) {
   const made = el(
     "article",
@@ -51,7 +46,6 @@ export function sheetOf(page: Paper, open?: Open) {
 
 const isLong = ({ path, text }: Note) =>
   Boolean(path) || text.length > 160 || text.includes("\n\n");
-/** 俯瞰に出す、画面とフローの note。長い物は始めだけを出し、押して広げる。mark は、指している間 true */
 export function noteOf(
   { note, at }: Said,
   { open, mark }: { open?: Open; mark?: (on: boolean) => void } = {},

@@ -1,4 +1,3 @@
-// 要素を指して、コメントを書く。本物の画面と俯瞰のどちらでも、同じ口（Stage）で動く。
 import { Button } from "@scryflow/ui/button";
 import { Textarea } from "@scryflow/ui/textarea";
 import type { ReactNode } from "react";
@@ -24,38 +23,29 @@ export interface Hit {
   locator?: Locator;
   text: string;
   look: Look;
-  /** 画面での位置と、図の倍率 */ box: DOMRect;
+  box: DOMRect;
   scale: number;
 }
 export interface Stage {
   pick(x: number, y: number): Hit | null;
-  /** 囲んだ中の要素 */
   sweep(area: DOMRect): Hit[];
-  /** その要素が見えている所。state があれば、その状態の枠だけ */
   boxes(spot: Spot, state?: string | null): DOMRect[];
 }
 interface Hooks {
   stage: () => Stage;
   comments: () => Comment[];
-  /** 付けた機能・フロー・画面と、書いたファイル */
   where: (pointed?: Pointed) => Pick<Comment, "ref" | "file">;
-  /** 置けなければ null */
   attach: (file: File) => Promise<Attachment | null>;
-  /** できなければ、その理由 */
   send: (change: Change) => Promise<string | null>;
-  /** 指すのを始めた・やめた */
   turned: () => void;
   wheel: (e: WheelEvent) => void;
-  /** 要素の無い所にも書けるか */
   blank: () => boolean;
 }
 
-/** これより短いドラッグは、押したとみなす */
 const SLOP = 5;
 
 export class Pointing {
   readonly root = el("div", { className: "pointing" });
-  /** 指している間 */
   on = false;
   readonly #hooks: Hooks;
   readonly #rings = el("div");
@@ -68,13 +58,10 @@ export class Pointing {
     root: HTMLElement;
     paint: () => void;
     end: () => void;
-    /** 書いた物を送る。送れなければ false */ leave?: () => Promise<boolean>;
+    leave?: () => Promise<boolean>;
   };
-  /** 聞き取りをやめる */
   #hush?: () => void;
-  /** 要件を満たす所。要件の文を指している間だけ塗る */
   lit: (Spot & { state: string | null })[] = [];
-  /** コメントを付ける所 */
   #pointed: Pointed[] = [];
 
   constructor(hooks: Hooks) {
@@ -103,7 +90,6 @@ export class Pointing {
       from = new DOMPoint(e.clientX, e.clientY);
       this.#layer.setPointerCapture(e.pointerId);
     });
-    // ⇧ で足しても、書いている欄から焦点を外さない
     this.#layer.addEventListener("mousedown", (e) => e.preventDefault());
     this.#layer.addEventListener("pointermove", (e) => {
       const area = swept(e);
@@ -133,7 +119,6 @@ export class Pointing {
         ...(locator && { locator }),
       }));
       if (e.shiftKey && this.#card) this.#add(pointed);
-      // 書いたまま次の所を押したら、送ってから次へ移る
       else if ((await this.#card?.leave?.()) ?? true)
         this.#write(pointed, () => new DOMRect(e.clientX, e.clientY));
     });
@@ -152,7 +137,6 @@ export class Pointing {
     tick();
   }
 
-  /** 指している要素を、開発者ツールと同じ色で塗る。青は中身、緑は内側の余白、橙は外側の余白 */
   #show(hits: Hit[]) {
     fill(
       this.#aimed,
@@ -202,7 +186,6 @@ export class Pointing {
     this.#name.style.translate = `${Math.max(6, Math.min(innerWidth - this.#name.offsetWidth - 6, Math.min(...hits.map(({ box }) => box.left))))}px ${under ? Math.max(...hits.map(({ box }) => box.bottom)) + 8 : top - this.#name.offsetHeight - 8}px`;
   }
 
-  /** 吹き出しを開いている */
   get busy() {
     return Boolean(this.#card);
   }
@@ -213,7 +196,6 @@ export class Pointing {
     this.close();
     this.#hooks.turned();
   }
-  /** 開いている物を1つ閉じる。何も無ければ false */
   back() {
     if (this.#card) {
       this.close();
@@ -261,14 +243,12 @@ export class Pointing {
       },
     );
   }
-  /** 番号の印。どのコメントを開くかは、描くたびに替わる */
   readonly #pinned = new WeakMap<HTMLButtonElement, () => void>();
   #pin(seat: HTMLElement) {
     const pin = button({ className: "pin" }, () => this.#pinned.get(pin)?.());
     seat.append(pin);
     return pin;
   }
-  /** at の横に、吹き出しを開く */
   #open(
     at: () => DOMRect | undefined,
     name: string,
@@ -289,13 +269,11 @@ export class Pointing {
     if (!area) throw new Error("no textarea");
     return area;
   }
-  /** 左の欄の、要件の文かテストケースへのコメント。state はテストケースの画面 */
   about(label: string, node: Element, state: string | null = null) {
     this.#write([{ page: "", at: [], label, state, html: "" }], () =>
       node.getBoundingClientRect(),
     );
   }
-  /** 書いている間に添えた物。貼るか、選んで足す */
   #files(changed: () => void) {
     const picker = el("input", { type: "file", multiple: true });
     const held = {
@@ -359,8 +337,12 @@ export class Pointing {
             elements: this.#pointed,
             env: {
               url: location.origin,
-              size: marks.get("size") ?? undefined,
-              theme: marks.get("theme") ?? undefined,
+              size: marks.get("size") ?? `${innerWidth}x${innerHeight}`,
+              theme:
+                marks.get("theme") ??
+                (matchMedia("(prefers-color-scheme: dark)").matches
+                  ? "dark"
+                  : "light"),
             },
           },
         })) ?? "";
@@ -371,7 +353,6 @@ export class Pointing {
       this.close();
       return true;
     };
-    // 打ち始めたら、聞いた言葉が混ざらないように止める
     const typed = () => {
       if (on) turn(false);
     };
@@ -420,7 +401,6 @@ export class Pointing {
     this.#add(pointed);
     turn(Boolean(listen) && (marks.get("voice") ?? true));
   }
-  /** 同じコメントに付ける所を足す。もう一度選んだ所は外す */
   #add(pointed: Pointed[]) {
     const key = ({ state, at }: Pointed) => `${state} ${at.join()}`;
     const [old, next] = [
@@ -434,7 +414,6 @@ export class Pointing {
     if (left.length) this.#pointed = left;
     this.#card?.paint();
   }
-  /** 付けた所が今の画面に無ければ、beside の横に出す */
   read(note: Comment, beside: DOMRect) {
     const send = async (change: Change) => {
       if ((await this.#hooks.send(change)) === null) this.close();
@@ -523,7 +502,6 @@ const place = (node: HTMLElement, { x, y, width, height }: DOMRect) => {
   node.style.width = `${width}px`;
   node.style.height = `${height}px`;
 };
-/** 要る数だけ要素をそろえて、1つずつ直す */
 function fill<T>(
   root: HTMLElement,
   items: T[],
