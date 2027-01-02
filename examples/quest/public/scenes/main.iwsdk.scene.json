@@ -1,0 +1,97 @@
+{
+  "version": "iwsdk.scene.v1",
+  "units": "meters",
+  "components": {
+    "com.iwsdk.components.IBLGradient": {
+      "sky": [0.96, 0.94, 0.9, 1],
+      "equator": [0.8, 0.76, 0.7, 1],
+      "ground": [0.46, 0.42, 0.38, 1],
+      "intensity": 1
+    }
+  },
+  "environment": {
+    "toneMapping": "aces",
+    "exposure": 1
+  },
+  "resources": {},
+  "nodes": [
+    {
+      "id": "guide-card",
+      "name": "Guide card",
+      "content": {
+        "type": "asset",
+        "asset": "guide-card"
+      },
+      "transform": {
+        "position": [0, 1.34, -0.95],
+        "rotationDeg": [-10, 0, 0],
+        "scale": 0.1
+      },
+      "components": {
+        "Guide": {},
+        "PokeInteractable": {},
+        "RayInteractable": {}
+      }
+    },
+    {
+      "id": "ingredients-panel",
+      "name": "Ingredients",
+      "content": {
+        "type": "asset",
+        "asset": "ingredients-panel"
+      },
+      "transform": {
+        "position": [-0.53, 1.34, -0.95],
+        "rotationDeg": [-10, 0, 0],
+        "scale": 0.1
+      }
+    },
+    {
+      "id": "timer",
+      "name": "Timer",
+      "transform": {
+        "position": [0.52, 1.34, -0.95],
+        "rotationDeg": [-10, 0, 0]
+      },
+      "children": [
+        {
+          "id": "timer-ring",
+          "name": "Timer ring",
+          "content": {
+            "type": "asset",
+            "asset": "timer-ring"
+          },
+          "transform": {
+            "position": [0, 0.034, 0.006]
+          }
+        },
+        {
+          "id": "timer-panel",
+          "name": "Timer panel",
+          "content": {
+            "type": "asset",
+            "asset": "timer-panel"
+          },
+          "transform": {
+            "scale": 0.1
+          },
+          "components": {
+            "PokeInteractable": {},
+            "RayInteractable": {}
+          }
+        }
+      ]
+    },
+    {
+      "id": "fill-light",
+      "name": "Fill Light",
+      "components": {
+        "HemisphereLight": {
+          "skyColor": [0.96, 0.94, 0.9, 1],
+          "groundColor": [0.55, 0.52, 0.48, 1],
+          "intensity": 1
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,122 @@
+<style>
+  .card {
+    flex-direction: column;
+    width: 560px;
+  }
+
+  .content {
+    flex-direction: column;
+    gap: 10px;
+    padding-top: 30px;
+    padding-left: 32px;
+    padding-right: 32px;
+    padding-bottom: 22px;
+    min-height: 236px;
+  }
+
+  .eyebrow {
+    color: #ffb454;
+    font-size: 15px;
+    font-weight: 700;
+    letter-spacing: 1.6px;
+  }
+
+  .heading {
+    color: #fafaf7;
+    font-size: 38px;
+    font-weight: 700;
+    line-height: 1.2;
+  }
+
+  .body {
+    color: #d7d9de;
+    font-size: 22px;
+    line-height: 1.4;
+  }
+
+  .footer {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    padding-left: 24px;
+    padding-right: 24px;
+    padding-bottom: 24px;
+  }
+
+  .dots {
+    flex-direction: row;
+    gap: 8px;
+  }
+
+  .dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 5px;
+    background-color: #4a4c52;
+  }
+
+  .button {
+    align-items: center;
+    justify-content: center;
+    min-width: 132px;
+    height: 52px;
+    padding-left: 24px;
+    padding-right: 24px;
+    border-radius: 26px;
+    background-color: #34363b;
+    cursor: pointer;
+  }
+
+  .button:hover {
+    background-color: #46484e;
+  }
+
+  .primary {
+    background-color: #fafaf7;
+  }
+
+  .primary:hover {
+    background-color: #ffffff;
+  }
+
+  .label {
+    color: #fafaf7;
+    font-size: 20px;
+    font-weight: 700;
+  }
+
+  .primary-label {
+    color: #1c1d20;
+    font-size: 20px;
+    font-weight: 700;
+  }
+
+  .enter {
+    margin-left: 24px;
+    margin-right: 24px;
+    margin-bottom: 24px;
+  }
+</style>
+<Panel class="card">
+  <div class="content">
+    <span id="eyebrow" class="eyebrow">BEFORE YOU START</span>
+    <span id="title" class="heading">Oyakodon</span>
+    <span id="body" class="body">Chicken and egg rice bowl.</span>
+  </div>
+  <div class="footer">
+    <div id="back" class="button"><span class="label">Back</span></div>
+    <div class="dots">
+      <div id="dot-0" class="dot"></div>
+      <div id="dot-1" class="dot"></div>
+      <div id="dot-2" class="dot"></div>
+      <div id="dot-3" class="dot"></div>
+      <div id="dot-4" class="dot"></div>
+    </div>
+    <div id="next" class="button primary">
+      <span id="next-label" class="primary-label">Start cooking</span>
+    </div>
+  </div>
+  <div id="enter-xr" class="button enter">
+    <span class="label">Enter XR</span>
+  </div>
+</Panel>
