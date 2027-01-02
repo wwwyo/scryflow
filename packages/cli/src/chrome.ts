@@ -118,11 +118,18 @@ export async function openTab(url: string): Promise<Tab> {
       waiting.delete(answer.id);
       done(answer);
     });
+    const LOST = "Chrome stopped before it answered";
+    // Chrome が落ちると返事は来ないので、待っている物を全部終わらせる
+    socket.addEventListener("close", () => {
+      for (const done of waiting.values()) done({ error: { message: LOST } });
+      waiting.clear();
+    });
     const send = <T>(method: string, params: object, sessionId?: string) =>
       new Promise<T>((done, failed) => {
+        if (socket.readyState !== WebSocket.OPEN) throw new Refusal(LOST);
         const id = ++last;
         waiting.set(id, ({ result, error }) =>
-          error ? failed(new Error(error.message)) : done(result as T),
+          error ? failed(new Refusal(error.message)) : done(result as T),
         );
         socket.send(
           JSON.stringify({
