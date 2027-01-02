@@ -1,4 +1,3 @@
-// 画面の要素を、役割や見えている字で探す。
 import { computeAccessibleName, getRole } from "dom-accessibility-api";
 import type {
   RoleOptions,
@@ -36,7 +35,6 @@ const plain = (node: Element) => words(node.textContent ?? "");
 const seen = (node: Element) =>
   node.checkVisibility({ visibilityProperty: true });
 
-/** 中の要素。shadow root の中も見る */
 function* under(
   root: Document | Element,
   selector: string,
@@ -88,7 +86,6 @@ function role(
     (name === undefined || matches(computeAccessibleName(node), name, exact))
   );
 }
-/** その画面で1つに決まる探し方。無ければ undefined */
 export function locatorOf(node: Element): Locator | undefined {
   const name = words(computeAccessibleName(node));
   const own = getRole(node);
@@ -154,8 +151,7 @@ export function all(query: Query, doc: Document): Element[] {
               ? every("[data-testid]").filter((node) =>
                   fits(node.getAttribute("data-testid") ?? ""),
                 )
-              : // 同じ字を持つ要素が入れ子なら、いちばん内側
-                every(
+              : every(
                   "*:not(script, style, noscript, template, head, head *)",
                 ).filter(
                   (node) =>
@@ -167,7 +163,6 @@ export function all(query: Query, doc: Document): Element[] {
   }
 }
 
-/** だめだった時に出す、書いたとおりの形 */
 export function written(query: Query): string {
   const text = (x: TextMatch) => (typeof x === "string" ? `“${x}”` : String(x));
   const inner = query.in && written(query.in);

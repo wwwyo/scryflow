@@ -1,4 +1,3 @@
-// 左の欄。機能の一覧。見せ方は proto（wwwyo/skills）にそろえる。Tests の間だけ、流した結果を付ける。
 import "@ui-sdk/web/collapsible";
 import "@ui-sdk/web/segmented-control";
 import { html, nothing, type TemplateResult } from "lit";
@@ -15,19 +14,12 @@ export interface Hooks {
   turn: (to: Mode) => void;
   fold: () => void;
   verdict: (id: string) => Verdict | undefined;
-  /** 流しているフロー */
   running: () => string | null;
-  /** 今開いている画面 */
   now: () => string | null;
-  /** 俯瞰に移って、選んでいる機能の全部か、id のフローか画面を見せる */
   show: (id?: string) => void;
-  /** 画面を開いている間、一覧の下に出す note と要件 */
   spec: () => { notes: Said[]; page?: Paper };
-  /** 要件の文か、テストケースを押した。コメントを書く間だけ働く */
   about: (label: string, node: Element, state?: string) => void;
-  /** フローを流す */
   run: (ids: string[]) => void;
-  /** 描き直す */
   draw: () => void;
 }
 
@@ -44,23 +36,18 @@ const stateOf = (verdict: Verdict | undefined) =>
   !verdict ? "none" : Object.keys(verdict.wrong).length ? "wrong" : "ok";
 
 export class Panel {
-  /** 俯瞰に出す機能の id */
   feature: string | null = null;
-  /** その中で選んだフローの id。無ければ、機能の全部を見ている */
   flow: string | null = null;
-  /** 一覧で下を開いた行 */
   readonly #opened = new Set<string>();
   readonly #hooks: Hooks;
 
   constructor(hooks: Hooks) {
     this.#hooks = hooks;
   }
-  /** 見ている機能の題。欄を閉じている間も出す */
   get title() {
     return this.#hooks.files.features.find(({ id }) => id === this.feature)
       ?.title;
   }
-  /** 機能かフローを選ぶ */
   choose(id: string) {
     const feature = this.#hooks.files.features.find(
       (x) => x.id === id || x.flows.some((flow) => flow.id === id),
@@ -75,7 +62,6 @@ export class Panel {
     this.choose(flow);
     this.#hooks.show(screen);
   }
-  /** 一覧の行を押した。Tests では、その行がテストケース */
   readonly #press =
     (label: string, flow: string, screen?: string) =>
     ({ currentTarget }: Event) => {
@@ -123,7 +109,6 @@ export class Panel {
         : null;
     if (said) this.#hooks.about(textOf(said), said, screen);
   };
-  /** 行と、その下に畳める物。先頭の icon を指すと矢印に替わる */
   #folds(
     key: string,
     name: string,

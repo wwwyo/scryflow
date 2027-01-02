@@ -1,4 +1,3 @@
-// 小さな部品。動きは UI SDK（https://ui-sdk.dev）、icon は Phosphor（https://phosphoricons.com）の bold
 import "@ui-sdk/web/button";
 import "@ui-sdk/web/scroll-area";
 import "@ui-sdk/web/toggle";
@@ -58,9 +57,8 @@ interface Tool {
   pressed?: boolean;
   expanded?: boolean;
   side?: "top" | "bottom" | "left" | "right";
-  /** 名前をいつも見せる */ named?: boolean;
+  named?: boolean;
 }
-/** icon の道具。名前とキーは、乗せるか Tab で移ると出る */
 export const tool = (
   name: IconName,
   label: string,
@@ -90,10 +88,8 @@ export const tool = (
         ></ui-tooltip
       >`;
 };
-/** 帯の中の道具。Tab では帯に1回だけ止まり、矢印で移る */
 export const inBar = (each: TemplateResult) =>
   html`<ui-toolbar-button>${each}</ui-toolbar-button>`;
-/** 中身が長ければ、その中だけ動く所 */
 export const scroll = (name: string, inside: unknown, look = "") =>
   html`<ui-scroll-area
     ><ui-scroll-area-viewport role="region" aria-label=${name}
@@ -103,7 +99,6 @@ export const scroll = (name: string, inside: unknown, look = "") =>
     ><ui-scroll-area-scrollbar
       ><ui-scroll-area-thumb></ui-scroll-area-thumb></ui-scroll-area-scrollbar
   ></ui-scroll-area>`;
-/** Lit を使わない所のボタン */
 export function button(props: Partial<HTMLButtonElement>, go: () => void) {
   const outer = el("ui-button", {}, el("button", { type: "button", ...props }));
   outer.addEventListener("action", go);

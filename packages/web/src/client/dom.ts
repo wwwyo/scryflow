@@ -1,6 +1,5 @@
 import type { Path, Spot, Step } from "./types.ts";
 
-/** shadow root を持てるように、名前に - が要る */
 export const TAG = "scryflow-tool";
 
 export const el = <K extends keyof HTMLElementTagNameMap>(
@@ -17,7 +16,6 @@ export const sleep = (ms: number) =>
   new Promise((done) => setTimeout(done, ms));
 
 export function pathOf(target: Element): Path {
-  // snapshot の iframe の要素も来るので、instanceof では見分けられない
   const root = target.getRootNode() as Document | ShadowRoot;
   const parts: string[] = [];
   for (let node: Element | null = target; node; node = node.parentElement) {
@@ -26,7 +24,6 @@ export function pathOf(target: Element): Path {
       parts.unshift(id);
       break;
     }
-    // html の子には scryflow 自身も入るので、順番では数えない
     if (node.parentElement === target.ownerDocument.documentElement) {
       parts.unshift(node.localName);
       break;
@@ -53,15 +50,12 @@ export function find(path: Path, doc: Document = document): Element | null {
 
 const CONTROLS =
   "a, button, summary, label, [role=button], [role=tab], [role=menuitem], input, select, textarea";
-/** 押すと何かが起きるはずの要素 */
 export const controlOf = (target: Element) =>
   target.closest<HTMLElement>(CONTROLS);
 
-/** 押した物の名前。見えている字を優先する */
 export function labelOf(target: Element) {
   const named = controlOf(target) ?? target;
   const field = named as Partial<HTMLInputElement>;
-  // label の無い checkbox は、並んでいる字で呼ぶ
   const shown =
     field.labels?.[0] ??
     (field.type === "checkbox" || field.type === "radio"
@@ -78,7 +72,6 @@ export function labelOf(target: Element) {
   return label.length > 28 ? `${label.slice(0, 27)}…` : label;
 }
 
-/** 数だけの違いと、長くて切った終わりは、同じ名前とみなす */
 const alike = (a: string, b: string) => {
   const [x, y] = [a, b].map((text) =>
     text.replace(/\d+/g, "0").replace(/…$/, ""),
@@ -88,7 +81,6 @@ const alike = (a: string, b: string) => {
     (x.length > 9 && y.length > 9 && (x.startsWith(y) || y.startsWith(x)))
   );
 };
-/** 画面の外なら、見える所まで動かす */
 export const reveal = (node: Element | null | undefined) => {
   const box = node?.getBoundingClientRect();
   if (
@@ -99,9 +91,7 @@ export const reveal = (node: Element | null | undefined) => {
   )
     node?.scrollIntoView({ block: "center", behavior: "instant" });
 };
-/** 操作する要素。並びが変わって別の要素になっていたら、同じ名前の物を探す */
 export function seek({ at, label }: Step): Element | null {
-  // 押す要素を決めていないキーは、焦点のある所へ送る
   if (!at.length) return document.activeElement ?? document.body;
   const node = find(at);
   if (
@@ -115,7 +105,6 @@ export function seek({ at, label }: Step): Element | null {
   return named.length === 1 ? (named[0] ?? null) : null;
 }
 
-/** 画面の document と全部の shadow root。scryflow 自身は除く */
 export function* roots(
   root: Document | ShadowRoot,
 ): Generator<Document | ShadowRoot> {
@@ -125,7 +114,6 @@ export function* roots(
       yield* roots(node.shadowRoot);
 }
 
-/** その点の、いちばん内側の要素 */
 export function hitIn(doc: Document, x: number, y: number): Element | null {
   let hit =
     doc.elementsFromPoint(x, y).find(({ localName }) => localName !== TAG) ??
@@ -147,7 +135,6 @@ type Sides = readonly [
   bottom: number,
   left: number,
 ];
-/** 指した要素の見せ方に要る物 */
 export interface Look {
   name: string;
   size: string;
@@ -184,7 +171,6 @@ export const spotOf = (
   look: lookOf(node),
 });
 
-/** 囲んだ中に丸ごと入る要素。入れ子なら外側だけ */
 export function within(doc: Document, area: DOMRect): Element[] {
   const found: Element[] = [];
   const walk = (node: Element) => {
@@ -212,7 +198,6 @@ export function within(doc: Document, area: DOMRect): Element[] {
   return found;
 }
 
-/** 開き直す。ブラウザが入力欄を元の字で埋め直さないよう、先に空へ戻す */
 export function reopen() {
   for (const root of roots(document)) {
     for (const field of root.querySelectorAll<
@@ -229,7 +214,6 @@ export function reopen() {
   location.reload();
 }
 
-/** いちばん手前に置く。アプリの modal が開くと、その外は押せなくなるので中へ移る */
 export function front(host: HTMLElement) {
   const home =
     [...document.querySelectorAll("dialog:modal")].at(-1) ??

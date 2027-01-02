@@ -1,4 +1,3 @@
-// 右の欄に出すファイルの一覧と、選んだファイルの中身。見せ方は proto（wwwyo/skills）にそろえる。
 import "@ui-sdk/web/tree";
 import { html, nothing, type TemplateResult } from "lit";
 import { branches, type Branch } from "./branches.ts";
@@ -44,10 +43,8 @@ export function tree(
   >`;
 }
 
-/** 広げて読む物。path が無ければ、フローに直接書いた要件 */
 export interface Sheet {
   name: string;
-  /** 文から分けた、始めの `# ` */
   title?: string;
   text: string;
   path?: string;

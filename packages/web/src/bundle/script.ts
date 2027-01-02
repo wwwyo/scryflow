@@ -1,6 +1,5 @@
 import { build, type Plugin } from "vite";
 
-/** 1つの classic script にまとめる */
 export async function script(
   entry: string,
   minify: boolean,
@@ -10,10 +9,10 @@ export async function script(
     configFile: false,
     logLevel: "silent",
     plugins,
-    // 縮めると、Chrome に要る接頭辞の無い backdrop-filter が消える
     build: {
       write: false,
       minify,
+      // 縮めると、接頭辞の無い backdrop-filter が消える: https://github.com/parcel-bundler/lightningcss/issues/695
       cssMinify: false,
       lib: { entry, formats: ["iife"], name: "scryflow" },
     },

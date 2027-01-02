@@ -1,11 +1,9 @@
-// 配る物を dist に作る。画面側は依存ごと1つの script にまとめるので、入れる側に増える依存は vite だけになる。
 import { chmod, rm } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { script } from "./src/bundle/script.ts";
 
 const path = (name: string) => fileURLToPath(new URL(name, import.meta.url));
 
-/** script に入る package と、その license */
 async function notice(name: string) {
   const root = path(`node_modules/${name}`);
   const { version, license } = await Bun.file(`${root}/package.json`).json();
