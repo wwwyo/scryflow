@@ -1413,6 +1413,17 @@ textarea:focus-visible {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.attached {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.attached img {
+  display: block;
+  max-width: 100%;
+  max-height: 120px;
+  border-radius: 8px;
+}
 .talk {
   margin-inline-end: auto;
 }

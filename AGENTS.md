@@ -14,6 +14,7 @@ Core actions:
 
 bun の workspace。npm に出すのは `packages/web` の `scryflow` 1つ。
 
+- `packages/cli/`: terminal から使う `scryflow` command と、コメントの置き場。npm には出さず、build で `scryflow` の `dist/cli.js` に入る
 - `packages/web/`: 使う人の project に入る物。`src/` は `client`（ページに入る script）、`bundle`（フローを探してまとめる）、`server`（Request に答える）、`adapters`（vite）
 - `apps/web/`: scryflow が deploy して動かす HP と画面。[Void](https://void.cloud) の app で、決まりは `apps/web/AGENTS.md`。logo は `apps/web/public/`
 - `examples/web/`: 見本のアプリ。テストもこれを開く
