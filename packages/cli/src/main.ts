@@ -5,6 +5,7 @@ import { parseArgs } from "node:util";
 import {
   checkoutOf,
   openStore,
+  rootsBelow,
   userOf,
   type Attachment,
   type Comment,
@@ -127,6 +128,11 @@ async function attached(path: string): Promise<Attachment> {
 
 async function comments() {
   const all = await store().list();
+  const below = all.length ? [] : rootsBelow(root);
+  if (below.length)
+    throw new Refusal(
+      `No comments in ${root}, but there are some under ${below.join(", ")}. Pass --root <dir>`,
+    );
   const [action, ...args] = rest;
   if (action === "reply") {
     const [given, ...words] = args;

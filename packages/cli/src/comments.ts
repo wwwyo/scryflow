@@ -273,12 +273,23 @@ function folderOf(root: string): string {
     "--path-format=absolute",
     "--git-common-dir",
   );
+  const named = (path: string, id: string) =>
+    `${basename(path).replace(/[^\w.-]/g, "_")}-${createHash("sha1").update(id).digest("hex").slice(0, 12)}`;
+  if (!shared) {
+    const real = realpathSync(root);
+    return join(home, named(real, real));
+  }
   const inside = git(root, "rev-parse", "--show-prefix") ?? "";
-  const [named, id] = shared
-    ? [dirname(shared), `${shared}\n${inside}`]
-    : [realpathSync(root), realpathSync(root)];
-  const stamp = createHash("sha1").update(id).digest("hex").slice(0, 12);
-  return join(home, `${basename(named).replace(/[^\w.-]/g, "_")}-${stamp}`);
+  return join(home, named(dirname(shared), shared), inside);
+}
+const LOG = "comments.ndjson";
+/** root より下で、コメントを持っている root。root からの相対 path */
+export function rootsBelow(root: string): string[] {
+  const folder = folderOf(root);
+  if (!existsSync(folder)) return [];
+  return readdirSync(folder, { recursive: true, encoding: "utf8" })
+    .filter((path) => basename(path) === LOG && dirname(path) !== ".")
+    .map(dirname);
 }
 
 const append = (file: string, change: Change) => {
@@ -338,16 +349,20 @@ function adopt(root: string, file: string) {
     if (x.done === true)
       append(file, { kind: "resolve", id: comment.id, resolved: true });
   }
-  rmSync(old);
+  rmSync(old, { force: true });
   const ignore = join(kept, ".gitignore");
-  if (existsSync(ignore) && readFileSync(ignore, "utf8") === "*\n")
-    rmSync(ignore);
-  if (!readdirSync(kept).length) rmdirSync(kept);
+  try {
+    if (existsSync(ignore) && readFileSync(ignore, "utf8") === "*\n")
+      rmSync(ignore, { force: true });
+    if (!readdirSync(kept).length) rmdirSync(kept);
+  } catch {
+    // 同時に取り込んだ別の process が、先に片付けた
+  }
 }
 
 export function openStore(root: string): CommentStore {
   const folder = folderOf(root);
-  const file = join(folder, "comments.ndjson");
+  const file = join(folder, LOG);
   const fileOf = (id: string) => join(folder, "files", id);
   // 置き場に書けない時に、開くだけで落ちないよう、使う時に取り込む
   const adopted = () => adopt(root, file);

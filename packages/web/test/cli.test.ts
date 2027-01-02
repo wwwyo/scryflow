@@ -234,3 +234,37 @@ test("返信に file を添えると、中身は置き場に入り、頁から�
     size: 8,
   });
 });
+
+test("同じ repo の下の方の root にコメントがあれば、上で打った時に --root を教える", async () => {
+  const root = await project();
+  await git(root, "init", "-b", "main");
+  const app = join(root, "apps/web");
+  await mkdir(app, { recursive: true });
+  await write(app, "3f2a91c0-0000-4000-8000-000000000001", "数も出して");
+
+  const above = await cli(root, "comments");
+  expect([above.code, above.err]).toEqual([
+    1,
+    expect.stringContaining("apps/web. Pass --root <dir>"),
+  ]);
+  expect((await listed(app)).map(({ body }) => body)).toEqual(["数も出して"]);
+});
+
+test("前の file を2回取り込んでも、コメントは増えない", async () => {
+  const root = await project();
+  const old = JSON.stringify([
+    {
+      id: "a",
+      made: "2026-12-30T00:00:00.000Z",
+      text: "前の形",
+      places: [],
+      replies: [{ by: "agent", text: "直しました" }],
+    },
+  ]);
+  for (const _ of [1, 2]) {
+    await mkdir(join(root, ".scryflow"));
+    await writeFile(join(root, ".scryflow/comments.json"), old);
+    const all = await listed(root);
+    expect(all.map(({ replies }) => replies.length)).toEqual([1]);
+  }
+});
