@@ -59,11 +59,19 @@ const SLOW = { timeout: 10_000 };
 const press = (name: string) =>
   page.getByRole("button", { name, exact: true }).click();
 
+const cli = async (...args: string[]) => {
+  const run = Bun.spawn(
+    ["node", join(import.meta.dir, "../dist/cli.js"), ...args, "--root", root],
+    { env: { ...process.env }, stdout: "pipe" },
+  );
+  expect(await run.exited).toBe(0);
+  return new Response(run.stdout).text();
+};
 /** 残したコメント */
 const comment = async (text: string) => {
-  const all: { text: string }[] = await Bun.file(
-    join(root, ".scryflow/comments.json"),
-  ).json();
+  const all: { id: string; text: string }[] = JSON.parse(
+    await cli("comments", "--json"),
+  );
   return all.find((x) => x.text === text);
 };
 
@@ -133,12 +141,17 @@ test("フローを流し、テストケースにコメントを書ける", async
   await page.keyboard.press("Enter");
   await page.getByText("売り場の順にして").waitFor();
   const note = await comment("売り場の順にして");
-  expect(existsSync(join(root, ".scryflow/.gitignore"))).toBe(true);
+  expect(existsSync(join(root, ".scryflow"))).toBe(false);
   expect(note).toMatchObject({
     text: "売り場の順にして",
     file: "specs/shopping.flow.ts",
-    screen: ["買い忘れを無くす", "残りだけを見る"],
+    ref: "買い忘れを無くす/残りだけを見る",
+    env: { url: new URL(page.url()).origin },
   });
+  await cli("comments", "reply", note?.id ?? "", "並べました");
+  await page.getByText("並べました").waitFor();
+  await cli("comments", "resolve", note?.id ?? "");
+  await page.locator(".comment.done").getByText("売り場の順にして").waitFor();
 }, 60_000);
 
 test("大きさと theme を選ぶと、俯瞰も本物の画面も替わる", async () => {

@@ -7,7 +7,7 @@
 
 [日本語](docs/README.ja.md)
 
-See every screen of your running app laid out as user flows, then point at one and say what to change. Your comments go to a file your coding agent reads. You write user flows with what each screen must do, and the flows run as tests. It runs only under `vite` and `vite preview`, so nothing reaches your build.
+See every screen of your running app laid out as user flows, then point at one and say what to change. Your coding agent reads your comments with `scryflow comments`, fixes what they ask and replies. You write user flows with what each screen must do, and the flows run as tests. It runs only under `vite` and `vite preview`, so nothing reaches your build.
 
 This is an early prototype, and the syntax may change.
 
@@ -75,7 +75,7 @@ Agents that read `.agents/skills` take the same link there.
 - **Other names**: `scryflow({ include: "flows/**/*.scry.ts" })` takes one glob or several, and replaces `**/*.flow.ts`. It never looks in `node_modules`, `dist` or folders that start with `.`.
 - **Tests**: press ▶ on a feature to run its flows. A step turns red when its action fails or a spec does not hold. Checks inside `act` run too, but are not shown.
 - **Branches**: `from: add.at("The form opens")` starts a flow after that step of another one. A step name that doesn’t exist is a type error.
-- **Comments**: press Comment, then a screen, an element, a requirement or a flow, and talk or type. They are kept in `.scryflow/comments.json`, which is not committed.
+- **Comments**: press Comment, then a screen, an element, a requirement or a flow, and talk or type. They are kept outside your project, under `~/.local/state/scryflow/`, and every worktree of the repository sees the same ones. Your agent lists them with `npx scryflow comments`, answers with `comments reply` and closes them with `comments resolve`.
 - **Screen size and theme**: the button at the top right sets both, for the overview and the app. The theme changes `prefers-color-scheme` and `color-scheme`, not a switch of your own.
 - **Keys**: Alt+V switches between the app and the overview, Alt+C comments, Alt+R opens the left pane.
 - **Mocks**: `browser.route()` replaces an API response. The other functions are in [types/index.d.ts](packages/web/types/index.d.ts).

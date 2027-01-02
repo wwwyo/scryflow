@@ -6,7 +6,7 @@ import { el, type Look } from "./dom.ts";
 import { marks } from "./store.ts";
 import { button, tool } from "./ui.ts";
 import { listen } from "./voice.ts";
-import type { Comment, CommentChange, Place, Spot } from "./types.ts";
+import type { Change, Comment, Place, Spot } from "./types.ts";
 
 export interface Hit {
   spot: Spot;
@@ -30,7 +30,7 @@ interface Hooks {
   /** その画面の名前と、書いたファイル */
   screen: (place?: Place) => Pick<Comment, "screen" | "file">;
   /** できなければ、その理由 */
-  send: (change: CommentChange) => Promise<string | null>;
+  send: (change: Change) => Promise<string | null>;
   /** 指すのを始めた・やめた */
   turned: () => void;
   wheel: (e: WheelEvent) => void;
@@ -241,7 +241,7 @@ export class Pointing {
         this.#pinned.set(pin, () => this.read(note, box));
         pin.style.translate = `${Math.min(innerWidth - 24, box.right - 10)}px ${Math.max(2, box.top - 10)}px`;
         if (pin.textContent !== String(no)) pin.textContent = String(no);
-        pin.classList.toggle("done", Boolean(note.done));
+        pin.classList.toggle("done", note.resolved);
         pin.ariaLabel = `Comment ${no}: ${note.text}`;
       },
     );
@@ -341,11 +341,19 @@ export class Pointing {
       if (!text) return true;
       why =
         (await this.#hooks.send({
-          id: crypto.randomUUID(),
-          made: new Date().toISOString(),
-          text,
-          places: this.#places,
-          ...this.#hooks.screen(this.#places[0]),
+          kind: "put",
+          comment: {
+            id: crypto.randomUUID(),
+            made: new Date().toISOString(),
+            text,
+            places: this.#places,
+            ...this.#hooks.screen(this.#places[0]),
+            look: {
+              size: marks.get("size") ?? undefined,
+              theme: marks.get("theme") ?? undefined,
+            },
+            env: { url: location.origin },
+          },
         })) ?? "";
       if (why) {
         this.#card?.paint();
@@ -415,7 +423,7 @@ export class Pointing {
   }
   /** 付けた所が今の画面に無ければ、beside の横に出す */
   read(note: Comment, beside: DOMRect) {
-    const send = async (change: CommentChange) => {
+    const send = async (change: Change) => {
       if ((await this.#hooks.send(change)) === null) this.close();
     };
     const [first] = note.places;
@@ -425,12 +433,22 @@ export class Pointing {
       "Comment",
       () => {
         const reply = area.value.trim();
-        if (reply) void send({ id: note.id, reply });
+        if (reply)
+          void send({
+            kind: "reply",
+            id: note.id,
+            reply: {
+              id: crypto.randomUUID(),
+              by: "person",
+              text: reply,
+              made: new Date().toISOString(),
+            },
+          });
       },
       () =>
         html` <small>${names(note.places)}</small>
           <p>${note.text}</p>
-          ${(note.replies ?? []).map(({ by, text }) => html`<p><small>${by === "agent" ? "Agent" : "You"}</small>${text}</p>`)}
+          ${note.replies.map(({ by, text }) => html`<p><small>${by === "agent" ? "Agent" : "You"}</small>${text}</p>`)}
           <ui-textarea auto-resize>
             <textarea
               aria-label="Reply"
@@ -439,12 +457,12 @@ export class Pointing {
             ></textarea>
           </ui-textarea>
           <div class="ends">
-            <ui-button @action=${() => void send({ id: note.id, gone: true })}
+            <ui-button @action=${() => void send({ kind: "gone", id: note.id })}
               ><button type="button">Delete</button></ui-button
             ><ui-button
-              @action=${() => void send({ id: note.id, done: !note.done })}
+              @action=${() => void send({ kind: "resolve", id: note.id, resolved: !note.resolved })}
               ><button type="button">
-                ${note.done ? "Reopen" : "Resolve"}
+                ${note.resolved ? "Reopen" : "Resolve"}
               </button></ui-button
             >
           </div>`,

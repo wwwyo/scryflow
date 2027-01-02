@@ -738,11 +738,11 @@ export function begin() {
                             }}
                             ><button
                               type="button"
-                              class="comment ${note.done ? "done" : ""}"
+                              class="comment ${note.resolved ? "done" : ""}"
                             >
                               <i>${i + 1}</i
                               ><span
-                                >${note.text}${note.replies?.length ? html`<small>${note.replies.at(-1)?.text}</small>` : nothing}</span
+                                >${note.text}${note.replies.length ? html`<small>${note.replies.at(-1)?.text}</small>` : nothing}</span
                               >
                             </button></ui-button
                           >

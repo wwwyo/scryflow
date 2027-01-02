@@ -1,15 +1,15 @@
 // scryflow の script と、フローをまとめた script を配り、コメントをファイルに残す。画面側の script は build.ts が隣に作る。
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import {
+  changeOf,
+  checkoutOf,
+  openStore,
+  type Change,
+} from "../../../cli/src/comments.ts";
 import { specsIn, stamp } from "../bundle/specs.ts";
 import { PATH } from "../client/path.ts";
-import type {
-  Comment,
-  CommentChange,
-  Design,
-  Place,
-  Spot,
-} from "../client/types.ts";
+import type { Design } from "../client/types.ts";
 
 export { PATH } from "../client/path.ts";
 export const inject = (html: string) =>
@@ -17,9 +17,6 @@ export const inject = (html: string) =>
     /<head[^>]*>/i,
     (head) => `${head}<script src="${PATH}/script.js"></script>`,
   );
-
-const read = <T>(file: string, none: T): T =>
-  existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : none;
 
 export interface ServerOptions {
   include?: string | readonly string[];
@@ -32,41 +29,21 @@ export function scryflowServer(
 ) {
   const globs = [include].flat();
   const specs = specsIn(root, globs);
-  const kept = join(root, ".scryflow");
-  const noted = join(kept, "comments.json");
-
-  /** 1か所だけに付けていた頃の書き方も読む */
-  type Old = Omit<Comment, "places"> & Omit<Place, keyof Spot> & { spot: Spot };
-  const comments = () =>
-    read<(Comment | Old)[]>(noted, []).map((x): Comment => {
-      if ("places" in x) return x;
-      const { spot, state, html, ...rest } = x;
-      return { ...rest, places: [{ ...spot, state, html }] };
-    });
-  const put = (change: CommentChange) => {
-    const all = comments();
-    const old = all.find(({ id }) => id === change.id);
-    if (!existsSync(kept)) {
-      mkdirSync(kept);
-      writeFileSync(join(kept, ".gitignore"), "*\n");
-    }
-    const save = (next: Comment[]) =>
-      writeFileSync(noted, `${JSON.stringify(next, null, 2)}\n`);
-    if ("gone" in change) {
-      save(all.filter((x) => x !== old));
-      return;
-    }
-    const { reply, ...rest } = change;
-    const next = {
-      ...old,
-      ...rest,
-      ...(reply && {
-        done: false,
-        replies: [...(old?.replies ?? []), { by: "person", text: reply }],
-      }),
-    } as Comment;
-    save(old ? all.map((x) => (x === old ? next : x)) : [...all, next]);
-  };
+  const store = openStore(root);
+  const fromPage = (change: Change): Change =>
+    change.kind === "put"
+      ? {
+          kind: "put",
+          comment: {
+            ...change.comment,
+            ...(change.comment.env && {
+              env: { url: change.comment.env.url, ...checkoutOf(root) },
+            }),
+          },
+        }
+      : change.kind === "reply"
+        ? { ...change, reply: { ...change.reply, by: "person" } }
+        : change;
 
   return async (request: Request): Promise<Response> => {
     const { pathname, hostname, searchParams } = new URL(request.url);
@@ -105,12 +82,13 @@ export function scryflowServer(
     )
       return new Response("Send JSON", { status: 415 });
     if (asked === "POST /comment") {
-      const change: CommentChange | null = await request
-        .json()
-        .catch(() => null);
-      if (!change) return new Response("Send JSON", { status: 400 });
+      const sent: unknown = await request.json().catch(() => undefined);
+      if (sent === undefined) return new Response("Send JSON", { status: 400 });
+      const change = changeOf(sent);
+      if (!change)
+        return new Response("Not a change to a comment", { status: 400 });
       try {
-        put(change);
+        await store.apply(fromPage(change));
       } catch (e) {
         // 理由には手元の path が入るので、返事には入れない
         console.error("[scryflow] Couldn’t save the comment.", e);
@@ -127,7 +105,7 @@ export function scryflowServer(
         specs: stamp(code),
         files,
         include: globs,
-        comments: comments(),
+        comments: await store.list(),
       } satisfies Design,
       { headers: { "cache-control": "no-store" } },
     );

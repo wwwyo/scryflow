@@ -60,6 +60,6 @@ Every function and its defaults are in `node_modules/scryflow/types/index.d.ts`.
 
 ## Answer the comments
 
-They are in `.scryflow/comments.json`. `screen` names the feature, the flow and, when it is about one screen, the step. The names are from when it was written, so go by `file` when one has changed. `places` are the elements it points at, if any.
+`npx scryflow comments --json` lists the open ones (`bunx` in a Bun project). `ref` names the feature, the flow and, when it is about one screen, the step. The names are from when it was written, so go by `file` when one has changed. `places` are the elements it points at, if any. `look` and `env` say the screen size, the theme, the branch and the commit it was written on.
 
-Fix what it asks and run the feature. If the app already does it, add the `expect` that shows so. If it asks to write something down, add a `note`. Then add `{ "by": "agent", "text": "…" }` to its `replies` (create the list if there is none), and set `"done": true`. The app writes to this file too, so read it again right before you write, and change only those two fields.
+Fix what it asks and run the feature. If the app already does it, add the `expect` that shows so. If it asks to write something down, add a `note`. Then say what you did with `npx scryflow comments reply <id> "<text>"`, and close it with `npx scryflow comments resolve <id>`. An id can be shortened to its first characters.

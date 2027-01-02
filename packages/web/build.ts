@@ -1,5 +1,5 @@
 // 配る物を dist に作る。画面側は依存ごと1つの script にまとめるので、入れる側に増える依存は vite だけになる。
-import { rm } from "node:fs/promises";
+import { chmod, rm } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { script } from "./src/bundle/script.ts";
 
@@ -32,6 +32,15 @@ const { success, logs } = await Bun.build({
   splitting: true,
 });
 if (!success) throw new AggregateError(logs);
+const cli = await Bun.build({
+  entrypoints: [path("../cli/src/main.ts")],
+  outdir: path("dist"),
+  naming: { entry: "cli.js" },
+  target: "node",
+  banner: "#!/usr/bin/env node",
+});
+if (!cli.success) throw new AggregateError(cli.logs);
+await chmod(path("dist/cli.js"), 0o755);
 await Bun.write(path("dist/script.js"), screen.code);
 await Bun.write(
   path("dist/THIRD-PARTY-NOTICES.md"),

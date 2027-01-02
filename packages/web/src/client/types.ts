@@ -1,6 +1,14 @@
 import type { snapshot } from "rrweb-snapshot";
 import type { Check, Fixtures } from "../../types/index.d.ts";
+import type { Comment } from "../../../cli/src/comments.ts";
 import type { Grid } from "./grid.ts";
+
+export type {
+  Change,
+  Comment,
+  Place,
+  Spot,
+} from "../../../cli/src/comments.ts";
 
 export type { Fixtures } from "../../types/index.d.ts";
 
@@ -149,36 +157,3 @@ export interface Frame extends Take {
   /** note が付いた要素。画面の notes と同じ順で、見つからなければ null */
   notes: ({ at: Path; box: Box } | null)[];
 }
-
-/** 画面の中の要素1つ */
-export interface Spot {
-  page: string;
-  at: Path;
-  label: string;
-}
-
-/** コメントを付けた所 */
-export interface Place extends Spot {
-  /** どの画面に付けたか。無くなっていれば、同じページの画面に出す */
-  state: string | null;
-  /** agent が探せるように、その要素の HTML の始め */
-  html: string;
-}
-export interface Comment {
-  id: string;
-  made: string;
-  text: string;
-  /** 図の余白に書いた時は空 */
-  places: Place[];
-  /** 付けた画面。機能・フロー・画面の名前 */
-  screen?: string[];
-  /** その画面を書いたファイル */
-  file?: string;
-  done?: boolean;
-  replies?: { by: "agent" | "person"; text: string }[];
-}
-/** 送る変更。id 以外は変える所だけ */
-export type CommentChange = { id: string } & (
-  | (Partial<Omit<Comment, "id" | "replies">> & { reply?: string })
-  | { gone: true }
-);

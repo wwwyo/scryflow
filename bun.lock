@@ -35,9 +35,15 @@
         "vite": "8.4.4",
       },
     },
+    "packages/cli": {
+      "name": "scryflow-cli",
+    },
     "packages/web": {
       "name": "scryflow",
       "version": "0.0.1",
+      "bin": {
+        "scryflow": "./dist/cli.js",
+      },
       "devDependencies": {
         "@phosphor-icons/core": "2.1.1",
         "@ui-sdk/core": "0.1.0-beta.26",
@@ -1089,6 +1095,8 @@
     "scryflow": ["scryflow@workspace:packages/web"],
 
     "scryflow-app-web": ["scryflow-app-web@workspace:apps/web"],
+
+    "scryflow-cli": ["scryflow-cli@workspace:packages/cli"],
 
     "scryflow-example-web": ["scryflow-example-web@workspace:examples/web"],
 
