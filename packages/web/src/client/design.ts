@@ -14,7 +14,7 @@ declare global {
   }
 }
 
-/** `*.flow.ts` を読み込んで、機能とフローにする */
+/** フローのファイルを読み込んで、機能とフローにする */
 async function loaded(version: string): Promise<Feature[]> {
   const specs: Window["scryflowSpecs"] = { sf: { spec, flow, expect } };
   window.scryflowSpecs = specs;
@@ -45,12 +45,13 @@ async function loaded(version: string): Promise<Feature[]> {
 export class Files {
   features: Feature[] = [];
   comments: Comment[] = [];
-  /** `*.flow.ts` と、そこから import した Markdown */
+  /** フローのファイルと、そこから import した Markdown */
   paths: string[] = [];
-  /** `*.flow.ts` が読めない理由。その間は、前に読めた物を出す */
+  include: string[] = [];
+  /** フローのファイルが読めない理由。その間は、前に読めた物を出す */
   wrong = "";
   #specs = "";
-  /** fresh は、`*.flow.ts` が替わった時 */
+  /** fresh は、フローのファイルが替わった時 */
   readonly #changed: (fresh: boolean) => void;
   /** 始めの1回を読み終えた */
   readonly ready: Promise<unknown>;
@@ -77,11 +78,12 @@ export class Files {
       return (
         (await answer?.text()) || "Couldn’t save. Is the dev server running?"
       );
-    const { specs, files, comments }: Design = await answer.json();
+    const { specs, files, include, comments }: Design = await answer.json();
     const fresh = specs !== this.#specs;
     if (fresh) {
       this.#specs = specs;
       this.paths = files;
+      this.include = include;
       try {
         this.features = await loaded(specs);
         this.wrong = "";

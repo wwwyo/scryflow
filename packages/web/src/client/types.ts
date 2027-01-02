@@ -93,6 +93,7 @@ export interface Design {
   specs: string;
   /** フローと、そこから import した Markdown の場所 */
   files: string[];
+  include: string[];
   comments: Comment[];
 }
 export type Reply =

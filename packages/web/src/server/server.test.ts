@@ -1,8 +1,9 @@
 import { expect, spyOn, test } from "bun:test";
-import { mkdtemp, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { PATH, scryflowServer } from "./server.ts";
+import { dirname, join } from "node:path";
+import type { Design } from "../client/types.ts";
+import { PATH, scryflowServer, type ServerOptions } from "./server.ts";
 
 const post = (root: string, body: string) =>
   scryflowServer(root)(
@@ -27,4 +28,49 @@ test("comment を残せなかった理由は log に出し、返事には手元�
   expect(await answer.text()).not.toContain(root);
   expect(String(log.mock.calls[0]?.[1])).toContain(root);
   log.mockRestore();
+});
+
+async function flows(paths: string[], options?: ServerOptions) {
+  const root = await mkdtemp(join(tmpdir(), "scryflow-"));
+  for (const path of paths) {
+    await mkdir(dirname(join(root, path)), { recursive: true });
+    await writeFile(join(root, path), `export const at = "read ${path}";`);
+  }
+  const answer = scryflowServer(root, options);
+  const ask = (what: string) =>
+    answer(new Request(`http://localhost${PATH}/${what}`));
+  const { files }: Design = await (await ask("design")).json();
+  const code = await (await ask("specs.js")).text();
+  expect(paths.filter((path) => code.includes(`read ${path}`)).sort()).toEqual(
+    files,
+  );
+  return files;
+}
+const PLACED = [
+  "a.flow.ts",
+  "src/cart/cart.flow.ts",
+  "flows/b.scry.ts",
+  "flows/deep/c.scry.ts",
+  "d.spec.ts",
+  "node_modules/x/e.flow.ts",
+  "dist/f.flow.ts",
+  ".cache/g.flow.ts",
+];
+
+test("include が無ければ、どこに置いた `*.flow.ts` も拾い、node_modules と dist と `.` で始まるフォルダは見ない", async () => {
+  expect(await flows(PLACED)).toEqual(["a.flow.ts", "src/cart/cart.flow.ts"]);
+});
+
+test("include を渡すと、その glob に合うファイルだけを拾う", async () => {
+  expect(await flows(PLACED, { include: "flows/*.scry.ts" })).toEqual([
+    "flows/b.scry.ts",
+  ]);
+  expect(
+    await flows(PLACED, { include: ["flows/**/*.scry.ts", "*.spec.ts"] }),
+  ).toEqual(["d.spec.ts", "flows/b.scry.ts", "flows/deep/c.scry.ts"]);
+  expect(await flows(PLACED, { include: "**/*.flow.ts" })).toEqual([
+    "a.flow.ts",
+    "src/cart/cart.flow.ts",
+  ]);
+  expect(await flows(PLACED, { include: [] })).toEqual([]);
 });

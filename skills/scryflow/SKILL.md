@@ -5,7 +5,7 @@ description: Write the specs and user flows of a feature (`*.flow.ts` and the Ma
 
 # scryflow
 
-A feature is a `<feature>.flow.ts`, found anywhere in the project: the steps people take, with what each screen must do. People read it as an overview of the app's screens, and the same file runs as the test.
+A feature is a `<feature>.flow.ts`, found anywhere in the project: the steps people take, with what each screen must do. When `vite.config.ts` passes `include` to `scryflow()`, name and place the file so that one of those globs matches it. People read it as an overview of the app's screens, and the same file runs as the test.
 
 ```ts
 import { sf } from "scryflow";
