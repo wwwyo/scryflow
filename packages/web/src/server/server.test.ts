@@ -37,6 +37,11 @@ test("comment を残せなかった理由は log に出し、返事には手元�
     expect(answer.status).toBe(500);
     expect(await answer.text()).not.toContain(blocked);
     expect(String(log.mock.calls[0]?.[1])).toContain(blocked);
+    // 置き場が読めなくても、フローの一覧は返す
+    const design = await scryflowServer(root)(
+      new Request(`http://localhost${PATH}/design`),
+    );
+    expect([design.status, (await design.json()).comments]).toEqual([200, []]);
   } finally {
     process.env.SCRYFLOW_HOME = home;
     log.mockRestore();

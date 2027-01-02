@@ -105,6 +105,7 @@ test("無い id と足りない引数は、何も書かずに断る", async () =
   expect((await cli(root, "comments", "resolve", "nope")).code).toBe(1);
   expect((await cli(root, "comments", "reply", "3f2a")).code).toBe(2);
   expect((await cli(root, "comments", "close", "3f2a")).code).toBe(2);
+  expect((await cli(root, "constructor")).code).toBe(2);
   expect(await listed(root)).toMatchObject([{ resolved: false, replies: [] }]);
 });
 

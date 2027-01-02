@@ -55,6 +55,18 @@ export function scryflowServer(
     }
     return change;
   };
+  let unreadable = false;
+  /** 置き場が読めなくても、フローは出す */
+  const comments = async () => {
+    try {
+      return await store.list();
+    } catch (e) {
+      if (!unreadable)
+        console.error("[scryflow] Couldn’t read the comments.", e);
+      unreadable = true;
+      return [];
+    }
+  };
   const INLINE = ["image/png", "image/jpeg", "image/gif", "image/webp"];
   const LIMIT = 10 * 1024 * 1024;
 
@@ -145,7 +157,7 @@ export function scryflowServer(
         specs: stamp(code),
         files,
         include: globs,
-        comments: await store.list(),
+        comments: await comments(),
       } satisfies Design,
       { headers: { "cache-control": "no-store" } },
     );

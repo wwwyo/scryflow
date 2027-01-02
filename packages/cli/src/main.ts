@@ -179,7 +179,10 @@ async function comments() {
 }
 
 const commands: Record<string, () => Promise<void>> = { comments };
-const run = command === undefined ? undefined : commands[command];
+const run =
+  command !== undefined && Object.hasOwn(commands, command)
+    ? commands[command]
+    : undefined;
 if (opt.help || !command) console.log(HELP);
 else if (!run) {
   console.error(`Unknown command: ${command}\n\n${HELP}`);
