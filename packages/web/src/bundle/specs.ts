@@ -1,7 +1,8 @@
-// root の下の `*.flow.ts` を探して、1つの script にまとめる。
+// root の下のフローのファイルを探して、1つの script にまとめる。
 import { createHash } from "node:crypto";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
+import { createFilter } from "vite";
 import { script } from "./script.ts";
 
 export const stamp = (text: string) =>
@@ -42,15 +43,19 @@ const specScript = (
 
 /** フローを探さないフォルダ。`.` で始まる物も見ない */
 const SKIP = new Set(["node_modules", "dist"]);
-function flowsIn(root: string, at = ""): string[] {
+function flowsIn(
+  root: string,
+  picked: (file: string) => boolean,
+  at = "",
+): string[] {
   return readdirSync(join(root, at), { withFileTypes: true })
     .flatMap((x) => {
       const path = at + x.name;
       if (x.isDirectory())
         return x.name.startsWith(".") || SKIP.has(x.name)
           ? []
-          : flowsIn(root, `${path}/`);
-      return x.isFile() && x.name.endsWith(".flow.ts") ? [path] : [];
+          : flowsIn(root, picked, `${path}/`);
+      return x.isFile() && picked(join(root, path)) ? [path] : [];
     })
     .sort();
 }
@@ -64,8 +69,15 @@ export interface Built {
   read: string[];
 }
 /** root のフローをまとめた script を返す。読んだファイルかフローの数が変わっていたら、まとめ直す */
-export function specsIn(root: string): () => Promise<Built> {
+export function specsIn(
+  root: string,
+  include: readonly string[],
+): () => Promise<Built> {
   let built: Promise<Built> | undefined;
+  // glob が1つも無い時、createFilter は全部を選ぶ
+  const picked = include.length
+    ? createFilter(include, null, { resolve: root })
+    : () => false;
 
   const seen = (path: string) => {
     const at = statSync(join(root, path), { throwIfNoEntry: false });
@@ -86,7 +98,9 @@ export function specsIn(root: string): () => Promise<Built> {
         code,
         read,
         of: signed([...marks.values()]),
-        files: read.filter((path) => /\.(md|flow\.ts)$/.test(path)),
+        files: read.filter(
+          (path) => path.endsWith(".md") || flows.includes(path),
+        ),
       };
     } catch (e) {
       // 理由を画面に出せるように script で返す。足りないファイルが後で出来ることもあるので、次も試す
@@ -102,7 +116,7 @@ export function specsIn(root: string): () => Promise<Built> {
   return async () => {
     const last = built;
     const old = await last;
-    const flows = flowsIn(root);
+    const flows = flowsIn(root, picked);
     if (
       built === last &&
       (!old ||

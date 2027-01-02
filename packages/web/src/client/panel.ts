@@ -113,7 +113,7 @@ export class Panel {
       ${scroll(
         "Features",
         html` ${files.wrong ? html`<p class="why broken">${files.wrong}</p>` : nothing}
-        ${features.length || files.wrong ? html`<nav class="list" aria-label="Features">${features.map((feature) => this.#feature(feature))}</nav>` : html`<p class="quiet">No flows yet. Write one in a *.flow.ts file.</p>`}`,
+        ${features.length || files.wrong ? html`<nav class="list" aria-label="Features">${features.map((feature) => this.#feature(feature))}</nav>` : html`<p class="quiet">No flows yet. Write one in a file that matches ${files.include.join(", ")}.</p>`}`,
       )}${notes.length || page ? scroll("Spec", html`${notes.map((said) => html`<div @click=${this.#asked(said.screen)}>${noteOf(said)}</div>`)}${page ? html`<div @click=${this.#asked()}>${sheetOf(page)}</div>` : nothing}`, "beside") : nothing}`;
   }
   readonly #asked = (screen?: string) => (e: Event) => {

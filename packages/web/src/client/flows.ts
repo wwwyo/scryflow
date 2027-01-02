@@ -178,7 +178,7 @@ export const flow = (
   return new FlowChain(name, from ?? null, notesOf(false, note), []);
 };
 
-/** 読み込んだ `*.flow.ts` 1つ。of は、中身が変わったかを見る印 */
+/** 読み込んだフローのファイル1つ。of は、中身が変わったかを見る印 */
 export interface Source {
   path: string;
   of: string;

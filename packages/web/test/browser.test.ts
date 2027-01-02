@@ -1,12 +1,12 @@
 // example を本物のブラウザで開き、フローを流して、テストケースにコメントを書く。dist を使うので、先に build する。
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import { existsSync } from "node:fs";
-import { cp, mkdtemp, rm, symlink } from "node:fs/promises";
+import { cp, mkdtemp, rename, rm, symlink } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { chromium, type Browser, type Page } from "playwright-core";
 import { scryflow } from "scryflow/vite";
-import { createServer, type ViteDevServer } from "vite";
+import { createServer, type Plugin, type ViteDevServer } from "vite";
 
 const example = join(import.meta.dir, "../../../examples/web");
 let [root, server, browser, page] = [] as unknown as [
@@ -16,27 +16,36 @@ let [root, server, browser, page] = [] as unknown as [
   Page,
 ];
 
-beforeAll(async () => {
-  root = await mkdtemp(join(tmpdir(), "scryflow-"));
-  await cp(example, root, {
+async function copied() {
+  const to = await mkdtemp(join(tmpdir(), "scryflow-"));
+  await cp(example, to, {
     recursive: true,
     filter: (from) => !/\.scryflow|node_modules/.test(from),
   });
-  await symlink(join(example, "node_modules"), join(root, "node_modules"));
-  server = await createServer({
-    root,
+  await symlink(join(example, "node_modules"), join(to, "node_modules"));
+  return to;
+}
+async function served(from: string, plugin: Plugin) {
+  const made = await createServer({
+    root: from,
     configFile: false,
     logLevel: "error",
     server: { host: "127.0.0.1", port: 0 },
-    plugins: [scryflow()],
+    plugins: [plugin],
   });
-  await server.listen();
+  return made.listen();
+}
+const VIEW = { viewport: { width: 1280, height: 800 } };
+
+beforeAll(async () => {
+  root = await copied();
+  server = await served(root, scryflow());
   browser = await chromium.launch(
     process.env.CHROME_PATH
       ? { executablePath: process.env.CHROME_PATH, args: ["--no-sandbox"] }
       : { channel: "chrome" },
   );
-  page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+  page = await browser.newPage(VIEW);
   page.setDefaultTimeout(10_000);
 }, 30_000);
 afterAll(async () => {
@@ -237,4 +246,30 @@ test("画面のコードの隣に置いたフローも拾い、要件だけで�
       return x > 304 && x + width < 1280;
     }, SLOW)
     .toBe(true);
+}, 60_000);
+
+test("include を渡すと、その glob に合うファイルだけをフローとして並べる", async () => {
+  const moved = await copied();
+  await cp(join(moved, "specs"), join(moved, "flows"), { recursive: true });
+  await rename(
+    join(moved, "flows/shopping.flow.ts"),
+    join(moved, "flows/shopping.scry.ts"),
+  );
+  const other = await served(moved, scryflow({ include: "flows/*.scry.ts" }));
+  const tab = await browser.newPage(VIEW);
+  try {
+    await tab.goto(other.resolvedUrls?.local[0] ?? "");
+    await tab.getByRole("button", { name: "Overview", exact: true }).click();
+    await tab.locator(".spec").getByText("売り場で片手で使う").waitFor(SLOW);
+    await tab.getByRole("button", { name: "Files", exact: true }).click();
+    const files = tab.getByRole("tree", { name: "Files" });
+    await files.getByRole("treeitem", { name: "shopping.scry.ts" }).waitFor();
+    expect(
+      await files.getByRole("treeitem", { name: "shopping.flow.ts" }).count(),
+    ).toBe(0);
+  } finally {
+    await tab.close();
+    await other.close();
+    await rm(moved, { recursive: true, force: true });
+  }
 }, 60_000);

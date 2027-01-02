@@ -1,4 +1,4 @@
-// scryflow の script と、`*.flow.ts` をまとめた script を配り、コメントをファイルに残す。画面側の script は build.ts が隣に作る。
+// scryflow の script と、フローをまとめた script を配り、コメントをファイルに残す。画面側の script は build.ts が隣に作る。
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { specsIn, stamp } from "../bundle/specs.ts";
@@ -21,9 +21,17 @@ export const inject = (html: string) =>
 const read = <T>(file: string, none: T): T =>
   existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : none;
 
+export interface ServerOptions {
+  include?: string | readonly string[];
+}
+
 /** PATH の下への依頼に答える */
-export function scryflowServer(root: string) {
-  const specs = specsIn(root);
+export function scryflowServer(
+  root: string,
+  { include = "**/*.flow.ts" }: ServerOptions = {},
+) {
+  const globs = [include].flat();
+  const specs = specsIn(root, globs);
   const kept = join(root, ".scryflow");
   const noted = join(kept, "comments.json");
 
@@ -118,6 +126,7 @@ export function scryflowServer(root: string) {
       {
         specs: stamp(code),
         files,
+        include: globs,
         comments: comments(),
       } satisfies Design,
       { headers: { "cache-control": "no-store" } },

@@ -174,7 +174,7 @@ export interface SpecOptions {
   /** 見せる順。途中から始まるフローも、ここに並べる */
   flows: readonly Flow<string>[];
 }
-/** 機能1つ。`*.flow.ts` から `export const 名前 = sf.spec(…)` で export する */
+/** 機能1つ。フローのファイルから `export const 名前 = sf.spec(…)` で export する */
 export interface Spec {
   readonly text: Text;
 }

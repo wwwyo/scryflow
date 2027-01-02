@@ -36,7 +36,7 @@ export default defineConfig({ plugins: [scryflow()] });
 
 コメントはどちらでも書ける。画面と要素のほか、Requirements では要件の文、Tests ではフローと画面の行も押せる。
 
-右上のフォルダのボタンで、`*.flow.ts` と、そこから import した Markdown を全部並べ、選んで読める。隣のボタンで、画面の大きさと theme を選ぶ。俯瞰にもアプリにも効く。theme で替わるのは `prefers-color-scheme` と `color-scheme` で、アプリが自分で持つ切り替えは変わらない。
+右上のフォルダのボタンで、フローのファイルと、そこから import した Markdown を全部並べ、選んで読める。隣のボタンで、画面の大きさと theme を選ぶ。俯瞰にもアプリにも効く。theme で替わるのは `prefers-color-scheme` と `color-scheme` で、アプリが自分で持つ切り替えは変わらない。
 
 キーは、俯瞰との行き来が Alt+V、コメントが Alt+C、左の欄が Alt+R。ツールの文字は英語。要件・フロー・画面の名前は、自分の言葉で書く。
 
@@ -44,7 +44,7 @@ export default defineConfig({ plugins: [scryflow()] });
 
 ### 書き方
 
-`<機能>.flow.ts` に操作の流れと要件を書き、commit する。置き場所は決まっていない。画面のコードの隣でも、1つのフォルダにまとめてもよい。
+`<機能>.flow.ts` に操作の流れと要件を書き、commit する。置き場所は決まっていない。画面のコードの隣でも、1つのフォルダにまとめてもよい。別の名前や場所で拾うなら、`scryflow({ include: "flows/**/*.scry.ts" })` のように glob を渡す。glob はいくつでも渡せて、`**/*.flow.ts` の代わりになる。`node_modules` と `dist` と、`.` で始まるフォルダは見ない。
 
 ```ts
 import { sf } from "scryflow";
@@ -98,7 +98,7 @@ ln -s ../../node_modules/scryflow/skills/scryflow .claude/skills/scryflow
 
 所を押すと聞き始め、話した言葉がコメントに入る。打ち始めると止まり、マイクを押すと声を使わない設定になる。ブラウザの音声認識を使うので、Chrome は音声を Google に送る。
 
-Vite を使わないサーバーは、`scryflow/server` の `scryflowServer()` に `/__scryflow/` の依頼を渡し、HTML を `inject()` に通す。
+Vite を使わないサーバーは、`scryflow/server` の `scryflowServer(root, { include })` に `/__scryflow/` の依頼を渡し、HTML を `inject()` に通す。
 
 ## ライセンス
 

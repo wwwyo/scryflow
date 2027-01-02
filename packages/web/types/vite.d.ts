@@ -1,2 +1,3 @@
 import type { Plugin } from "vite";
-export declare const scryflow: () => Plugin;
+import type { ServerOptions } from "./server.js";
+export declare const scryflow: (options?: ServerOptions) => Plugin;

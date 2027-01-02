@@ -10,7 +10,7 @@ const folders = (list: Branch[]): string[] =>
     inside ? [path, ...folders(inside)] : [],
   );
 const markOf = (name: string): IconName =>
-  name.endsWith(".flow.ts") ? "flow" : name.endsWith(".md") ? "text" : "page";
+  name.endsWith(".md") ? "text" : "flow";
 
 export function tree(
   paths: string[],

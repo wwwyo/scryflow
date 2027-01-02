@@ -71,14 +71,15 @@ Agents that read `.agents/skills` take the same link there.
 - **Notes**: `note` says anything else, on a flow or a screen: a sentence, `{ name, text }`, an imported Markdown file, or `{ "text": ({ screen }) => element }` to put it on an element. Take an array for several.
 - **Overview**: all flows of a feature at once. Specs and notes sit around the screen, next to their element. Pick a flow on the left to zoom in, and click a document to read it full screen.
 - **Features**: `sf.spec(text, { flows })` takes Markdown or a string, and a file can have several.
-- **Files**: the folder button at the top right lists every `*.flow.ts` and the Markdown it imports. Pick a file to read it.
+- **Files**: the folder button at the top right lists every flow file and the Markdown it imports. Pick a file to read it.
+- **Other names**: `scryflow({ include: "flows/**/*.scry.ts" })` takes one glob or several, and replaces `**/*.flow.ts`. It never looks in `node_modules`, `dist` or folders that start with `.`.
 - **Tests**: press ▶ on a feature to run its flows. A step turns red when its action fails or a spec does not hold. Checks inside `act` run too, but are not shown.
 - **Branches**: `from: add.at("The form opens")` starts a flow after that step of another one. A step name that doesn’t exist is a type error.
 - **Comments**: press Comment, then a screen, an element, a requirement or a flow, and talk or type. They are kept in `.scryflow/comments.json`, which is not committed.
 - **Screen size and theme**: the button at the top right sets both, for the overview and the app. The theme changes `prefers-color-scheme` and `color-scheme`, not a switch of your own.
 - **Keys**: Alt+V switches between the app and the overview, Alt+C comments, Alt+R opens the left pane.
 - **Mocks**: `browser.route()` replaces an API response. The other functions are in [types/index.d.ts](packages/web/types/index.d.ts).
-- **Without Vite's server**: pass requests under `/__scryflow/` to `scryflowServer()` from `scryflow/server`, and pass your HTML through `inject()`.
+- **Without Vite's server**: pass requests under `/__scryflow/` to `scryflowServer(root, { include })` from `scryflow/server`, and pass your HTML through `inject()`.
 
 ## Before you use it
 
