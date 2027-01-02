@@ -643,6 +643,9 @@ circle.tie.must {
     opacity 0.14s,
     rotate 0.2s var(--spring);
 }
+button.mark {
+  cursor: pointer;
+}
 button.mark > :last-child {
   opacity: 0;
 }
@@ -669,6 +672,7 @@ button.mark > :last-child {
   white-space: normal;
   word-break: auto-phrase;
   overflow-wrap: anywhere;
+  cursor: pointer;
 }
 .go:disabled {
   cursor: default;
@@ -910,6 +914,15 @@ button.mark > :last-child {
   text-align: start;
   white-space: normal;
   overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.comment:active {
+  background: var(--fill);
+}
+@media (hover: hover) {
+  .comment:hover {
+    background: var(--hover);
+  }
 }
 .comment span {
   flex: 1;
