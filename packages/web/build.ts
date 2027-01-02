@@ -1,7 +1,7 @@
 // 配る物を dist に作る。画面側は依存ごと1つの script にまとめるので、入れる側に増える依存は vite だけになる。
 import { rm } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
-import { script } from "./src/server/server.ts";
+import { script } from "./src/bundle/script.ts";
 
 const path = (name: string) => fileURLToPath(new URL(name, import.meta.url));
 

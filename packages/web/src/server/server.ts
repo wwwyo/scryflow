@@ -1,15 +1,7 @@
 // scryflow の script と、`*.flow.ts` をまとめた script を配り、コメントをファイルに残す。画面側の script は build.ts が隣に作る。
-import { createHash } from "node:crypto";
-import {
-  existsSync,
-  mkdirSync,
-  readdirSync,
-  readFileSync,
-  statSync,
-  writeFileSync,
-} from "node:fs";
-import { join, relative } from "node:path";
-import { build, type Plugin } from "vite";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { specsIn, stamp } from "../bundle/specs.ts";
 import { PATH } from "../client/path.ts";
 import type {
   Comment,
@@ -26,142 +18,14 @@ export const inject = (html: string) =>
     (head) => `${head}<script src="${PATH}/script.js"></script>`,
   );
 
-/** 1つの classic script にまとめる */
-export async function script(
-  entry: string,
-  minify: boolean,
-  plugins: Plugin[] = [],
-) {
-  const out = await build({
-    configFile: false,
-    logLevel: "silent",
-    plugins,
-    // 縮めると、Chrome に要る接頭辞の無い backdrop-filter が消える
-    build: {
-      write: false,
-      minify,
-      cssMinify: false,
-      lib: { entry, formats: ["iife"], name: "scryflow" },
-    },
-  });
-  const [first] = [out].flat();
-  if (!first || !("output" in first))
-    throw new Error("scryflow failed to build");
-  return first.output[0];
-}
-const stamp = (text: string) =>
-  createHash("sha1").update(text).digest("hex").slice(0, 12);
-
-const [ENTRY, API] = ["scryflow:specs", "scryflow:api"];
-/** フローを全部読む script。`scryflow` は、俯瞰の中の物につなぐ */
-const specScript = (
-  root: string,
-  flows: string[],
-  opened: (id: string) => void,
-) => {
-  const q = JSON.stringify;
-  const entry = [
-    ...flows.map(
-      (path, i) => `import * as file${i} from ${q(join(root, path))};`,
-    ),
-    `window.scryflowSpecs.made = [${flows.map((path, i) => `{ path: ${q(path)}, of: ${q(stamp(readFileSync(join(root, path), "utf8")))}, made: file${i} }`).join()}];`,
-  ].join("\n");
-  return script(ENTRY, false, [
-    {
-      name: "scryflow:specs",
-      enforce: "pre",
-      // vite は入口の名前を絶対 path に直してから渡す
-      resolveId: (id) =>
-        id.endsWith(ENTRY) ? ENTRY : id === "scryflow" ? API : undefined,
-      load: (id) => {
-        if (id === ENTRY) return entry;
-        if (id === API) return "export const { sf } = window.scryflowSpecs;";
-        opened(id);
-        return id.endsWith(".md")
-          ? `export default ${q({ path: relative(root, id), text: readFileSync(id, "utf8") })};`
-          : undefined;
-      },
-    },
-  ]);
-};
-
 const read = <T>(file: string, none: T): T =>
   existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : none;
 
-/** フローを探さないフォルダ。`.` で始まる物も見ない */
-const SKIP = new Set(["node_modules", "dist"]);
-function flowsIn(root: string, at = ""): string[] {
-  return readdirSync(join(root, at), { withFileTypes: true })
-    .flatMap((x) => {
-      const path = at + x.name;
-      if (x.isDirectory())
-        return x.name.startsWith(".") || SKIP.has(x.name)
-          ? []
-          : flowsIn(root, `${path}/`);
-      return x.isFile() && x.name.endsWith(".flow.ts") ? [path] : [];
-    })
-    .sort();
-}
-/** まとめた script */
-interface Built {
-  code: string;
-  /** 画面に並べるファイル。フローと、import した Markdown */
-  files: string[];
-  /** 読んだファイルが変わったかを見る印と、そのファイル */
-  of: string;
-  read: string[];
-}
 /** PATH の下への依頼に答える */
 export function scryflowServer(root: string) {
-  let built: Promise<Built> | undefined;
+  const specs = specsIn(root);
   const kept = join(root, ".scryflow");
   const noted = join(kept, "comments.json");
-
-  const seen = (path: string) => {
-    const at = statSync(join(root, path), { throwIfNoEntry: false });
-    return [path, at?.ctimeMs, at?.size].join();
-  };
-  const signed = (marks: string[]) => stamp(marks.sort().join("\n"));
-  const make = async (flows: string[]): Promise<Built> => {
-    try {
-      // まとめている間に書き換わっても次に気づけるよう、読む前の印を取る
-      const marks = new Map(flows.map((path) => [path, seen(path)]));
-      const { code } = await specScript(root, flows, (id) => {
-        const path = relative(root, id).replaceAll("\\", "/");
-        if (!marks.has(path) && existsSync(join(root, path)))
-          marks.set(path, seen(path));
-      });
-      const read = [...marks.keys()].sort();
-      return {
-        code,
-        read,
-        of: signed([...marks.values()]),
-        files: read.filter((path) => /\.(md|flow\.ts)$/.test(path)),
-      };
-    } catch (e) {
-      // 理由を画面に出せるように script で返す。足りないファイルが後で出来ることもあるので、次も試す
-      const why = JSON.stringify(e instanceof Error ? e.message : String(e));
-      return {
-        code: `throw new Error(${why});`,
-        read: flows,
-        of: "",
-        files: flows,
-      };
-    }
-  };
-  /** 読んだファイルかフローの数が変わっていたら、まとめ直す */
-  const specs = async (): Promise<Built> => {
-    const last = built;
-    const old = await last;
-    const flows = flowsIn(root);
-    if (
-      built === last &&
-      (!old ||
-        old.of !== signed([...new Set([...old.read, ...flows])].map(seen)))
-    )
-      built = make(flows);
-    return built ?? make(flows);
-  };
 
   /** 1か所だけに付けていた頃の書き方も読む */
   type Old = Omit<Comment, "places"> & Omit<Place, keyof Spot> & { spot: Spot };
