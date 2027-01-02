@@ -14,7 +14,7 @@ Core actions:
 
 bun の workspace。npm に出すのは `packages/web` の `scryflow` 1つ。
 
-- `packages/cli/`: terminal から使う `scryflow` command と、コメントの置き場。`run` は手元の Chrome を起こし、`/__scryflow/cli` の頁でフローを流す。npm には出さず、build で `scryflow` の `dist/cli.js` に入る
+- `packages/cli/`: terminal から使う `scryflow` command と、コメントの置き場。`run` と `render` は手元の Chrome を起こし、`/__scryflow/cli` の頁でフローを流す。npm には出さず、build で `scryflow` の `dist/cli.js` に入る
 - `packages/web/`: 使う人の project に入る物。`src/` は `client`（ページに入る script）、`bundle`（フローを探してまとめる）、`server`（Request に答える）、`adapters`（vite）
 - `packages/ui/`: `packages/web` と `apps/web` が使う部品。ガラスの面は [Liqui Design](https://liqui.design)、動きは UI SDK。npm には出さず、使う側が bundle する
 - `apps/web/`: scryflow が deploy して動かす HP と画面。[Void](https://void.cloud) の app で、決まりは `apps/web/AGENTS.md`。logo は `apps/web/public/`
@@ -45,7 +45,7 @@ bun run lint:md
 - 画面側の依存は `dist/script.js` にまとめ、入れる側の依存は `vite` だけに保つ。足したら `packages/web/build.ts` の `bundled` にも足す
 - 画面の部品は UI SDK、icon は Phosphor の bold を使う。UI は shadow root に閉じ、アプリの見た目を変えない
 - ツールの文字は英語、要件・フロー・画面の名前は書いた人の言葉のまま出す
-- 写した画面と通信の返事は、そのブラウザにだけ置く。書き込みの通信は、本人が ▶ を押した時か、CLI の `run` で流した時だけ送る
+- 写した画面と通信の返事は、そのブラウザにだけ置く。書き込みの通信は、本人が ▶ を押した時か、CLI の `run` か `render` で流した時だけ送る。`render` は、頼まれた画面の絵だけを OS の一時 folder に書く
 - 特定のアプリや repo の都合を持ち込まない
 
 ## 技術スタック
