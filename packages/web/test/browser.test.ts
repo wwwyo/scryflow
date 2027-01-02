@@ -362,21 +362,25 @@ test("下の道具がガラスの面で出る", async () => {
 
     await shot("page");
 
-    // filter を document に戻すと、shadow root の中の面から引けるかを見る
+    await tab.emulateMedia({ colorScheme: "dark" });
+    await tab.waitForTimeout(700);
+    await shot("bar-dark", around);
+    await tab.emulateMedia({ colorScheme: "light" });
+    await tab.waitForTimeout(700);
+
+    // filter を document.body の下に置いたままだと、shadow root の中の面から引けるかを見る。幅を変えて、戻されないようにする
     await tab.evaluate(() => {
       const shadow = document.querySelector("scryflow-tool")?.shadowRoot;
       const svg = [...(shadow?.querySelectorAll("svg") ?? [])].find((x) =>
         x.querySelector(":scope > filter"),
       );
-      if (svg) document.body.append(svg);
+      if (!svg) return;
+      svg.setAttribute("width", "1");
+      document.body.append(svg);
     });
-    await tab.waitForTimeout(600);
+    await tab.waitForTimeout(700);
     console.log(`FACTS document ${JSON.stringify(await facts())}`);
     await shot("bar-filters-in-document", around);
-
-    await tab.emulateMedia({ colorScheme: "dark" });
-    await tab.waitForTimeout(600);
-    await shot("bar-dark", around);
     expect(await bar.getByRole("button").count()).toBe(2);
   } finally {
     await tab.close();

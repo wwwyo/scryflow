@@ -62,11 +62,21 @@ const dark = matchMedia("(prefers-color-scheme: dark)");
 export function tools(at: HTMLElement, shadow: ShadowRoot) {
   keepFiltersIn(shadow);
   const root = createRoot(at);
-  return (now: Tools) => {
+  let now: Tools | undefined;
+  const draw = () => {
+    // ガラスの kernel は document.body を使う。<head> の script から始まると、まだ無い
+    if (!now || !document.body) return;
     at.classList.toggle(
       "dark",
       now.theme ? now.theme === "dark" : dark.matches,
     );
     root.render(<Bar {...now} />);
+  };
+  if (!document.body)
+    document.addEventListener("DOMContentLoaded", draw, { once: true });
+  dark.addEventListener("change", draw);
+  return (next: Tools) => {
+    now = next;
+    draw();
   };
 }
