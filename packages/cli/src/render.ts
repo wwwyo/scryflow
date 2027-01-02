@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Comment } from "./comments.ts";
 import { Misuse, Refusal } from "./fail.ts";
-import { SIZES, THEMES, type Look } from "./kit.ts";
+import { isSize, THEMES, type Look } from "./kit.ts";
 import { namesOf } from "./ref.ts";
 import { indented, lookOf, withKit, type LookOptions } from "./run.ts";
 
@@ -19,9 +19,6 @@ export interface Rendered {
   elements: { label: string; file?: string }[];
 }
 
-const oneOf = <T extends string>(all: readonly T[], x: unknown) =>
-  all.find((each) => each === x);
-
 /** 画面を PNG に書く。comment を渡すと、書いた時の見た目で撮り、指した要素も切り出す */
 export async function render(
   ref: string | undefined,
@@ -34,9 +31,11 @@ export async function render(
   const screen = comment ? comment.ref : ref;
   if (screen === undefined)
     throw new Refusal("That comment isn’t on a screen of a flow");
+  const { size } = comment?.env ?? {};
+  const theme = THEMES.find((x) => x === comment?.env?.theme);
   const look = lookOf(opt, {
-    size: oneOf(SIZES, comment?.env?.size),
-    theme: oneOf(THEMES, comment?.env?.theme),
+    ...(isSize(size) && { size }),
+    ...(theme && { theme }),
   });
   return withKit(opt.url, usage, async (kit, tab) => {
     const flows = await kit("flows");

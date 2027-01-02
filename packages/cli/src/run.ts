@@ -1,7 +1,14 @@
 import { setTimeout as sleep } from "node:timers/promises";
 import { openTab, type Tab } from "./chrome.ts";
 import { Misuse, Refusal } from "./fail.ts";
-import { SIZES, THEMES, type FlowResult, type Kit, type Look } from "./kit.ts";
+import {
+  isSize,
+  SIZES,
+  THEMES,
+  type FlowResult,
+  type Kit,
+  type Look,
+} from "./kit.ts";
 import { PATH } from "./path.ts";
 import { namesOf } from "./ref.ts";
 
@@ -14,6 +21,13 @@ const oneOf = <T extends string>(
   if (found) return found;
   throw new Misuse(`--${flag} is one of ${all.join(", ")}, not ${given}`);
 };
+
+function sizeOf(given: string): Look["size"] {
+  if (isSize(given)) return given;
+  throw new Misuse(
+    `--size is one of ${SIZES.join(", ")} or <width>x<height>, not ${given}`,
+  );
+}
 
 function originOf(url: string | undefined, command: string): string {
   const usage = `${command} --url http://localhost:5173`;
@@ -48,7 +62,7 @@ export interface LookOptions {
   theme?: string | undefined;
 }
 export const lookOf = (opt: LookOptions, by: Partial<Look> = {}): Look => ({
-  size: oneOf("size", SIZES, opt.size ?? by.size ?? "desktop"),
+  size: sizeOf(opt.size ?? by.size ?? "desktop"),
   theme: oneOf("theme", THEMES, opt.theme ?? by.theme ?? "light"),
 });
 /** 動いているアプリを Chrome で開き、頁の中の口を渡す。済んだら Chrome を閉じる */

@@ -2,8 +2,17 @@ import type { Pointed } from "./comments.ts";
 
 export const SIZES = ["phone", "tablet", "desktop"] as const;
 export const THEMES = ["light", "dark"] as const;
+/** 名前か、`1440x900` のような横と縦 */
+export type Size = (typeof SIZES)[number] | `${number}x${number}`;
+export const frameOf = (size: string) => {
+  const [, w, h] = /^(\d{2,4})x(\d{2,4})$/.exec(size) ?? [];
+  return w && h ? { w: Number(w), h: Number(h) } : null;
+};
+export const isSize = (x: unknown): x is Size =>
+  typeof x === "string" &&
+  (SIZES.some((name) => name === x) || frameOf(x) !== null);
 export interface Look {
-  size: (typeof SIZES)[number];
+  size: Size;
   theme: (typeof THEMES)[number];
 }
 export interface ScreenResult {

@@ -1,5 +1,11 @@
 // CLI が Chrome 越しに呼ぶ口。`/__scryflow/cli` の頁に載り、UI は出さずにフローを流して結果を返す。
-import type { Box, FlowResult, Kit } from "../../../cli/src/kit.ts";
+import {
+  frameOf,
+  type Box,
+  type FlowResult,
+  type Kit,
+  type Look,
+} from "../../../cli/src/kit.ts";
 import { refOf } from "../../../cli/src/ref.ts";
 import { loaded } from "./design.ts";
 import { find } from "./dom.ts";
@@ -11,7 +17,7 @@ import { run, type Stage } from "./run.ts";
 import { SIZES } from "./settings.ts";
 import { marks } from "./store.ts";
 import { wear } from "./theme.ts";
-import type { Design, Feature } from "./types.ts";
+import type { Design, Feature, SizeName } from "./types.ts";
 
 declare global {
   interface Window {
@@ -33,6 +39,9 @@ export function kit() {
         .filter(({ screens }) => screens.length)
         .map((flow) => ({ flow, names: [feature.title, ...flow.path] })),
     );
+  const sized = (size: Look["size"]) =>
+    (Object.hasOwn(SIZES, size) ? SIZES[size as SizeName] : frameOf(size)) ??
+    SIZES.desktop;
   const worn = ({ theme }: Parameters<Kit["run"]>[1]) => {
     // 流す iframe は、この印を読んで theme を決める
     marks.set("theme", theme);
@@ -61,7 +70,7 @@ export function kit() {
       const wrong = await run(
         document.body,
         wayTo(flow, k + 1),
-        SIZES[look.size],
+        sized(look.size),
         true,
         async () => {},
         async (id) => {
@@ -86,7 +95,7 @@ export function kit() {
       if (!held || !doc) throw new Error("Hold a screen first");
       const [one, more] = locator ? all(locator, doc) : [];
       const node = one && !more ? one : find(at, doc);
-      if (!node?.checkVisibility()) return null;
+      if (!node?.checkVisibility({ visibilityProperty: true })) return null;
       node.scrollIntoView({ block: "center", inline: "center" });
       return boxOf(node, boxOf(held.seat));
     },
@@ -105,7 +114,7 @@ export function kit() {
       const wrong = await run(
         document.body,
         wayTo(flow),
-        SIZES[size],
+        sized(size),
         true,
         async () => {},
         async (id) => {

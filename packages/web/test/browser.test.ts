@@ -173,7 +173,7 @@ test("フローを流し、テストケースにコメントを書ける", async
     body: "売り場の順にして",
     file: "specs/shopping.flow.ts",
     ref: "買い忘れを無くす/残りだけを見る",
-    env: { url: new URL(page.url()).origin },
+    env: { url: new URL(page.url()).origin, size: "1280x800", theme: "light" },
   });
   await cli("comments", "reply", note?.id ?? "", "並べました");
   await page.getByText("並べました").waitFor();
@@ -537,56 +537,71 @@ test(
 test(
   "CLI の render --comment は、書いた時の見た目で撮り、指した要素を切り出す",
   () =>
-    withApp({}, async (url, app) => {
-      const spot = {
-        page: "/",
-        label: "買い物リスト",
-        html: "<h1>",
-        state: null,
-      };
-      const wrote = await fetch(`${url}__scryflow/comment`, {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({
-          kind: "put",
-          comment: {
-            id: "render-me",
-            createdAt: new Date().toISOString(),
-            body: "見出しを大きく",
-            ref: "買い忘れを無くす/思い出した物を足す/買う物の一覧が出る",
-            file: "specs/shopping.flow.ts",
-            elements: [
-              {
-                ...spot,
-                at: ["#gone"],
-                locator: { by: "role", role: "heading", name: "買い物リスト" },
-              },
-              { ...spot, at: ["h1"] },
-              { ...spot, at: ["#gone"], label: "消えた物" },
-            ],
-            env: { url, size: "tablet", theme: "dark" },
-            attachments: [],
-          },
-        }),
-      });
-      expect(wrote.status).toBe(200);
-      const { out, err, code } = await scry(
-        ...["render", "--url", url, "--comment", "render", "--json"],
-        ...["--root", app],
-      );
-      expect(code).toBe(0);
-      expect(err).toContain("Not on the screen now: 消えた物");
-      const made: Rendered = JSON.parse(out);
-      expect([made.size, made.theme]).toEqual(["tablet", "dark"]);
-      expect(await sizeOf(made.file)).toEqual([768, 1024]);
-      const [byLocator, byPath, gone] = made.elements;
-      expect(gone).toEqual({ label: "消えた物" });
-      // 同じ見出しを、探し方でも path でも切り出す
-      const size = await sizeOf(byLocator?.file ?? "");
-      expect(size).toEqual(await sizeOf(byPath?.file ?? ""));
-      expect(size[0]).toBeLessThan(768);
-      expect(size[1]).toBeLessThan(100);
-    }),
+    withApp(
+      {
+        "index.html": (html) =>
+          html.replace(
+            "</body>",
+            '<p id="ghost" style="visibility: hidden">ghost</p></body>',
+          ),
+      },
+      async (url, app) => {
+        const spot = {
+          page: "/",
+          label: "買い物リスト",
+          html: "<h1>",
+          state: null,
+        };
+        const wrote = await fetch(`${url}__scryflow/comment`, {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({
+            kind: "put",
+            comment: {
+              id: "render-me",
+              createdAt: new Date().toISOString(),
+              body: "見出しを大きく",
+              ref: "買い忘れを無くす/思い出した物を足す/買う物の一覧が出る",
+              file: "specs/shopping.flow.ts",
+              elements: [
+                {
+                  ...spot,
+                  at: ["#gone"],
+                  locator: {
+                    by: "role",
+                    role: "heading",
+                    name: "買い物リスト",
+                  },
+                },
+                { ...spot, at: ["h1"] },
+                { ...spot, at: ["#gone"], label: "消えた物" },
+                { ...spot, at: ["#ghost"], label: "隠れた物" },
+              ],
+              env: { url, size: "800x500", theme: "dark" },
+              attachments: [],
+            },
+          }),
+        });
+        expect(wrote.status).toBe(200);
+        const { out, err, code } = await scry(
+          ...["render", "--url", url, "--comment", "render", "--json"],
+          ...["--root", app],
+        );
+        expect(code).toBe(0);
+        expect(err).toContain("Not on the screen now: 消えた物");
+        expect(err).toContain("Not on the screen now: 隠れた物");
+        const made: Rendered = JSON.parse(out);
+        expect([made.size, made.theme]).toEqual(["800x500", "dark"]);
+        expect(await sizeOf(made.file)).toEqual([800, 500]);
+        const [byLocator, byPath, ...gone] = made.elements;
+        expect(gone).toEqual([{ label: "消えた物" }, { label: "隠れた物" }]);
+        // 同じ見出しを、探し方でも path でも切り出す
+        const size = await sizeOf(byLocator?.file ?? "");
+        expect(size).toEqual(await sizeOf(byPath?.file ?? ""));
+        expect(size[0]).toBeLessThan(800);
+        expect(size[1]).toBeLessThan(100);
+      },
+    ),
   120_000,
 );
 

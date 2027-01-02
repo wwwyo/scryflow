@@ -26,7 +26,7 @@ const HELP = `Usage: scryflow <command> [options]
   comments resolve <id>...      Resolve comments
   run [<ref>...]                Run the flows in Chrome and say which screens fail. All flows without a ref
                                   --url <origin>  the running app, such as http://localhost:5173. Required
-                                  --size <size>   phone, tablet or desktop (default)
+                                  --size <size>   phone, tablet, desktop (default) or <width>x<height>
                                   --theme <theme> light (default) or dark
 
   render <ref>                  Write a PNG of one screen, as the app shows it, and print where it is
