@@ -31,7 +31,7 @@ import { locatorOf } from "./locate.ts";
 import { namesOf, refOf } from "../../../cli/src/ref.ts";
 import { Overview } from "./overview.ts";
 import { Page, shortcut } from "./page.ts";
-import { Panel } from "./panel.ts";
+import { Panel, Side } from "./panel.tsx";
 import { Pointing, type Hit, type Stage } from "./pointing.ts";
 import { run } from "./run.ts";
 import { settings, SIZES } from "./settings.ts";
@@ -48,9 +48,11 @@ import {
 } from "./store.ts";
 import { wear } from "./theme.ts";
 import { sheet, tree, type Sheet } from "./tree.ts";
-import { tools } from "./tools.tsx";
+import { seat } from "./react.tsx";
+import { Bar } from "./tools.tsx";
 import { scroll, tool } from "./ui.ts";
 import css from "./style.css?inline";
+import { keepFiltersIn } from "@scryflow/ui/glass";
 import parts from "@scryflow/ui/shadow.css?inline";
 import type { Comment, Feature, Flow, Frame, Mode, Verdict } from "./types.ts";
 
@@ -156,40 +158,6 @@ export function begin() {
     width.set(Math.round(Math.min(most(), Math.max(NARROW, to))));
     render();
   }
-  const edge = () =>
-    html`<div
-      class="edge"
-      role="separator"
-      tabindex="0"
-      aria-label="Panel width"
-      aria-orientation="vertical"
-      aria-valuemin=${NARROW}
-      aria-valuemax=${Math.round(most())}
-      aria-valuenow=${Math.round(sideWidth())}
-      @pointerdown=${(e: PointerEvent) => {
-        if (e.button || !(e.currentTarget instanceof Element)) return;
-        const { currentTarget: handle, clientX, pointerId } = e;
-        const from = sideWidth();
-        handle.setPointerCapture(pointerId);
-        const drag = new AbortController();
-        const { signal } = drag;
-        handle.addEventListener(
-          "pointermove",
-          (to) => {
-            if (to instanceof PointerEvent) widen(from + to.clientX - clientX);
-          },
-          { signal },
-        );
-        handle.addEventListener("lostpointercapture", () => drag.abort(), {
-          signal,
-        });
-      }}
-      @dblclick=${() => widen(304)}
-      @keydown=${(e: KeyboardEvent) => {
-        const by = { ArrowLeft: -16, ArrowRight: 16 }[e.key];
-        if (by) widen(sideWidth() + by);
-      }}
-    ></div>`;
   // ---- ファイルの一覧。コメントの一覧と同じ所に出す
   let filing = false;
   let reading: Sheet | null = null;
@@ -510,8 +478,12 @@ export function begin() {
     pointing.root,
   );
   /** 下の真ん中の道具。ガラスの面は React の部品（@scryflow/ui）で描く */
-  const bar = el("div", { className: "modes" });
-  const drawTools = tools(bar, shadow);
+  keepFiltersIn(shadow);
+  const bar = el("div", { className: "modes parts" });
+  const drawTools = seat(bar, Bar);
+  /** 左の欄 */
+  const left = el("div", { className: "parts wrap" });
+  const drawSide = seat(left, Side);
 
   /** 俯瞰に出す機能。選んでいなければ、開いている画面の物か、いちばん上の物 */
   function chosen() {
@@ -728,27 +700,24 @@ export function begin() {
   function render() {
     // 暗いアプリの上に明るい道具を置くと、ガラスが濁る
     host.style.colorScheme = marks.get("theme") ?? "";
-    drawTools({
-      theme: marks.get("theme"),
-      commenting: pointing.on,
-      overview: Boolean(overview),
-      comment: () => pointing.turn(!pointing.on),
-      look: () => {
-        if (overview) close();
-        else void look();
+    const theme = marks.get("theme");
+    drawTools(
+      {
+        commenting: pointing.on,
+        overview: Boolean(overview),
+        comment: () => pointing.turn(!pointing.on),
+        look: () => {
+          if (overview) close();
+          else void look();
+        },
       },
-    });
+      theme,
+    );
     const board = opened();
     host.toggleAttribute("data-reading", Boolean(reading));
     host.style.setProperty("--wide", `${sideWidth()}px`);
     paint(
-      html` <aside
-          class="side float ${board ? "open" : ""}"
-          aria-label="Flows"
-          style=${board ? `--side: ${sideWidth()}px` : ""}
-        >
-          ${board ? html`${panel.draw()}${edge()}` : html`${tool("panel", "Flows", fold, { key: "⌥R", expanded: false, side: "right" })}${panel.title ? html`<ui-button @action=${fold}><button type="button" class="opened">${panel.title}</button></ui-button>` : nothing}`}
-        </aside>
+      html` ${left}
         ${
           pointing.on && files.comments.length
             ? html`<aside class="side right open float" aria-label="Comments">
@@ -824,6 +793,18 @@ export function begin() {
               ><ui-toast-title></ui-toast-title></ui-toast></template
         ></ui-toast-region>`,
       shell,
+    );
+    // 欄を shell に置いてから描く。ガラスの面は、置いた所の大きさを測る
+    drawSide(
+      {
+        panel,
+        open: board,
+        width: sideWidth(),
+        least: NARROW,
+        most: most(),
+        widen,
+      },
+      theme,
     );
   }
 
