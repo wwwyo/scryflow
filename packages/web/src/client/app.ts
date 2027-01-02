@@ -1,7 +1,7 @@
 // 本物の画面と俯瞰を行き来する所。
 import "@ui-sdk/web/toast";
 import { createToaster } from "@ui-sdk/web";
-import { html, nothing, render as paint } from "lit";
+import { html, render as paint } from "lit";
 import { boardOf } from "./board.ts";
 import { Files } from "./design.ts";
 import { alike, type Device, type Task } from "./device.ts";
@@ -34,7 +34,7 @@ import { Page, shortcut } from "./page.ts";
 import { Panel, Side } from "./panel.tsx";
 import { Pointing, type Hit, type Stage } from "./pointing.ts";
 import { run } from "./run.ts";
-import { settings, SIZES } from "./settings.ts";
+import { SIZES } from "./settings.ts";
 import { scrolled, show } from "./snapshot.ts";
 import {
   frames,
@@ -47,10 +47,9 @@ import {
   width,
 } from "./store.ts";
 import { wear } from "./theme.ts";
-import { sheet, tree, type Sheet } from "./tree.ts";
+import { Right, type Look, type Sheet } from "./right.tsx";
 import { seat } from "./react.tsx";
 import { Bar } from "./tools.tsx";
-import { scroll, tool } from "./ui.ts";
 import css from "./style.css?inline";
 import { keepFiltersIn } from "@scryflow/ui/glass";
 import parts from "@scryflow/ui/shadow.css?inline";
@@ -283,7 +282,7 @@ export function begin() {
       reopen();
     }
   }
-  async function change(look: Parameters<Parameters<typeof settings>[1]>[0]) {
+  async function change(look: Partial<Look>) {
     if (look.theme !== undefined) {
       marks.set("theme", look.theme);
       wear(look.theme);
@@ -484,6 +483,9 @@ export function begin() {
   /** 左の欄 */
   const left = el("div", { className: "parts wrap" });
   const drawSide = seat(left, Side);
+  /** 右の欄と、広げて読む物と、右上の道具 */
+  const right = el("div", { className: "parts wrap" });
+  const drawRight = seat(right, Right);
 
   /** 俯瞰に出す機能。選んでいなければ、開いている画面の物か、いちばん上の物 */
   function chosen() {
@@ -723,76 +725,7 @@ export function begin() {
     );
     host.style.setProperty("--wide", `${sideWidth()}px`);
     paint(
-      html` ${left}
-        ${
-          pointing.on && files.comments.length
-            ? html`<aside class="side right open float" aria-label="Comments">
-                ${scroll(
-                  "Comments",
-                  html`<ol>
-                    ${files.comments.map(
-                      (note, i) =>
-                        html` <li>
-                          <ui-button
-                            @action=${({ currentTarget }: Event) => {
-                              const row =
-                                currentTarget instanceof Element &&
-                                currentTarget.firstElementChild;
-                              if (row)
-                                void read(note, row.getBoundingClientRect());
-                            }}
-                            ><button
-                              type="button"
-                              class="comment ${note.resolved ? "done" : ""}"
-                            >
-                              <i>${i + 1}</i
-                              ><span
-                                >${note.body}${note.replies.length ? html`<small>${note.replies.at(-1)?.body}</small>` : nothing}</span
-                              >
-                            </button></ui-button
-                          >
-                        </li>`,
-                    )}
-                  </ol>`,
-                )}
-              </aside>`
-            : nothing
-        }
-        ${
-          filing
-            ? html`<aside class="side right open float" aria-label="Files">
-                <h2>Files</h2>
-                ${scroll(
-                  "Files",
-                  files.paths.length
-                    ? tree(files.paths, reading?.path, (path) => {
-                        // 並べると中身が細くなる幅では、一覧を閉じて見せる
-                        if (innerWidth <= 1100) filing = false;
-                        void peruse(path);
-                      })
-                    : html`<p class="quiet">No files yet</p>`,
-                )}
-              </aside>`
-            : nothing
-        }
-        ${reading ? sheet(reading, shut) : nothing}
-        <div class="corner top float">
-          ${tool("folder", "Files", () => file(!filing), { pressed: filing, side: "bottom" })}${settings(
-            { size: marks.get("size"), theme: marks.get("theme") },
-            (look) => void change(look),
-            (e) => {
-              // 流している画面が焦点を取っても、開いたままにする
-              if (
-                e.detail.reason === "focus-out" &&
-                shadow.activeElement?.matches(".seat")
-              )
-                e.preventDefault();
-              else setting = e.detail.value;
-            },
-            reset,
-          )}
-        </div>
-        ${bar}
+      html` ${left} ${right} ${bar}
         <ui-toast-region .toaster=${toaster} side="top" align="center"
           ><template
             ><ui-toast class="toast float"
@@ -809,6 +742,36 @@ export function begin() {
         least: NARROW,
         most: most(),
         widen,
+      },
+      theme,
+    );
+    drawRight(
+      {
+        comments: pointing.on && files.comments.length ? files.comments : null,
+        read: (note, row) => void read(note, row),
+        files: filing
+          ? {
+              paths: files.paths,
+              pick: (path) => {
+                if (innerWidth <= 1100) filing = false;
+                void peruse(path);
+              },
+            }
+          : null,
+        reading,
+        shut,
+        file,
+        look: { size: marks.get("size"), theme },
+        change: (look) => void change(look),
+        setting: reset,
+        turned: (open, details) => {
+          if (
+            details.reason === "focus-out" &&
+            shadow.activeElement?.matches(".seat")
+          )
+            details.cancel();
+          else setting = open;
+        },
       },
       theme,
     );
