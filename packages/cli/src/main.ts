@@ -14,6 +14,7 @@ import {
   type Reply,
 } from "./comments.ts";
 import { Misuse, Refusal } from "./fail.ts";
+import { render } from "./render.ts";
 import { run } from "./run.ts";
 
 const HELP = `Usage: scryflow <command> [options]
@@ -25,8 +26,13 @@ const HELP = `Usage: scryflow <command> [options]
   comments resolve <id>...      Resolve comments
   run [<ref>...]                Run the flows in Chrome and say which screens fail. All flows without a ref
                                   --url <origin>  the running app, such as http://localhost:5173. Required
-                                  --size <size>   phone, tablet or desktop (default)
+                                  --size <size>   phone, tablet, desktop (default) or <width>x<height>
                                   --theme <theme> light (default) or dark
+
+  render <ref>                  Write a PNG of one screen, as the app shows it, and print where it is
+                                  --url, --size, --theme  as for run
+                                  --comment <id>  in place of <ref>: the screen of that comment, in the size and theme
+                                                  it was written in, and a PNG of each element it points at
 
   --json         Print JSON
   --root <dir>   The project (default: the current directory)
@@ -43,6 +49,7 @@ const { values: opt, positionals } = (() => {
         branch: { type: "string" },
         attach: { type: "string", multiple: true },
         url: { type: "string" },
+        comment: { type: "string" },
         size: { type: "string" },
         theme: { type: "string" },
         help: { type: "boolean", short: "h" },
@@ -191,7 +198,34 @@ const commands: Record<string, () => Promise<void>> = {
   run: async () => {
     if (!(await run(rest, opt))) process.exitCode = 1;
   },
+  render: rendered,
 };
+async function rendered() {
+  if (rest.length > 1)
+    throw new Misuse("render takes one screen: render <ref>");
+  const comment =
+    opt.comment === undefined
+      ? undefined
+      : pick(await store().list(), opt.comment);
+  const written = comment?.env?.branch;
+  const { branch } = checkoutOf(root);
+  if (written && branch && written !== branch)
+    console.error(
+      `This comment was written on ${written}, and this checkout is on ${branch}`,
+    );
+  const made = await render(rest[0], opt, comment);
+  if (made.why !== undefined) console.error(`This screen fails: ${made.why}`);
+  for (const { label, file } of made.elements)
+    if (!file) console.error(`Not on the screen now: ${label}`);
+  if (opt.json) print(made);
+  else
+    console.log(
+      [made.file, ...made.elements.flatMap(({ file }) => file ?? [])].join(
+        "\n",
+      ),
+    );
+}
+
 const asked =
   command !== undefined && Object.hasOwn(commands, command)
     ? commands[command]

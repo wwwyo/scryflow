@@ -8,13 +8,11 @@ declare global {
   interface Window {
     scryflowSpecs?: {
       sf: { spec: typeof spec; flow: typeof flow; expect: typeof expect };
-      /** 読み終えると、script がここに入れる */
       made?: Source[];
     };
   }
 }
 
-/** フローのファイルを読み込んで、機能とフローにする */
 export async function loaded(version: string): Promise<Feature[]> {
   const specs: Window["scryflowSpecs"] = { sf: { spec, flow, expect } };
   window.scryflowSpecs = specs;
@@ -41,19 +39,14 @@ export async function loaded(version: string): Promise<Feature[]> {
   return featuresOf(specs.made);
 }
 
-/** フローとコメントを server とそろえる。agent がファイルを直した時も、少し待てば出る */
 export class Files {
   features: Feature[] = [];
   comments: Comment[] = [];
-  /** フローのファイルと、そこから import した Markdown */
   paths: string[] = [];
   include: string[] = [];
-  /** フローのファイルが読めない理由。その間は、前に読めた物を出す */
   wrong = "";
   #specs = "";
-  /** fresh は、フローのファイルが替わった時 */
   readonly #changed: (fresh: boolean) => void;
-  /** 始めの1回を読み終えた */
   readonly ready: Promise<unknown>;
   constructor(changed: (fresh: boolean) => void) {
     this.#changed = changed;
@@ -62,7 +55,6 @@ export class Files {
       if (!document.hidden) void this.#ask();
     }, 2000);
   }
-  /** できなければ、その理由を返す */
   async #ask(to = "design", body?: unknown): Promise<string | null> {
     const answer = await realFetch(
       `${PATH}/${to}`,
@@ -97,7 +89,6 @@ export class Files {
     this.#changed(fresh);
     return null;
   }
-  /** ファイルの中身。無くなっていれば null */
   async read(path: string) {
     const answer = await realFetch(
       `${PATH}/file?${new URLSearchParams({ path })}`,
@@ -107,7 +98,6 @@ export class Files {
   comment(change: Change) {
     return this.#ask("comment", change);
   }
-  /** 置けなければ null */
   async attach(file: File): Promise<Attachment | null> {
     const answer = await realFetch(
       `${PATH}/attachment?${new URLSearchParams({ name: file.name })}`,

@@ -1,4 +1,3 @@
-// root の下のフローのファイルを探して、1つの script にまとめる。
 import { createHash } from "node:crypto";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
@@ -9,7 +8,6 @@ export const stamp = (text: string) =>
   createHash("sha1").update(text).digest("hex").slice(0, 12);
 
 const [ENTRY, API] = ["scryflow:specs", "scryflow:api"];
-/** フローを全部読む script。`scryflow` は、俯瞰の中の物につなぐ */
 const specScript = (
   root: string,
   flows: string[],
@@ -26,7 +24,6 @@ const specScript = (
     {
       name: "scryflow:specs",
       enforce: "pre",
-      // vite は入口の名前を絶対 path に直してから渡す
       resolveId: (id) =>
         id.endsWith(ENTRY) ? ENTRY : id === "scryflow" ? API : undefined,
       load: (id) => {
@@ -41,7 +38,6 @@ const specScript = (
   ]);
 };
 
-/** フローを探さないフォルダ。`.` で始まる物も見ない */
 const SKIP = new Set(["node_modules", "dist"]);
 function flowsIn(
   root: string,
@@ -59,22 +55,18 @@ function flowsIn(
     })
     .sort();
 }
-/** まとめた script */
 export interface Built {
   code: string;
-  /** 画面に並べるファイル。フローと、import した Markdown */
   files: string[];
-  /** 読んだファイルが変わったかを見る印と、そのファイル */
   of: string;
   read: string[];
 }
-/** root のフローをまとめた script を返す。読んだファイルかフローの数が変わっていたら、まとめ直す */
 export function specsIn(
   root: string,
   include: readonly string[],
 ): () => Promise<Built> {
   let built: Promise<Built> | undefined;
-  // glob が1つも無い時、createFilter は全部を選ぶ
+  // include が空だと、createFilter は全部を選ぶ: https://www.npmjs.com/package/@rollup/pluginutils
   const picked = include.length
     ? createFilter(include, null, { resolve: root })
     : () => false;
@@ -86,7 +78,6 @@ export function specsIn(
   const signed = (marks: string[]) => stamp(marks.sort().join("\n"));
   const make = async (flows: string[]): Promise<Built> => {
     try {
-      // まとめている間に書き換わっても次に気づけるよう、読む前の印を取る
       const marks = new Map(flows.map((path) => [path, seen(path)]));
       const { code } = await specScript(root, flows, (id) => {
         const path = relative(root, id).replaceAll("\\", "/");
@@ -103,7 +94,6 @@ export function specsIn(
         ),
       };
     } catch (e) {
-      // 理由を画面に出せるように script で返す。足りないファイルが後で出来ることもあるので、次も試す
       const why = JSON.stringify(e instanceof Error ? e.message : String(e));
       return {
         code: `throw new Error(${why});`,

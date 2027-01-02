@@ -1,5 +1,4 @@
 // Liqui Design の Tabs（https://liqui.design/docs/components/tabs、MIT）の帯を、UI SDK の SegmentedControl の上に置き換えた物。
-// 溝は平らで、選んだ所へ滑る印がガラスの面。印の大きさが変わると屈折の絵を作り直すので、項目は同じ幅にする。
 import {
   SegmentedControl as UiSegmentedControl,
   SegmentedControlIndicator as UiIndicator,
@@ -17,7 +16,6 @@ const INDICATOR_GLASS = {
   refraction: 44,
   bezel: 11,
 } satisfies Partial<GlassProps>;
-// 溝の角は、印の角に、間の 3px を足した物
 const corners = {
   "--lq-seg-drawn": `calc(${RADIUS}px * var(--lq-corner-k))`,
   "--lq-seg-r": `min(var(--lq-seg-drawn), ${ITEM_H / 2}px)`,

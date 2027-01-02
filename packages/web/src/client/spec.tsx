@@ -1,10 +1,8 @@
-// 左の欄に出す、機能の要件の紙と、画面とフローに付ける note。俯瞰の物は spec.ts。
 import { type Paper, paperOf } from "./flows.ts";
 import { escape, markdown } from "./markdown.ts";
 import { Icon } from "./react.tsx";
 import type { Said } from "./spec.ts";
 
-/** 題と本文。コメントを付ける時に指す要素が替わらないよう、1つの HTML にして渡す */
 const Prose = ({
   tag,
   title,

@@ -1,8 +1,6 @@
-// 画面を 16px の升に分け、どの升に何が見えているかを数にする。2つの画面の違いを、違う升の割合で測る。
 import { TAG } from "./dom.ts";
 
 const CELL = 16;
-/** とても長いページは、上からここまでで比べる */
 const TALLEST = 1500;
 
 export interface Grid {
@@ -34,7 +32,6 @@ export function gridOf(): Grid {
   );
   const cells = new Uint32Array(cols * rows);
   const paint = (box: Clip, clip: Clip, stuck: boolean, look: string) => {
-    // 画面に貼り付く物は、スクロールしても同じ升に入れる
     const [dx, dy] = stuck ? [0, 0] : [scrollX, scrollY];
     const [left, right] = [
       Math.max(0, Math.floor((Math.max(box.left, clip.left) + dx) / CELL)),
@@ -114,7 +111,6 @@ export function gridOf(): Grid {
   return { cols, rows, cells };
 }
 
-/** 違う升の数を、画面1つ分を1として返す */
 export function differ(a: Grid, b: Grid, { w, h }: { w: number; h: number }) {
   if (a.cols !== b.cols) return 1;
   let count = 0;
