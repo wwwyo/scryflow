@@ -13,7 +13,7 @@ declare global {
   }
 }
 
-async function loaded(version: string): Promise<Feature[]> {
+export async function loaded(version: string): Promise<Feature[]> {
   const specs: Window["scryflowSpecs"] = { sf: { spec, flow, expect } };
   window.scryflowSpecs = specs;
   const script = Object.assign(document.createElement("script"), {

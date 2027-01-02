@@ -68,12 +68,19 @@ export function scryflowServer(
 
   return async (request: Request): Promise<Response> => {
     const { pathname, hostname, searchParams } = new URL(request.url);
+    const asked = `${request.method} ${pathname.slice(PATH.length)}`;
+    const from = request.headers.get("sec-fetch-site");
+    const typed = asked === "GET /cli" && from === "none";
     if (
       !["localhost", "127.0.0.1", "[::1]"].includes(hostname) ||
-      !["same-origin", null].includes(request.headers.get("sec-fetch-site"))
+      !(typed || ["same-origin", null].includes(from))
     )
       return new Response("Only available on this machine", { status: 403 });
-    const asked = `${request.method} ${pathname.slice(PATH.length)}`;
+    if (asked === "GET /cli")
+      return new Response(
+        `<!doctype html><meta charset="utf-8"><title>scryflow</title><script src="${PATH}/script.js"></script>`,
+        { headers: { "content-type": "text/html; charset=utf-8" } },
+      );
     const js =
       asked === "GET /script.js"
         ? readFileSync(new URL("./script.js", import.meta.url), "utf8")

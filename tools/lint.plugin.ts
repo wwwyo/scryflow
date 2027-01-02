@@ -76,6 +76,6 @@ const noComments: Rule.RuleModule = {
 };
 
 export default {
-  meta: { name: "local" },
+  meta: { name: "code" },
   rules: { "no-comments": noComments },
 };

@@ -9,4 +9,4 @@ ignorePatterns = ["**/*.md"] # 文章の改行や表を書いたまま残す
 plugins = ["./tools/lint.plugin.ts"]
 
 [lint.rules]
-"local/no-comments" = ["error", { api = ["packages/web/types/**"] }]
+"code/no-comments" = ["error", { api = ["packages/web/types/**"] }]

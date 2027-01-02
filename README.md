@@ -73,7 +73,7 @@ Agents that read `.agents/skills` take the same link there.
 - **Features**: `sf.spec(text, { flows })` takes Markdown or a string, and a file can have several.
 - **Files**: the folder button at the top right lists every flow file and the Markdown it imports. Pick a file to read it.
 - **Other names**: `scryflow({ include: "flows/**/*.scry.ts" })` takes one glob or several, and replaces `**/*.flow.ts`. It never looks in `node_modules`, `dist` or folders that start with `.`.
-- **Tests**: press ▶ on a feature to run its flows. A step turns red when its action fails or a spec does not hold. Checks inside `act` run too, but are not shown.
+- **Tests**: press ▶ on a feature to run its flows. A step turns red when its action fails or a spec does not hold. Checks inside `act` run too, but are not shown. From a terminal, `npx scryflow run --url http://localhost:5173` runs them in your Chrome while the dev server is up, and exits with 1 when one fails.
 - **Branches**: `from: add.at("The form opens")` starts a flow after that step of another one. A step name that doesn’t exist is a type error.
 - **Comments**: press Comment, then a screen, an element, a requirement or a flow, and talk or type. Paste or attach an image to show what you mean. They are kept outside your project, under `~/.local/state/scryflow/`, and every worktree of the repository sees the same ones. Your agent lists them with `npx scryflow comments`, answers with `comments reply` and closes them with `comments resolve`.
 - **Screen size and theme**: the button at the top right sets both, for the overview and the app. The theme changes `prefers-color-scheme` and `color-scheme`, not a switch of your own.
@@ -83,10 +83,10 @@ Agents that read `.agents/skills` take the same link there.
 
 ## Before you use it
 
-- Flows start with empty storage and never touch yours. Cookies and APIs are real, so writes are sent only when you press ▶.
+- Flows start with empty storage and never touch yours. Cookies and APIs are real, so writes are sent only when you press ▶ or run `scryflow run`.
 - Captured screens stay in your browser's IndexedDB.
 - Speech uses the browser's own recognition. Chrome sends the audio to Google.
-- There is no way to run the flows in CI yet.
+- `scryflow run` needs the app to be running and Chrome, Chromium or Edge on the machine. Set `CHROME_PATH` when it isn’t found.
 
 ## License
 
