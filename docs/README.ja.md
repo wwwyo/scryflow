@@ -1,7 +1,7 @@
 <h1>
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="../design/images/logo-dark.svg">
-    <img src="../design/images/logo-light.svg" alt="scryflow" width="220">
+    <source media="(prefers-color-scheme: dark)" srcset="../apps/web/public/logo-dark.svg">
+    <img src="../apps/web/public/logo-light.svg" alt="scryflow" width="220">
   </picture>
 </h1>
 

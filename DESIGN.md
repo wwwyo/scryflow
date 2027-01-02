@@ -59,7 +59,7 @@ symbol は、黒い面に白いペンの丸1つ。動いている製品の気に
 - 面は 512 の枠に 424 の squircle（superellipse、n=5）。
 - 丸は手で描いた線で、入りが細く、尾が長い。閉じきらない。
 - symbol と wordmark を組む時、symbol の高さは字の大きさの 1.1 倍、中心は x-height の中心、間は 0.31em。
-- asset は `@design/images/icon.svg`（symbol だけ）、`@design/images/logo-light.svg`（明るい背景用）、`@design/images/logo-dark.svg`（暗い背景用）。
+- asset は `@apps/web/public/icon.svg`（symbol だけ）、`@apps/web/public/logo-light.svg`（明るい背景用）、`@apps/web/public/logo-dark.svg`（暗い背景用）。
 
 ## Voice & Content Strategy
 
