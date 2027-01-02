@@ -1,4 +1,7 @@
-# scryflow
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../design/images/logo-dark.svg">
+  <img src="../design/images/logo-light.svg" alt="scryflow" width="220">
+</picture>
 
 [English](../README.md)
 
