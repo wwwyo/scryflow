@@ -1,7 +1,7 @@
 import { expect, spyOn, test } from "bun:test";
 import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { dirname, join, relative } from "node:path";
 import type { Design } from "../client/types.ts";
 import { PATH, scryflowServer, type ServerOptions } from "./server.ts";
 
@@ -50,13 +50,17 @@ test("形の違う comment の変更は、置き場に足さずに断る", async
   ]);
 });
 
-async function flows(paths: string[], options?: ServerOptions) {
+async function flows(
+  paths: string[],
+  options?: ServerOptions,
+  from = (root: string) => root,
+) {
   const root = await mkdtemp(join(tmpdir(), "scryflow-"));
   for (const path of paths) {
     await mkdir(dirname(join(root, path)), { recursive: true });
     await writeFile(join(root, path), `export const at = "read ${path}";`);
   }
-  const answer = scryflowServer(root, options);
+  const answer = scryflowServer(from(root), options);
   const ask = (what: string) =>
     answer(new Request(`http://localhost${PATH}/${what}`));
   const { files }: Design = await (await ask("design")).json();
@@ -93,4 +97,15 @@ test("include を渡すと、その glob に合うファイルだけを拾う", 
     "src/cart/cart.flow.ts",
   ]);
   expect(await flows(PLACED, { include: [] })).toEqual([]);
+});
+
+test("root が相対 path でも、同じファイルを拾う", async () => {
+  const fromHere = (root: string) => relative(process.cwd(), root);
+  expect(await flows(PLACED, undefined, fromHere)).toEqual([
+    "a.flow.ts",
+    "src/cart/cart.flow.ts",
+  ]);
+  expect(await flows(PLACED, { include: "flows/*.scry.ts" }, fromHere)).toEqual(
+    ["flows/b.scry.ts"],
+  );
 });

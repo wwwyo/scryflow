@@ -1,6 +1,6 @@
 // scryflow の script と、フローをまとめた script を配り、コメントをファイルに残す。画面側の script は build.ts が隣に作る。
 import { readFileSync } from "node:fs";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import {
   changeOf,
   checkoutOf,
@@ -28,7 +28,7 @@ export function scryflowServer(
   { include = "**/*.flow.ts" }: ServerOptions = {},
 ) {
   const globs = [include].flat();
-  const specs = specsIn(root, globs);
+  const specs = specsIn(resolve(root), globs);
   const store = openStore(root);
   const fromPage = (change: Change): Change =>
     change.kind === "put"
