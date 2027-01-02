@@ -365,6 +365,50 @@ test("include を渡すと、その glob に合うファイルだけをフロー
   }
 }, 60_000);
 
+// ガラスの縁の屈折は、filter が面と同じ shadow root の中に無いと出ない
+test("下の道具がガラスの面で出る", async () => {
+  const tab = await browser.newPage(VIEW);
+  const errors: string[] = [];
+  tab.on("pageerror", (e) => errors.push(e.message));
+  try {
+    await tab.goto(server.resolvedUrls?.local[0] ?? "");
+    const bar = tab.getByRole("toolbar", { name: "Tools" });
+    await bar.waitFor();
+    expect(await bar.getByRole("button").count()).toBe(2);
+    const glass = () =>
+      tab.evaluate(() => {
+        const shadow = document.querySelector("scryflow-tool")?.shadowRoot;
+        const bar = shadow?.querySelector('[role="toolbar"]');
+        const layer = bar?.querySelector(".liqui-glass__refract");
+        const id =
+          layer &&
+          /#([\w-]+)/.exec(getComputedStyle(layer).backdropFilter)?.[1];
+        return {
+          filter: Boolean(id && shadow?.getElementById(id)),
+          text: getComputedStyle(bar?.querySelector("button") ?? document.body)
+            .color,
+        };
+      });
+    await expect.poll(async () => (await glass()).filter, SLOW).toBe(true);
+
+    const look = tab.getByRole("button", { name: "Overview", exact: true });
+    await look.hover();
+    await tab.getByText("⌥V").waitFor();
+
+    await tab.getByRole("button", { name: "Comment", exact: true }).focus();
+    await tab.keyboard.press("ArrowRight");
+    const ring = () => look.evaluate((x) => getComputedStyle(x).boxShadow);
+    await expect.poll(ring, SLOW).toContain("inset");
+
+    const { text } = await glass();
+    await tab.emulateMedia({ colorScheme: "dark" });
+    await expect.poll(async () => (await glass()).text, SLOW).not.toBe(text);
+    expect(errors).toEqual([]);
+  } finally {
+    await tab.close();
+  }
+}, 60_000);
+
 /** 見本の写しを、書き換えてから立てて、その url で試す */
 async function withApp(
   changes: Record<string, (text: string) => string>,

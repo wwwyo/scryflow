@@ -222,11 +222,6 @@ kbd {
   left: 50%;
   bottom: max(var(--away), env(safe-area-inset-bottom));
   translate: -50%;
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  padding: 4px;
-  border-radius: 99px;
   pointer-events: auto;
 }
 .seat {

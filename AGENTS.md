@@ -16,6 +16,7 @@ bun の workspace。npm に出すのは `packages/web` の `scryflow` 1つ。
 
 - `packages/cli/`: terminal から使う `scryflow` command と、コメントの置き場。`run` は手元の Chrome を起こし、`/__scryflow/cli` の頁でフローを流す。npm には出さず、build で `scryflow` の `dist/cli.js` に入る
 - `packages/web/`: 使う人の project に入る物。`src/` は `client`（ページに入る script）、`bundle`（フローを探してまとめる）、`server`（Request に答える）、`adapters`（vite）
+- `packages/ui/`: `packages/web` と `apps/web` が使う部品。ガラスの面は [Liqui Design](https://liqui.design)、動きは UI SDK。npm には出さず、使う側が bundle する
 - `apps/web/`: scryflow が deploy して動かす HP と画面。[Void](https://void.cloud) の app で、決まりは `apps/web/AGENTS.md`。logo は `apps/web/public/`
 - `examples/web/`: 見本のアプリ。テストもこれを開く
 - `skills/`・`DESIGN.md`: 配る skill と、見た目の決まり
@@ -50,7 +51,7 @@ bun run lint:md
 ## 技術スタック
 
 - TypeScript・Bun・Vite 8
-- 画面側: Lit、[UI SDK](https://ui-sdk.dev)（beta）、rrweb-snapshot
+- 画面側: Lit（React へ移している途中）、[UI SDK](https://ui-sdk.dev)（beta）、Tailwind CSS、rrweb-snapshot
 - テスト: bun test、playwright-core
 
 ## 公開

@@ -28,7 +28,7 @@ import check from "@phosphor-icons/core/bold/check-bold.svg?raw";
 import close from "@phosphor-icons/core/bold/x-bold.svg?raw";
 import again from "@phosphor-icons/core/bold/arrow-counter-clockwise-bold.svg?raw";
 
-const ICONS = {
+export const ICONS = {
   tune,
   cursor,
   comment,
